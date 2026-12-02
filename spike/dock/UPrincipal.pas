@@ -1568,6 +1568,8 @@ begin
   d.Editor.Visible := False;
   d.Editor.OnStatusChange := EditorStatus;
   d.Editor.OnChange := EditorChange;
+  d.Editor.OnGutterClick := DoGutterClick;
+  d.Editor.OnSpecialLineColors := EditorSpecialLine;
   if d.Hoja <> nil then
   begin
     d.Hoja.Parent := FArea;
@@ -1667,6 +1669,8 @@ begin
   end;
   d.Editor.OnChange := nil;
   d.Editor.OnStatusChange := nil;
+  d.Editor.OnGutterClick := nil;
+  d.Editor.OnSpecialLineColors := nil;
   FDocumentos.Delete(Index);
   if eraActivo then
     FActivo := -1
