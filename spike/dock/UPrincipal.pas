@@ -1199,7 +1199,7 @@ begin
   if FLblSesionBar <> nil then FLblSesionBar.SetBounds(256, 9, 44, 18);
   FDesSesion.SetBounds(302, 5, 118, 26);
 
-  if FLblModoBar <> nil then FLblModoBar.SetBounds(w - 180, 9, 86, 18);
+  if FLblModoBar <> nil then FLblModoBar.SetBounds(w - 198, 9, 104, 18);
   FDesModo.SetBounds(w - 92, 5, 84, 26);
   if FLblTemaBar <> nil then FLblTemaBar.SetBounds(w - 318, 9, 38, 18);
   FDesTema.SetBounds(w - 278, 5, 92, 26);
@@ -1210,7 +1210,7 @@ begin
   FDesSesion.Visible := w >= 720;
   FDesComp.Visible := w >= 1080;
   FBtGuardarSesion.Visible := w >= 680;
-  if FBtAyuda <> nil then FBtAyuda.Visible := True;
+  if FBtAyuda <> nil then begin FBtAyuda.Visible := True; FBtAyuda.BringToFront; end;
   if FLblTemaBar <> nil then FLblTemaBar.Visible := FDesTema.Visible;
   if FLblModoBar <> nil then FLblModoBar.Visible := FDesModo.Visible;
   if FLblSesionBar <> nil then FLblSesionBar.Visible := FDesSesion.Visible;
