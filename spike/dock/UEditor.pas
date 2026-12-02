@@ -1,4 +1,4 @@
-{ Desart Pascal IDE
+﻿{ Desart Pascal IDE
   Copyright (C) 2026 DESART0115
 
   This program is free software: you can redistribute it and/or modify
@@ -40,6 +40,8 @@ begin
   Result.Font.Size := 10;
   Result.TabWidth := 4;
   Result.Gutter.Visible := True;
+  Result.Gutter.MarksPart.Visible := True;
+  Result.Gutter.MarksPart.Width := 14;
   p := Result.Gutter.LineNumberPart;
   if Assigned(p) then
   begin

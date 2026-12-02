@@ -31,6 +31,9 @@ type
     Expresion: string;    { expresiones/valores a mostrar, ej: i, nombre }
     ContadorId: string;   { id del contador, ej: bucle1 }
     CadaN: Integer;       { 0 o 1 = siempre; >1 = cada N pases }
+    IncluirHora: Boolean;
+    IncluirFecha: Boolean;
+    IncluirProc: Boolean; { incluir nombre de función/procedure }
   end;
 
   { Un archivo abierto en la IDE. Cada documento tiene su propio editor y,

@@ -2466,9 +2466,10 @@ var
   lineas: TStringList;
   i, j, n, mainBegin: Integer;
   t: TTrazapunto;
-  line, indent, code, expr, traceStmt, varsBlock, cid, lowerTrim: string;
+  line, indent, code, expr, traceStmt, varsBlock, cid, lowerTrim, procName, prefix, extra: string;
   contadores: TStringList;
-  tieneTrazas: Boolean;
+  tieneTrazas, necesitaSysUtils: Boolean;
+  k: Integer;
   function EsEstructural(const lt: string): Boolean;
   var k: string;
   begin
@@ -2518,6 +2519,25 @@ begin
       if (cid <> '') and (t.CadaN > 1) then
         if contadores.IndexOf(cid) < 0 then contadores.Add(cid);
     end;
+    necesitaSysUtils := False;
+    for i := 0 to Doc.Trazas.Count - 1 do
+    begin
+      t := TTrazapunto(Doc.Trazas[i]);
+      if t.Activa and (t.IncluirHora or t.IncluirFecha) then begin necesitaSysUtils := True; Break; end;
+    end;
+    if necesitaSysUtils then
+    begin
+      for i := 0 to lineas.Count - 1 do
+      begin
+        lowerTrim := LowerCase(Trim(lineas[i]));
+        if Pos('uses', lowerTrim) = 1 then
+        begin
+          if Pos('sysutils', LowerCase(lineas[i])) = 0 then
+            lineas[i] := StringReplace(lineas[i], ';', ', SysUtils;', [rfIgnoreCase]);
+          Break;
+        end;
+      end;
+    end;
     mainBegin := -1;
     for i := lineas.Count - 1 downto 0 do
     begin
@@ -2550,10 +2570,39 @@ begin
       expr := Trim(t.Expresion);
       if expr = '' then expr := QuotedStr('hit');
       cid := Trim(t.ContadorId);
+      // nombre de proc/func
+      procName := '';
+      if t.IncluirProc then
+      begin
+        for k := n - 1 downto 0 do
+        begin
+          lowerTrim := LowerCase(Trim(lineas[k]));
+          if (Pos('procedure ', lowerTrim) = 1) or (Pos('function ', lowerTrim) = 1) or
+             (Pos('constructor ', lowerTrim) = 1) or (Pos('destructor ', lowerTrim) = 1) then
+          begin
+            procName := Trim(lineas[k]);
+            // extraer nombre simple
+            j := Pos(' ', procName);
+            if j > 0 then procName := Trim(Copy(procName, j+1, MaxInt));
+            j := Pos('(', procName); if j > 0 then procName := Trim(Copy(procName, 1, j-1));
+            j := Pos(';', procName); if j > 0 then procName := Trim(Copy(procName, 1, j-1));
+            j := Pos(':', procName); if j > 0 then procName := Trim(Copy(procName, 1, j-1));
+            if Pos('.', procName) > 0 then procName := Copy(procName, Pos('.', procName)+1, MaxInt);
+            Break;
+          end;
+        end;
+      end;
+      prefix := '[TRAZA L' + IntToStr(t.Linea);
+      if cid <> '' then prefix := prefix + ' ' + SafeId(cid);
+      prefix := prefix + ']';
+      extra := '';
+      if t.IncluirFecha then extra := extra + ' + '' '' + FormatDateTime(''dd/mm/yyyy'', Now)';
+      if t.IncluirHora then extra := extra + ' + '' '' + FormatDateTime(''hh:nn:ss'', Now)';
+      if (t.IncluirProc) and (procName <> '') then extra := extra + ' + '' ['' + ' + QuotedStr(procName) + ' + '']''';
       if (cid <> '') and (t.CadaN > 1) then
-        traceStmt := '__dt_' + SafeId(cid) + ' := __dt_' + SafeId(cid) + ' + 1; if (__dt_' + SafeId(cid) + ' mod ' + IntToStr(t.CadaN) + ' = 0) then WriteLn(''[TRAZA L' + IntToStr(t.Linea) + ' ' + SafeId(cid) + '] '', ' + expr + '); '
+        traceStmt := '__dt_' + SafeId(cid) + ' := __dt_' + SafeId(cid) + ' + 1; if (__dt_' + SafeId(cid) + ' mod ' + IntToStr(t.CadaN) + ' = 0) then WriteLn(' + QuotedStr(prefix) + extra + ', '' | '', ' + expr + '); '
       else
-        traceStmt := 'WriteLn(''[TRAZA L' + IntToStr(t.Linea) + '] '', ' + expr + '); ';
+        traceStmt := 'WriteLn(' + QuotedStr(prefix) + extra + ', '' | '', ' + expr + '); ';
       lineas[n] := indent + traceStmt + TrimLeft(line);
     end;
     Result := lineas.Text;
@@ -2776,8 +2825,9 @@ begin
       'Al ejecutar, si el proceso termina con error se analiza la salida y se reporta en Diagnóstico.' + LineEnding +
       'Los mensajes se traducen al español cuando es posible.' + LineEnding +
       'Trazas por consola: clic en el gutter (numeración) sobre una línea ejecutable abre el diálogo de traza.' + LineEnding +
-      '  - Expresiones/valores: variables o texto a mostrar (ej: i, total, ''paso'').' + LineEnding +
+      '  - Expresiones/valores: una o más variables/texto (ej: i, total, ''paso'').' + LineEnding +
       '  - Contador ID + Cada N: imprime solo cada N pases (ej: id=loop, N=5).' + LineEnding +
+      '  - Opciones: incluir Hora, Fecha y nombre de Función/Procedure.' + LineEnding +
       '  - Las trazas activas se resaltan en el editor y se inyectan al compilar; la salida va a la Consola.' + LineEnding +
       '  - Limitación v1: se inyectan en la misma línea; líneas estructurales (begin/end/var/...) se omiten.';
 
@@ -2803,14 +2853,10 @@ begin
   d := DocumentoActual;
   if d = nil then Exit;
   t := d.TrazaEnLinea(Line);
+  // marcador en gutter; sin resaltar línea de código
   if (t <> nil) and t.Activa then
   begin
-    Special := True;
-    FG := TemaActual.Texto;
-    if (Red(TemaActual.Editor) + Green(TemaActual.Editor) + Blue(TemaActual.Editor)) < 384 then
-      BG := $00404060
-    else
-      BG := $00FFE0C0;
+    Special := False;
   end;
 end;
 
@@ -2822,7 +2868,7 @@ var
   lblE, lblC, lblN: TLabel;
   edtE, edtC: TEdit;
   spN: TSpinEdit;
-  chkA: TCheckBox;
+  chkA, chkH, chkF, chkP: TCheckBox;
   btnOk, btnDel, btnCan: TButton;
   esNueva: Boolean;
   i: Integer;
@@ -2840,6 +2886,9 @@ begin
     t.Expresion := '';
     t.ContadorId := '';
     t.CadaN := 1;
+    t.IncluirHora := False;
+    t.IncluirFecha := False;
+    t.IncluirProc := False;
   end;
 
   dlg := TForm.CreateNew(Self);
@@ -2847,8 +2896,8 @@ begin
     dlg.Caption := 'Traza en línea ' + IntToStr(Line);
     dlg.Position := poOwnerFormCenter;
     dlg.BorderStyle := bsDialog;
-    dlg.Width := 460;
-    dlg.Height := 240;
+    dlg.Width := 520;
+    dlg.Height := 300;
     dlg.Font.Name := 'Segoe UI';
     dlg.Font.Size := 9;
     dlg.Color := TemaActual.Panel;
@@ -2868,12 +2917,15 @@ begin
     spN := TSpinEdit.Create(dlg); spN.Parent := dlg; spN.SetBounds(230, 84, 90, 24); spN.MinValue := 1; spN.MaxValue := 1000000; spN.Value := t.CadaN; if spN.Value < 1 then spN.Value := 1;
     spN.Color := TemaActual.Editor; spN.Font.Color := TemaActual.Texto;
 
-    chkA := TCheckBox.Create(dlg); chkA.Parent := dlg; chkA.Caption := 'Activa'; chkA.SetBounds(12, 120, 100, 20); chkA.Checked := t.Activa;
+    chkA := TCheckBox.Create(dlg); chkA.Parent := dlg; chkA.Caption := 'Activa'; chkA.SetBounds(12, 120, 80, 20); chkA.Checked := t.Activa;
     chkA.Font.Color := TemaActual.Texto;
+    chkH := TCheckBox.Create(dlg); chkH.Parent := dlg; chkH.Caption := 'Hora'; chkH.SetBounds(100, 120, 70, 20); chkH.Checked := t.IncluirHora; chkH.Font.Color := TemaActual.Texto;
+    chkF := TCheckBox.Create(dlg); chkF.Parent := dlg; chkF.Caption := 'Fecha'; chkF.SetBounds(170, 120, 70, 20); chkF.Checked := t.IncluirFecha; chkF.Font.Color := TemaActual.Texto;
+    chkP := TCheckBox.Create(dlg); chkP.Parent := dlg; chkP.Caption := 'Función/Proc'; chkP.SetBounds(240, 120, 120, 20); chkP.Checked := t.IncluirProc; chkP.Font.Color := TemaActual.Texto;
 
-    btnOk := TButton.Create(dlg); btnOk.Parent := dlg; btnOk.Caption := 'Guardar'; btnOk.ModalResult := mrOk; btnOk.SetBounds(180, 160, 80, 28); btnOk.Default := True;
-    btnDel := TButton.Create(dlg); btnDel.Parent := dlg; btnDel.Caption := 'Eliminar'; btnDel.ModalResult := mrAbort; btnDel.SetBounds(266, 160, 80, 28);
-    btnCan := TButton.Create(dlg); btnCan.Parent := dlg; btnCan.Caption := 'Cancelar'; btnCan.ModalResult := mrCancel; btnCan.SetBounds(352, 160, 80, 28); btnCan.Cancel := True;
+    btnOk := TButton.Create(dlg); btnOk.Parent := dlg; btnOk.Caption := 'Guardar'; btnOk.ModalResult := mrOk; btnOk.SetBounds(240, 220, 80, 28); btnOk.Default := True;
+    btnDel := TButton.Create(dlg); btnDel.Parent := dlg; btnDel.Caption := 'Eliminar'; btnDel.ModalResult := mrAbort; btnDel.SetBounds(326, 220, 80, 28);
+    btnCan := TButton.Create(dlg); btnCan.Parent := dlg; btnCan.Caption := 'Cancelar'; btnCan.ModalResult := mrCancel; btnCan.SetBounds(412, 220, 80, 28); btnCan.Cancel := True;
 
     case dlg.ShowModal of
       mrOk:
@@ -2882,6 +2934,9 @@ begin
           t.ContadorId := Trim(edtC.Text);
           t.CadaN := spN.Value;
           t.Activa := chkA.Checked;
+          t.IncluirHora := chkH.Checked;
+          t.IncluirFecha := chkF.Checked;
+          t.IncluirProc := chkP.Checked;
           if esNueva then d.Trazas.Add(t);
           if d.Editor <> nil then
           begin
