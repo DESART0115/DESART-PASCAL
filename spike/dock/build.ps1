@@ -19,8 +19,25 @@ $ErrorActionPreference = 'Stop'
 $src  = 'E:\OPEN CODE\Desart\spike\dock'
 $out  = Join-Path $src 'bin'
 $fpc  = 'E:\lazarus\fpc\3.2.2\bin\x86_64-win64\fpc.exe'
+$repo = 'E:\OPEN CODE\Desart'
 
 New-Item -ItemType Directory -Force $out | Out-Null
+
+# generar version.inc
+$hash = 'dev'
+try {
+  $h = git -C $repo rev-parse --short HEAD 2>$null
+  if ($LASTEXITCODE -eq 0 -and $h) { $hash = $h.Trim() }
+} catch {}
+$dirty = ''
+try {
+  $d = git -C $repo status --porcelain 2>$null
+  if ($LASTEXITCODE -eq 0 -and $d) { $dirty = '-dirty' }
+} catch {}
+$ver = "0.1.0-dev ($hash$dirty)"
+$inc = Join-Path $src 'version.inc'
+"const DESART_VERSION = '$ver';" | Set-Content -Path $inc -Encoding ASCII
+Write-Host "Version: $ver"
 
 $args = @(
   '-WG'

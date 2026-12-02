@@ -26,3 +26,6 @@ Desktop.ini
 # IDE/user
 .vscode/
 .idea/
+
+# Generated
+spike/dock/version.inc

@@ -1,0 +1,47 @@
+﻿name: build
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lazarus/FPC
+        uses: gcarreno/setup-lazarus@v3.3.1
+        with:
+          lazarus-version: "stable"
+          with-cache: true
+
+      - name: Generate version.inc
+        shell: pwsh
+        run: |
+          $hash = git rev-parse --short HEAD
+          $ver = "0.1.0-dev ($hash)"
+          Set-Content -Path spike/dock/version.inc -Value "const DESART_VERSION = '$ver';" -Encoding ASCII
+
+      - name: Build spike dock
+        shell: pwsh
+        run: |
+          $src = "$PWD/spike/dock"
+          $out = "$src/bin"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $fpc = (Get-Command fpc.exe).Source
+          $laz = Split-Path (Split-Path $fpc -Parent) -Parent
+          # Common Lazarus layout from setup-lazarus
+          $units = @(
+            "$laz/lcl/units/x86_64-win64/win32",
+            "$laz/lcl/units/x86_64-win64",
+            "$laz/components/lazutils/lib/x86_64-win64",
+            "$laz/components/synedit/units/x86_64-win64/win32"
+          )
+          $args = @('-Mdelphi','-WG','-gl','-g','-dLCL','-dLCLwin32')
+          foreach ($u in $units) { if (Test-Path $u) { $args += "-Fu$u" } }
+          $args += "-Fu$src"; $args += "-FE$out"; $args += "-FU$out"; $args += "$src/DockSpike.pas"
+          & $fpc @args
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Test-Path "$out/DockSpike.exe")) { throw "No se generó DockSpike.exe" }

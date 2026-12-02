@@ -50,7 +50,7 @@ type
     FPaletaTabs: TPestanas;
     FCompBtns: array[0..7] of TSpeedButton;
     FTitulo, FCtxLbl: TLabel;
-    FBtEjecutar, FBtCompilar, FBtDetener: TSpeedButton;
+    FBtAyuda, FBtEjecutar, FBtCompilar, FBtDetener: TSpeedButton;
     FDesTema, FDesModo, FDesSesion, FDesComp: TDesplegable;
     FBtGuardarSesion: TSpeedButton;
 
@@ -175,6 +175,7 @@ type
     procedure DoCompilar(Sender: TObject);
     procedure DoCompilarModo(Sender: TObject);
     procedure DoDetener(Sender: TObject);
+    procedure DoAyuda(Sender: TObject);
     procedure DoDiagDblClick(Sender: TObject);
     procedure DoNuevo(Sender: TObject);
     procedure DoAbrir(Sender: TObject);
@@ -241,6 +242,8 @@ var
 
 implementation
 
+{$I version.inc}
+
 function EstadoBoton(VK: Integer): SmallInt; external 'user32' name 'GetKeyState';
 procedure Dormir(ms: LongWord); stdcall; external 'kernel32' name 'Sleep';
 function TraerAlFrente(h: THandle): Boolean; external 'user32' name 'SetForegroundWindow';
@@ -291,7 +294,7 @@ begin
   FTemaIdx := 0;
   FModo := 0;
   FDoc := 0;
-  Caption := 'Desart';
+  Caption := 'Desart ' + DESART_VERSION;
   SetBounds(100, 60, 1240, 800);
   Font.Name := 'Segoe UI';
   Font.Size := 9;
@@ -400,6 +403,8 @@ begin
   FTitulo.Font.Size := 11;
   FTitulo.SetBounds(14, 9, 90, 20);
 
+  FBtAyuda := NuevoSpeed(FBarra, '?', 'Ayuda (F1)', 'Segoe UI Symbol', 11);
+  FBtAyuda.OnClick := DoAyuda;
   FBtEjecutar := NuevoSpeed(FBarra, '▶', 'Ejecutar (F9)', 'Segoe UI Symbol', 11);
   FBtCompilar := NuevoSpeed(FBarra, '⚙', 'Compilar (Ctrl+F9)', 'Segoe UI Symbol', 11);
   FBtDetener  := NuevoSpeed(FBarra, '■', 'Detener', 'Segoe UI Symbol', 11);
@@ -417,19 +422,19 @@ begin
   for i := 0 to 4 do
     FDesTema.Items.Add(Temas[i].Nombre);
   FDesTema.ItemIndex := FTemaIdx;
-  FLblTemaBar := TLabel.Create(Self); FLblTemaBar.Parent := FBarra; FLblTemaBar.Caption := 'Tema'; FLblTemaBar.AutoSize := False; FLblTemaBar.Transparent := True;
+  FLblTemaBar := TLabel.Create(Self); FLblTemaBar.Parent := FBarra; FLblTemaBar.Caption := 'Estilo'; FLblTemaBar.AutoSize := False; FLblTemaBar.Transparent := True;
 
   FDesModo := TDesplegable.Create(Self);
   FDesModo.Parent := FBarra;
   FDesModo.Caption := 'Modo';
   FDesModo.OnCambio := DoModo;
-  FDesModo.Hint := 'Modo de disposición: Normal, Plegado o Enfoque';
+  FDesModo.Hint := 'Modo de trabajo: Normal, Plegado o Enfoque';
   FDesModo.ShowHint := True;
   FDesModo.Items.Add('Normal');
   FDesModo.Items.Add('Plegado');
   FDesModo.Items.Add('Enfoque');
   FDesModo.ItemIndex := FModo;
-  FLblModoBar := TLabel.Create(Self); FLblModoBar.Parent := FBarra; FLblModoBar.Caption := 'Modo'; FLblModoBar.AutoSize := False; FLblModoBar.Transparent := True;
+  FLblModoBar := TLabel.Create(Self); FLblModoBar.Parent := FBarra; FLblModoBar.Caption := 'Modo de trabajo'; FLblModoBar.AutoSize := False; FLblModoBar.Transparent := True;
 
   FDesSesion := TDesplegable.Create(Self);
   FDesSesion.Parent := FBarra;
@@ -452,7 +457,7 @@ begin
   FDesComp.ItemIndex := FModoBuild;
   FDesComp.Visible := Width >= 1060;
   FDesComp.SetBounds(0, 0, 92, 26);
-  FLblCompBar := TLabel.Create(Self); FLblCompBar.Parent := FBarra; FLblCompBar.Caption := 'Build'; FLblCompBar.AutoSize := False; FLblCompBar.Transparent := True;
+  FLblCompBar := TLabel.Create(Self); FLblCompBar.Parent := FBarra; FLblCompBar.Caption := 'Constructor'; FLblCompBar.AutoSize := False; FLblCompBar.Transparent := True;
 
   { barra de componentes }
   FPaleta := TPanel.Create(Self);
@@ -545,7 +550,7 @@ begin
   FSpinLinea.OnKeyDown := DoSpinEnter;
 
   FBtnsDoc[0] := NuevoSpeed(FBarraDoc, '+', 'Nuevo archivo', 'Segoe UI Symbol', 10);
-  FBtnsDoc[1] := NuevoSpeed(FBarraDoc, '?', 'Cerrar archivo', 'Segoe UI Symbol', 10);
+  FBtnsDoc[1] := NuevoSpeed(FBarraDoc, '✕', 'Cerrar archivo', 'Segoe UI Symbol', 10);
   FBtnsDoc[0].OnClick := DoNuevo;
   FBtnsDoc[1].OnClick := DoCerrarDoc;
 
@@ -569,8 +574,8 @@ begin
   FDesIrComp.Caption := 'Ir a componente';
   FDesIrComp.OnCambio := DoIrComp;
 
-  FBtnsSub[0] := NuevoSpeed(FBarraSub, '?', 'Anterior', 'Segoe UI Symbol', 9);
-  FBtnsSub[1] := NuevoSpeed(FBarraSub, '?', 'Siguiente', 'Segoe UI Symbol', 9);
+  FBtnsSub[0] := NuevoSpeed(FBarraSub, '<', 'Anterior', 'Segoe UI Symbol', 9);
+  FBtnsSub[1] := NuevoSpeed(FBarraSub, '>', 'Siguiente', 'Segoe UI Symbol', 9);
 
   FPropLbl[0] := TLabel.Create(Self); FPropLbl[0].Parent := FBarraSub; FPropLbl[0].Caption := 'Nombre';
   FPropLbl[1] := TLabel.Create(Self); FPropLbl[1].Parent := FBarraSub; FPropLbl[1].Caption := 'Caption';
@@ -584,7 +589,7 @@ begin
   FPropSpin[3] := TSpinEdit.Create(Self); FPropSpin[3].Parent := FBarraSub; FPropSpin[3].MinValue := -9999; FPropSpin[3].MaxValue := 9999; FPropSpin[3].Value := 0; FPropSpin[3].OnKeyDown := DoSpinEnter;
   FPropSpin[4] := TSpinEdit.Create(Self); FPropSpin[4].Parent := FBarraSub; FPropSpin[4].MinValue := 0; FPropSpin[4].MaxValue := 9999; FPropSpin[4].Value := 400; FPropSpin[4].OnKeyDown := DoSpinEnter;
   FPropSpin[5] := TSpinEdit.Create(Self); FPropSpin[5].Parent := FBarraSub; FPropSpin[5].MinValue := 0; FPropSpin[5].MaxValue := 9999; FPropSpin[5].Value := 300; FPropSpin[5].OnKeyDown := DoSpinEnter;
-  FChkFormCentrado := TCheckBox.Create(Self); FChkFormCentrado.Parent := FBarraSub; FChkFormCentrado.Caption := 'Centrado'; FChkFormCentrado.Checked := True; FChkFormCentrado.OnClick := DoCentradoChange;
+  FChkFormCentrado := TCheckBox.Create(Self); FChkFormCentrado.Parent := FBarraDoc; FChkFormCentrado.Caption := 'Centrado'; FChkFormCentrado.Checked := True; FChkFormCentrado.OnClick := DoCentradoChange;
 
   FArea := TPanel.Create(Self);
   FArea.Parent := FCentro;
@@ -1076,6 +1081,7 @@ begin
   FBtCompilar.Font.Color := TemaActual.Texto; FBtCompilar.Invalidate;
   FBtDetener.Font.Color := TemaActual.Texto;  FBtDetener.Invalidate;
   FBtGuardarSesion.Font.Color := TemaActual.Texto; FBtGuardarSesion.Invalidate;
+  if FBtAyuda <> nil then begin FBtAyuda.Font.Color := TemaActual.Texto; FBtAyuda.Invalidate; end;
   for i := 0 to 7 do
   begin
     FCompBtns[i].Flat := True;
@@ -1184,25 +1190,27 @@ begin
   FBarra.SetBounds(0, 0, w, AH);
   FTitulo.SetBounds(14, 9, 90, 20);
 
-  FBtEjecutar.SetBounds(96, 5, 30, 26);
-  FBtCompilar.SetBounds(132, 5, 30, 26);
-  FBtDetener.SetBounds(168, 5, 30, 26);
+  if FBtAyuda <> nil then FBtAyuda.SetBounds(8, 5, 30, 26);
+  FBtEjecutar.SetBounds(44, 5, 30, 26);
+  FBtCompilar.SetBounds(80, 5, 30, 26);
+  FBtDetener.SetBounds(116, 5, 30, 26);
 
-  FBtGuardarSesion.SetBounds(210, 5, 30, 26);
-  if FLblSesionBar <> nil then FLblSesionBar.SetBounds(246, 9, 40, 18);
-  FDesSesion.SetBounds(288, 5, 118, 26);
+  FBtGuardarSesion.SetBounds(158, 5, 30, 26);
+  if FLblSesionBar <> nil then FLblSesionBar.SetBounds(194, 9, 44, 18);
+  FDesSesion.SetBounds(240, 5, 118, 26);
 
-  if FLblModoBar <> nil then FLblModoBar.SetBounds(w - 8 - 84 - 36, 9, 34, 18);
+  if FLblModoBar <> nil then FLblModoBar.SetBounds(w - 8 - 84 - 86, 9, 84, 18);
   FDesModo.SetBounds(w - 8 - 84, 5, 84, 26);
   if FLblTemaBar <> nil then FLblTemaBar.SetBounds(w - 8 - 84 - 6 - 92 - 36, 9, 34, 18);
   FDesTema.SetBounds(w - 8 - 84 - 6 - 92, 5, 92, 26);
-  if FLblCompBar <> nil then FLblCompBar.SetBounds(w - 8 - 84 - 6 - 92 - 6 - 92 - 36, 9, 34, 18);
+  if FLblCompBar <> nil then FLblCompBar.SetBounds(w - 8 - 84 - 6 - 92 - 6 - 92 - 72, 9, 70, 18);
   FDesComp.SetBounds(w - 8 - 84 - 6 - 92 - 6 - 92, 5, 92, 26);
   FDesTema.Visible := w >= 980;
-  FDesModo.Visible := w >= 840;
-  FDesSesion.Visible := w >= 700;
+  FDesModo.Visible := w >= 860;
+  FDesSesion.Visible := w >= 720;
   FDesComp.Visible := w >= 1060;
-  FBtGuardarSesion.Visible := w >= 660;
+  FBtGuardarSesion.Visible := w >= 680;
+  if FBtAyuda <> nil then FBtAyuda.Visible := True;
   if FLblTemaBar <> nil then FLblTemaBar.Visible := FDesTema.Visible;
   if FLblModoBar <> nil then FLblModoBar.Visible := FDesModo.Visible;
   if FLblSesionBar <> nil then FLblSesionBar.Visible := FDesSesion.Visible;
@@ -1415,7 +1423,7 @@ begin
   FPropSpin[4].SetBounds(552, 3, 52, 24);
   FPropLbl[5].SetBounds(610, 7, 28, 18);
   FPropSpin[5].SetBounds(640, 3, 52, 24);
-  if FChkFormCentrado <> nil then FChkFormCentrado.SetBounds(700, 5, 80, 20);
+  if FChkFormCentrado <> nil then FChkFormCentrado.SetBounds(310, 5, 80, 20);
 
   FBtnsSub[0].SetBounds(FCentro.Width - 8 - 26 - 26, 2, 26, AH_DOC - 4);
   FBtnsSub[1].SetBounds(FCentro.Width - 8 - 26, 2, 26, AH_DOC - 4);
@@ -1708,10 +1716,11 @@ begin
     FLblHerr.Visible := True;
     if FLblZoom <> nil then FLblZoom.Visible := False;
     if FZoomSpin <> nil then FZoomSpin.Visible := False;
-    FBtnsDer[0].Caption := '?'; FBtnsDer[0].Hint := 'Código 1'; FBtnsDer[0].Font.Name := 'Segoe UI Symbol';
-    FBtnsDer[1].Caption := '?'; FBtnsDer[1].Hint := 'Código 2'; FBtnsDer[1].Font.Name := 'Segoe UI Symbol';
-    FBtnsDer[2].Caption := '?'; FBtnsDer[2].Hint := 'Código 3'; FBtnsDer[2].Font.Name := 'Segoe UI Symbol';
-    FBtnsDer[3].Caption := '?'; FBtnsDer[3].Hint := 'Código 4'; FBtnsDer[3].Font.Name := 'Segoe UI Symbol';
+    if FChkFormCentrado <> nil then FChkFormCentrado.Visible := False;
+    FBtnsDer[0].Caption := '≡'; FBtnsDer[0].Hint := 'Estructura'; FBtnsDer[0].Font.Name := 'Segoe UI Symbol';
+    FBtnsDer[1].Caption := '⌕'; FBtnsDer[1].Hint := 'Buscar'; FBtnsDer[1].Font.Name := 'Segoe UI Symbol';
+    FBtnsDer[2].Caption := '↻'; FBtnsDer[2].Hint := 'Recargar'; FBtnsDer[2].Font.Name := 'Segoe UI Symbol';
+    FBtnsDer[3].Caption := '⋯'; FBtnsDer[3].Hint := 'Más acciones'; FBtnsDer[3].Font.Name := 'Segoe UI Symbol';
   end
   else
   begin
@@ -1723,10 +1732,11 @@ begin
       FZoomSpin.Visible := True;
       if FHoja <> nil then FZoomSpin.Value := Round(FHoja.Zoom * 100);
     end;
-    FBtnsDer[0].Caption := '?'; FBtnsDer[0].Hint := 'Formulario 1'; FBtnsDer[0].Font.Name := 'Segoe UI Symbol';
-    FBtnsDer[1].Caption := '?'; FBtnsDer[1].Hint := 'Formulario 2'; FBtnsDer[1].Font.Name := 'Segoe UI Symbol';
-    FBtnsDer[2].Caption := '?'; FBtnsDer[2].Hint := 'Formulario 3'; FBtnsDer[2].Font.Name := 'Segoe UI Symbol';
-    FBtnsDer[3].Caption := '?'; FBtnsDer[3].Hint := 'Formulario 4'; FBtnsDer[3].Font.Name := 'Segoe UI Symbol';
+    if FChkFormCentrado <> nil then FChkFormCentrado.Visible := True;
+    FBtnsDer[0].Caption := '▢'; FBtnsDer[0].Hint := 'Seleccionar'; FBtnsDer[0].Font.Name := 'Segoe UI Symbol';
+    FBtnsDer[1].Caption := '⊞'; FBtnsDer[1].Hint := 'Alinear'; FBtnsDer[1].Font.Name := 'Segoe UI Symbol';
+    FBtnsDer[2].Caption := '↻'; FBtnsDer[2].Hint := 'Actualizar'; FBtnsDer[2].Font.Name := 'Segoe UI Symbol';
+    FBtnsDer[3].Caption := '⋯'; FBtnsDer[3].Hint := 'Más acciones'; FBtnsDer[3].Font.Name := 'Segoe UI Symbol';
   end;
   FBtnsDer[0].Invalidate; FBtnsDer[1].Invalidate;
   FBtnsDer[2].Invalidate; FBtnsDer[3].Invalidate;
@@ -2576,6 +2586,90 @@ begin
   end;
 end;
 
+procedure TFormPrincipal.DoAyuda(Sender: TObject);
+var
+  dlg: TForm;
+  memo: TMemo;
+  btn: TButton;
+begin
+  dlg := TForm.CreateNew(Self);
+  try
+    dlg.Caption := 'Ayuda de Desart';
+    dlg.Position := poOwnerFormCenter;
+    dlg.BorderStyle := bsSizeable;
+    dlg.Width := 760;
+    dlg.Height := 560;
+    dlg.Color := TemaActual.Fondo;
+    dlg.Font.Name := 'Segoe UI';
+    dlg.Font.Size := 9;
+
+    memo := TMemo.Create(dlg);
+    memo.Parent := dlg;
+    memo.Align := alClient;
+    memo.ReadOnly := True;
+    memo.ScrollBars := ssVertical;
+    memo.WordWrap := True;
+    memo.BorderStyle := bsNone;
+    memo.Font.Name := 'Segoe UI';
+    memo.Font.Size := 9;
+    memo.Color := TemaActual.Panel;
+    memo.Font.Color := TemaActual.Texto;
+    memo.Lines.Text :=
+      'AYUDA DE DESART' + LineEnding +
+      LineEnding +
+      '== Barra superior ==' + LineEnding +
+      'Ayuda: abre esta ventana (F1).' + LineEnding +
+      'Ejecutar (F9): compila si hace falta y ejecuta el archivo activo.' + LineEnding +
+      'Compilar (Ctrl+F9): compila el archivo activo con el constructor seleccionado.' + LineEnding +
+      'Detener: termina el proceso en ejecución.' + LineEnding +
+      'Sesión: guarda/carga la disposición y estado de trabajo.' + LineEnding +
+      'Constructor: selecciona el modo de compilación.' + LineEnding +
+      'Estilo: cambia el tema visual.' + LineEnding +
+      'Modo de trabajo: Normal, Plegado o Enfoque.' + LineEnding +
+      LineEnding +
+      '== Constructor (Build) ==' + LineEnding +
+      'Debug:' + LineEnding +
+      '  -Mdelphi  : modo Delphi, compatibilidad con sintaxis Delphi.' + LineEnding +
+      '  -gl       : información de depuración para trazas y líneas.' + LineEnding +
+      '  -vw       : muestra avisos.' + LineEnding +
+      '  Uso: desarrollo, depuración y diagnóstico.' + LineEnding +
+      'Release:' + LineEnding +
+      '  -Mdelphi  : modo Delphi.' + LineEnding +
+      '  -CX       : smartlinking, reduce tamaño eliminando código no usado.' + LineEnding +
+      '  -XX       : enlazado inteligente adicional.' + LineEnding +
+      '  -Xs       : elimina tabla de símbolos para binario más pequeño.' + LineEnding +
+      '  Uso: distribución final.' + LineEnding +
+      'Salida: el ejecutable se genera junto al archivo fuente o según opciones de proyecto.' + LineEnding +
+      'Errores: se muestran en Diagnóstico; doble clic navega a la línea.' + LineEnding +
+      LineEnding +
+      '== Panel central ==' + LineEnding +
+      'Pestañas de archivo: cambian el documento activo. + crea archivo, ✕ cierra el activo.' + LineEnding +
+      'Código/Formulario: alterna entre editor y diseñador visual.' + LineEnding +
+      'En Código: herramientas de navegación, numeración de líneas e ir a línea.' + LineEnding +
+      'En Formulario: propiedades del control, Zoom y Centrado de la vista.' + LineEnding +
+      '< > : navegación anterior/siguiente en el contexto del subpanel.' + LineEnding +
+      LineEnding +
+      '== Paneles dock ==' + LineEnding +
+      'Los paneles laterales e inferior se pueden mover, plegar y anclar.' + LineEnding +
+      'Usa el menú de pestaña para mover un panel a otra zona.' + LineEnding +
+      LineEnding +
+      '== Depuración ==' + LineEnding +
+      'Al ejecutar, si el proceso termina con error se analiza la salida y se reporta en Diagnóstico.' + LineEnding +
+      'Los mensajes se traducen al español cuando es posible.';
+
+    btn := TButton.Create(dlg);
+    btn.Parent := dlg;
+    btn.Align := alBottom;
+    btn.Height := 36;
+    btn.Caption := 'Cerrar';
+    btn.ModalResult := mrOk;
+
+    dlg.ShowModal;
+  finally
+    dlg.Free;
+  end;
+end;
+
 procedure TFormPrincipal.DoDetener(Sender: TObject);
 begin
   if FProc <> nil then
@@ -3119,6 +3213,11 @@ begin
   if Key = VK_F11 then
   begin
     if FModo = 2 then AplicarModo(0) else AplicarModo(2);
+    Key := 0;
+  end
+  else if Key = VK_F1 then
+  begin
+    DoAyuda(nil);
     Key := 0;
   end;
 end;
