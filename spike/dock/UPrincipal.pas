@@ -401,7 +401,7 @@ begin
   FTitulo.Caption := 'DESART';
   FTitulo.Font.Style := [fsBold];
   FTitulo.Font.Size := 11;
-  FTitulo.SetBounds(44, 9, 56, 20);
+  FTitulo.SetBounds(14, 9, 90, 20);
 
   FBtAyuda := NuevoSpeed(FBarra, '?', 'Ayuda (F1)', 'Segoe UI Symbol', 11);
   FBtAyuda.OnClick := DoAyuda;
@@ -1189,8 +1189,7 @@ begin
 
   FBarra.SetBounds(0, 0, w, AH);
 
-  if FBtAyuda <> nil then FBtAyuda.SetBounds(8, 5, 30, 26);
-  FTitulo.SetBounds(44, 9, 56, 20);
+  FTitulo.SetBounds(14, 9, 90, 20);
   FBtEjecutar.SetBounds(106, 5, 30, 26);
   FBtCompilar.SetBounds(142, 5, 30, 26);
   FBtDetener.SetBounds(178, 5, 30, 26);
@@ -1199,18 +1198,18 @@ begin
   if FLblSesionBar <> nil then FLblSesionBar.SetBounds(256, 9, 44, 18);
   FDesSesion.SetBounds(302, 5, 118, 26);
 
-  if FLblModoBar <> nil then FLblModoBar.SetBounds(w - 198, 9, 102, 18);
-  FDesModo.SetBounds(w - 92, 5, 84, 26);
-  if FLblTemaBar <> nil then FLblTemaBar.SetBounds(w - 338, 9, 38, 18);
-  FDesTema.SetBounds(w - 294, 5, 92, 26);
-  if FLblCompBar <> nil then FLblCompBar.SetBounds(w - 510, 9, 72, 18);
-  FDesComp.SetBounds(w - 434, 5, 92, 26);
-  FDesTema.Visible := w >= 980;
-  FDesModo.Visible := w >= 860;
+  if FBtAyuda <> nil then begin FBtAyuda.SetBounds(w - 38, 5, 30, 26); FBtAyuda.Visible := True; FBtAyuda.BringToFront; end;
+  if FLblModoBar <> nil then FLblModoBar.SetBounds(w - 234, 9, 102, 18);
+  FDesModo.SetBounds(w - 128, 5, 84, 26);
+  if FLblTemaBar <> nil then FLblTemaBar.SetBounds(w - 374, 9, 38, 18);
+  FDesTema.SetBounds(w - 330, 5, 92, 26);
+  if FLblCompBar <> nil then FLblCompBar.SetBounds(w - 546, 9, 72, 18);
+  FDesComp.SetBounds(w - 470, 5, 92, 26);
+  FDesTema.Visible := w >= 1020;
+  FDesModo.Visible := w >= 900;
   FDesSesion.Visible := w >= 720;
-  FDesComp.Visible := w >= 1080;
+  FDesComp.Visible := w >= 1120;
   FBtGuardarSesion.Visible := w >= 680;
-  if FBtAyuda <> nil then begin FBtAyuda.Visible := True; FBtAyuda.BringToFront; end;
   if FLblTemaBar <> nil then FLblTemaBar.Visible := FDesTema.Visible;
   if FLblModoBar <> nil then FLblModoBar.Visible := FDesModo.Visible;
   if FLblSesionBar <> nil then FLblSesionBar.Visible := FDesSesion.Visible;
