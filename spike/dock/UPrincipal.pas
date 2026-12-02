@@ -1199,12 +1199,12 @@ begin
   if FLblSesionBar <> nil then FLblSesionBar.SetBounds(256, 9, 44, 18);
   FDesSesion.SetBounds(302, 5, 118, 26);
 
-  if FLblModoBar <> nil then FLblModoBar.SetBounds(w - 198, 9, 104, 18);
+  if FLblModoBar <> nil then FLblModoBar.SetBounds(w - 198, 9, 102, 18);
   FDesModo.SetBounds(w - 92, 5, 84, 26);
-  if FLblTemaBar <> nil then FLblTemaBar.SetBounds(w - 318, 9, 38, 18);
-  FDesTema.SetBounds(w - 278, 5, 92, 26);
-  if FLblCompBar <> nil then FLblCompBar.SetBounds(w - 490, 9, 72, 18);
-  FDesComp.SetBounds(w - 416, 5, 92, 26);
+  if FLblTemaBar <> nil then FLblTemaBar.SetBounds(w - 338, 9, 38, 18);
+  FDesTema.SetBounds(w - 294, 5, 92, 26);
+  if FLblCompBar <> nil then FLblCompBar.SetBounds(w - 510, 9, 72, 18);
+  FDesComp.SetBounds(w - 434, 5, 92, 26);
   FDesTema.Visible := w >= 980;
   FDesModo.Visible := w >= 860;
   FDesSesion.Visible := w >= 720;
