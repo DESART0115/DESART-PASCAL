@@ -22,7 +22,7 @@ interface
 
 uses
   Classes, SysUtils, Types, Contnrs, LCLType, Graphics, Controls, Forms, ExtCtrls, StdCtrls,
-  Buttons, Menus, IniFiles, Spin, Dialogs, Process, SynEdit, SynGutterLineNumber, SynEditTypes, LCLProc,
+  Buttons, Menus, IniFiles, Spin, Dialogs, Process, SynEdit, SynGutterLineNumber, SynEditTypes, SynEditMarks, LCLProc,
   UTema, UWidgets, UDock, UEditor, UDocumento;
 
 type
@@ -191,10 +191,13 @@ type
     function  TraducirError(const S: string): string;
     function  EjecutarProceso(const Exe: string; const Args: array of string;
       out Salida: string; out Codigo: Integer): Boolean;
+    function  InstrumentarFuente(const Src: string; Doc: TDocumento): string;
     function  CompilarProyecto: Boolean;
     procedure DoCambioDoc(Sender: TObject);
     procedure DoCambioArchivo(Sender: TObject);
     procedure DoCerrarDoc(Sender: TObject);
+    procedure DoGutterClick(Sender: TObject; X, Y, Line: integer; mark: TSynEditMark);
+    procedure EditorSpecialLine(Sender: TObject; Line: integer; var Special: boolean; var FG, BG: TColor);
     procedure DoIrProc(Sender: TObject);
     procedure DoIrComp(Sender: TObject);
     procedure DoLineasClick(Sender: TObject);
@@ -2454,6 +2457,108 @@ begin
   end;
 end;
 
+function TFormPrincipal.InstrumentarFuente(const Src: string; Doc: TDocumento): string;
+var
+  lineas: TStringList;
+  i, j, n, mainBegin: Integer;
+  t: TTrazapunto;
+  line, indent, code, expr, traceStmt, varsBlock, cid, lowerTrim: string;
+  contadores: TStringList;
+  tieneTrazas: Boolean;
+  function EsEstructural(const lt: string): Boolean;
+  var k: string;
+  begin
+    k := lt;
+    Result := (k = '') or
+      (Pos('program ', k) = 1) or (Pos('unit ', k) = 1) or
+      (Pos('uses ', k) = 1) or (k = 'uses') or
+      (Pos('type ', k) = 1) or (k = 'type') or
+      (Pos('var ', k) = 1) or (k = 'var') or
+      (Pos('const ', k) = 1) or (k = 'const') or
+      (Pos('procedure ', k) = 1) or (Pos('function ', k) = 1) or
+      (Pos('constructor ', k) = 1) or (Pos('destructor ', k) = 1) or
+      (Pos('begin', k) = 1) or (Pos('end', k) = 1) or
+      (Pos('interface', k) = 1) or (Pos('implementation', k) = 1) or
+      (Pos('initialization', k) = 1) or (Pos('finalization', k) = 1) or
+      (Pos('{$', k) = 1) or (Pos('//', k) = 1) or (Pos('{', k) = 1) or (Pos('(*', k) = 1) or
+      (Pos('label ', k) = 1) or (k = 'else') or (Pos('else ', k) = 1) or
+      (k = 'except') or (k = 'finally') or (k = 'private') or (k = 'public') or
+      (k = 'protected') or (k = 'published');
+  end;
+  function SafeId(const s: string): string;
+  var c: Char;
+  begin
+    Result := '';
+    for c in s do
+      if CharInSet(c, ['a'..'z','A'..'Z','0'..'9','_']) then Result := Result + c
+      else Result := Result + '_';
+    if Result = '' then Result := 't';
+  end;
+begin
+  Result := Src;
+  if (Doc = nil) or (Doc.Trazas = nil) or (Doc.Trazas.Count = 0) then Exit;
+  tieneTrazas := False;
+  for i := 0 to Doc.Trazas.Count - 1 do
+    if TTrazapunto(Doc.Trazas[i]).Activa then begin tieneTrazas := True; Break; end;
+  if not tieneTrazas then Exit;
+
+  lineas := TStringList.Create;
+  contadores := TStringList.Create;
+  try
+    lineas.Text := Src;
+    for i := 0 to Doc.Trazas.Count - 1 do
+    begin
+      t := TTrazapunto(Doc.Trazas[i]);
+      if (not t.Activa) then Continue;
+      cid := Trim(t.ContadorId);
+      if (cid <> '') and (t.CadaN > 1) then
+        if contadores.IndexOf(cid) < 0 then contadores.Add(cid);
+    end;
+    mainBegin := -1;
+    for i := lineas.Count - 1 downto 0 do
+    begin
+      lowerTrim := LowerCase(Trim(lineas[i]));
+      if lowerTrim = 'begin' then begin mainBegin := i; Break; end;
+    end;
+    if (contadores.Count > 0) and (mainBegin > 0) then
+    begin
+      varsBlock := 'var';
+      for j := 0 to contadores.Count - 1 do
+        varsBlock := varsBlock + ' __dt_' + SafeId(contadores[j]) + ': Integer;';
+      lineas[mainBegin-1] := lineas[mainBegin-1] + ' ' + varsBlock;
+      code := '';
+      for j := 0 to contadores.Count - 1 do
+        code := code + ' __dt_' + SafeId(contadores[j]) + ' := 0;';
+      lineas[mainBegin] := lineas[mainBegin] + code;
+    end;
+    for i := 0 to Doc.Trazas.Count - 1 do
+    begin
+      t := TTrazapunto(Doc.Trazas[i]);
+      if (not t.Activa) then Continue;
+      n := t.Linea - 1;
+      if (n < 0) or (n >= lineas.Count) then Continue;
+      line := lineas[n];
+      indent := '';
+      j := 1;
+      while (j <= Length(line)) and (line[j] in [' ', #9]) do begin indent := indent + line[j]; Inc(j); end;
+      lowerTrim := LowerCase(Trim(line));
+      if EsEstructural(lowerTrim) then Continue;
+      expr := Trim(t.Expresion);
+      if expr = '' then expr := QuotedStr('hit');
+      cid := Trim(t.ContadorId);
+      if (cid <> '') and (t.CadaN > 1) then
+        traceStmt := '__dt_' + SafeId(cid) + ' := __dt_' + SafeId(cid) + ' + 1; if (__dt_' + SafeId(cid) + ' mod ' + IntToStr(t.CadaN) + ' = 0) then WriteLn(''[TRAZA L' + IntToStr(t.Linea) + ' ' + SafeId(cid) + '] '', ' + expr + '); '
+      else
+        traceStmt := 'WriteLn(''[TRAZA L' + IntToStr(t.Linea) + '] '', ' + expr + '); ';
+      lineas[n] := indent + traceStmt + TrimLeft(line);
+    end;
+    Result := lineas.Text;
+  finally
+    contadores.Free;
+    lineas.Free;
+  end;
+end;
+
 function TFormPrincipal.CompilarProyecto: Boolean;
 var
   fuente, salida, cmd: string;
@@ -2465,7 +2570,18 @@ begin
   if FEditor = nil then Exit;
   ForceDirectories(FDirProyecto);
   fuente := IncludeTrailingPathDelimiter(FDirProyecto) + 'proyecto.pas';
-  FEditor.Lines.SaveToFile(fuente);
+  if (DocumentoActual <> nil) and (DocumentoActual.Trazas <> nil) and (DocumentoActual.Trazas.Count > 0) then
+  begin
+    with TStringList.Create do
+    try
+      Text := InstrumentarFuente(FEditor.Lines.Text, DocumentoActual);
+      SaveToFile(fuente);
+    finally
+      Free;
+    end;
+  end
+  else
+    FEditor.Lines.SaveToFile(fuente);
   LimpiarDiagnostico;
   if FConsola <> nil then FConsola.Lines.Clear;
   cmd := RutaFPC;
@@ -2652,9 +2768,14 @@ begin
       'Los paneles laterales e inferior se pueden mover, plegar y anclar.' + LineEnding +
       'Usa el menú de pestaña para mover un panel a otra zona.' + LineEnding +
       LineEnding +
-      '== Depuración ==' + LineEnding +
+      '== Depuración y trazas ==' + LineEnding +
       'Al ejecutar, si el proceso termina con error se analiza la salida y se reporta en Diagnóstico.' + LineEnding +
-      'Los mensajes se traducen al español cuando es posible.';
+      'Los mensajes se traducen al español cuando es posible.' + LineEnding +
+      'Trazas por consola: clic en el gutter (numeración) sobre una línea ejecutable abre el diálogo de traza.' + LineEnding +
+      '  - Expresiones/valores: variables o texto a mostrar (ej: i, total, ''paso'').' + LineEnding +
+      '  - Contador ID + Cada N: imprime solo cada N pases (ej: id=loop, N=5).' + LineEnding +
+      '  - Las trazas activas se resaltan en el editor y se inyectan al compilar; la salida va a la Consola.' + LineEnding +
+      '  - Limitación v1: se inyectan en la misma línea; líneas estructurales (begin/end/var/...) se omiten.';
 
     btn := TButton.Create(dlg);
     btn.Parent := dlg;
@@ -2664,6 +2785,105 @@ begin
     btn.ModalResult := mrOk;
 
     dlg.ShowModal;
+  finally
+    dlg.Free;
+  end;
+end;
+
+procedure TFormPrincipal.EditorSpecialLine(Sender: TObject; Line: integer;
+  var Special: boolean; var FG, BG: TColor);
+var
+  d: TDocumento;
+  t: TTrazapunto;
+begin
+  d := DocumentoActual;
+  if d = nil then Exit;
+  t := d.TrazaEnLinea(Line);
+  if (t <> nil) and t.Activa then
+  begin
+    Special := True;
+    FG := TemaActual.Texto;
+    BG := $00404060; // tinte suave para traza
+  end;
+end;
+
+procedure TFormPrincipal.DoGutterClick(Sender: TObject; X, Y, Line: integer; mark: TSynEditMark);
+var
+  d: TDocumento;
+  t: TTrazapunto;
+  dlg: TForm;
+  lblE, lblC, lblN: TLabel;
+  edtE, edtC: TEdit;
+  spN: TSpinEdit;
+  chkA: TCheckBox;
+  btnOk, btnDel, btnCan: TButton;
+  esNueva: Boolean;
+begin
+  d := DocumentoActual;
+  if (d = nil) or (Line < 1) then Exit;
+  t := d.TrazaEnLinea(Line);
+  esNueva := t = nil;
+  if esNueva then
+  begin
+    t := TTrazapunto.Create;
+    t.Linea := Line;
+    t.Activa := True;
+    t.Expresion := '';
+    t.ContadorId := '';
+    t.CadaN := 1;
+  end;
+
+  dlg := TForm.CreateNew(Self);
+  try
+    dlg.Caption := 'Traza en línea ' + IntToStr(Line);
+    dlg.Position := poOwnerFormCenter;
+    dlg.BorderStyle := bsDialog;
+    dlg.Width := 460;
+    dlg.Height := 240;
+    dlg.Font.Name := 'Segoe UI';
+    dlg.Font.Size := 9;
+
+    lblE := TLabel.Create(dlg); lblE.Parent := dlg; lblE.Caption := 'Expresiones/valores (ej: i, total, ''msg'')'; lblE.SetBounds(12, 12, 420, 18);
+    edtE := TEdit.Create(dlg); edtE.Parent := dlg; edtE.SetBounds(12, 32, 420, 24); edtE.Text := t.Expresion;
+
+    lblC := TLabel.Create(dlg); lblC.Parent := dlg; lblC.Caption := 'Contador ID (opcional)'; lblC.SetBounds(12, 64, 200, 18);
+    edtC := TEdit.Create(dlg); edtC.Parent := dlg; edtC.SetBounds(12, 84, 200, 24); edtC.Text := t.ContadorId;
+
+    lblN := TLabel.Create(dlg); lblN.Parent := dlg; lblN.Caption := 'Cada N pases (1=siempre)'; lblN.SetBounds(230, 64, 200, 18);
+    spN := TSpinEdit.Create(dlg); spN.Parent := dlg; spN.SetBounds(230, 84, 90, 24); spN.MinValue := 1; spN.MaxValue := 1000000; spN.Value := t.CadaN; if spN.Value < 1 then spN.Value := 1;
+
+    chkA := TCheckBox.Create(dlg); chkA.Parent := dlg; chkA.Caption := 'Activa'; chkA.SetBounds(12, 120, 100, 20); chkA.Checked := t.Activa;
+
+    btnOk := TButton.Create(dlg); btnOk.Parent := dlg; btnOk.Caption := 'Guardar'; btnOk.ModalResult := mrOk; btnOk.SetBounds(180, 160, 80, 28); btnOk.Default := True;
+    btnDel := TButton.Create(dlg); btnDel.Parent := dlg; btnDel.Caption := 'Eliminar'; btnDel.ModalResult := mrAbort; btnDel.SetBounds(266, 160, 80, 28);
+    btnCan := TButton.Create(dlg); btnCan.Parent := dlg; btnCan.Caption := 'Cancelar'; btnCan.ModalResult := mrCancel; btnCan.SetBounds(352, 160, 80, 28); btnCan.Cancel := True;
+
+    case dlg.ShowModal of
+      mrOk:
+        begin
+          t.Expresion := Trim(edtE.Text);
+          t.ContadorId := Trim(edtC.Text);
+          t.CadaN := spN.Value;
+          t.Activa := chkA.Checked;
+          if esNueva then d.Trazas.Add(t)
+          else begin end;
+          if d.Editor <> nil then d.Editor.InvalidateGutter;
+          FEstado.Poner(4, 'Detalles: traza L' + IntToStr(Line) + ' guardada');
+        end;
+      mrAbort:
+        begin
+          if not esNueva then
+          begin
+            d.Trazas.Remove(t);
+          end
+          else
+            t.Free;
+          if d.Editor <> nil then d.Editor.InvalidateGutter;
+          FEstado.Poner(4, 'Detalles: traza L' + IntToStr(Line) + ' eliminada');
+        end;
+    else
+      if esNueva then t.Free;
+    end;
   finally
     dlg.Free;
   end;

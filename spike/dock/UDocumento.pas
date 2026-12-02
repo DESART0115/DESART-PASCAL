@@ -1,4 +1,4 @@
-{ Desart Pascal IDE
+﻿{ Desart Pascal IDE
   Copyright (C) 2026 DESART0115
 
   This program is free software: you can redistribute it and/or modify
@@ -21,11 +21,20 @@ unit UDocumento;
 interface
 
 uses
-  Classes, SysUtils, Types, SynEdit, UWidgets, UEditor;
+  Classes, SysUtils, Types, Contnrs, SynEdit, UWidgets, UEditor;
 
 type
+  TTrazapunto = class
+  public
+    Linea: Integer;       { línea 1-based en el editor }
+    Activa: Boolean;
+    Expresion: string;    { expresiones/valores a mostrar, ej: i, nombre }
+    ContadorId: string;   { id del contador, ej: bucle1 }
+    CadaN: Integer;       { 0 o 1 = siempre; >1 = cada N pases }
+  end;
+
   { Un archivo abierto en la IDE. Cada documento tiene su propio editor y,
-    opcionalmente, su propio formulario de diseño. }
+    opcionalmente, su propio formulario de dise��o. }
   TDocumento = class
   public
     Archivo: string;      { ruta completa; vacia si no se ha guardado }
@@ -34,10 +43,12 @@ type
     Vista: Integer;       { 0 = codigo, 1 = formulario }
     Editor: TSynEdit;
     Hoja: THojaDiseno;    { nil si el documento no tiene formulario }
+    Trazas: TObjectList;  { de TTrazapunto }
     constructor Create(AOwner: TComponent; const ATexto, ANombre: string;
       AConForm: Boolean; const ARect: TRect);
     destructor Destroy; override;
     function NombreMostrar: string;
+    function TrazaEnLinea(ALinea: Integer): TTrazapunto;
   end;
 
 implementation
@@ -48,9 +59,10 @@ begin
   inherited Create;
   Archivo := '';
   Nombre := ANombre;
-  if Nombre = '' then Nombre := 'Sin título';
+  if Nombre = '' then Nombre := 'Sin t��tulo';
   Modificado := False;
   Vista := 0;
+  Trazas := TObjectList.Create(True);
 
   Editor := CrearEditor(AOwner);
   Editor.Lines.Text := ATexto;
@@ -67,6 +79,7 @@ end;
 
 destructor TDocumento.Destroy;
 begin
+  Trazas.Free;
   if Editor <> nil then
   begin
     Editor.OnChange := nil;
@@ -80,8 +93,22 @@ end;
 function TDocumento.NombreMostrar: string;
 begin
   Result := Nombre;
-  if Result = '' then Result := 'Sin título';
+  if Result = '' then Result := 'Sin t��tulo';
   if Modificado then Result := Result + ' *';
+end;
+
+function TDocumento.TrazaEnLinea(ALinea: Integer): TTrazapunto;
+var
+  i: Integer;
+  t: TTrazapunto;
+begin
+  Result := nil;
+  if Trazas = nil then Exit;
+  for i := 0 to Trazas.Count - 1 do
+  begin
+    t := TTrazapunto(Trazas[i]);
+    if t.Linea = ALinea then begin Result := t; Exit; end;
+  end;
 end;
 
 end.
