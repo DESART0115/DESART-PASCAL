@@ -401,7 +401,7 @@ begin
   FTitulo.Caption := 'DESART';
   FTitulo.Font.Style := [fsBold];
   FTitulo.Font.Size := 11;
-  FTitulo.SetBounds(14, 9, 90, 20);
+  FTitulo.SetBounds(44, 9, 56, 20);
 
   FBtAyuda := NuevoSpeed(FBarra, '?', 'Ayuda (F1)', 'Segoe UI Symbol', 11);
   FBtAyuda.OnClick := DoAyuda;
@@ -1188,27 +1188,27 @@ begin
   h := ClientHeight;
 
   FBarra.SetBounds(0, 0, w, AH);
-  FTitulo.SetBounds(14, 9, 90, 20);
 
   if FBtAyuda <> nil then FBtAyuda.SetBounds(8, 5, 30, 26);
-  FBtEjecutar.SetBounds(44, 5, 30, 26);
-  FBtCompilar.SetBounds(80, 5, 30, 26);
-  FBtDetener.SetBounds(116, 5, 30, 26);
+  FTitulo.SetBounds(44, 9, 56, 20);
+  FBtEjecutar.SetBounds(106, 5, 30, 26);
+  FBtCompilar.SetBounds(142, 5, 30, 26);
+  FBtDetener.SetBounds(178, 5, 30, 26);
 
-  FBtGuardarSesion.SetBounds(158, 5, 30, 26);
-  if FLblSesionBar <> nil then FLblSesionBar.SetBounds(194, 9, 44, 18);
-  FDesSesion.SetBounds(240, 5, 118, 26);
+  FBtGuardarSesion.SetBounds(220, 5, 30, 26);
+  if FLblSesionBar <> nil then FLblSesionBar.SetBounds(256, 9, 44, 18);
+  FDesSesion.SetBounds(302, 5, 118, 26);
 
-  if FLblModoBar <> nil then FLblModoBar.SetBounds(w - 8 - 84 - 86, 9, 84, 18);
-  FDesModo.SetBounds(w - 8 - 84, 5, 84, 26);
-  if FLblTemaBar <> nil then FLblTemaBar.SetBounds(w - 8 - 84 - 6 - 92 - 36, 9, 34, 18);
-  FDesTema.SetBounds(w - 8 - 84 - 6 - 92, 5, 92, 26);
-  if FLblCompBar <> nil then FLblCompBar.SetBounds(w - 8 - 84 - 6 - 92 - 6 - 92 - 72, 9, 70, 18);
-  FDesComp.SetBounds(w - 8 - 84 - 6 - 92 - 6 - 92, 5, 92, 26);
+  if FLblModoBar <> nil then FLblModoBar.SetBounds(w - 180, 9, 86, 18);
+  FDesModo.SetBounds(w - 92, 5, 84, 26);
+  if FLblTemaBar <> nil then FLblTemaBar.SetBounds(w - 318, 9, 38, 18);
+  FDesTema.SetBounds(w - 278, 5, 92, 26);
+  if FLblCompBar <> nil then FLblCompBar.SetBounds(w - 490, 9, 72, 18);
+  FDesComp.SetBounds(w - 416, 5, 92, 26);
   FDesTema.Visible := w >= 980;
   FDesModo.Visible := w >= 860;
   FDesSesion.Visible := w >= 720;
-  FDesComp.Visible := w >= 1060;
+  FDesComp.Visible := w >= 1080;
   FBtGuardarSesion.Visible := w >= 680;
   if FBtAyuda <> nil then FBtAyuda.Visible := True;
   if FLblTemaBar <> nil then FLblTemaBar.Visible := FDesTema.Visible;
