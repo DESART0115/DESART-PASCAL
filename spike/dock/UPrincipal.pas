@@ -2924,66 +2924,59 @@ begin
       begin
         sline := Trim(d.Editor.Lines[i]);
         st := LowerCase(sline);
+        if st = '' then Continue;
         if Pos('for ', st) = 1 then
         begin
           vname := Trim(Copy(sline, 5, MaxInt));
           k := Pos(':', vname); if k > 0 then vname := Trim(Copy(vname, 1, k-1));
           k := Pos(' ', vname); if k > 0 then vname := Trim(Copy(vname, 1, k-1));
-          if (vname <> '') and (varsDetect.IndexOf(vname) < 0) then varsDetect.Add(vname);
-        end
-        else if (Pos('var ', st) = 1) or (st = 'var') then
-        begin
-          vname := Trim(Copy(sline, 4, MaxInt));
-          k := Pos(':', vname); if k > 0 then vname := Trim(Copy(vname, 1, k-1));
-          while Pos(',', vname) > 0 do
-          begin
-            st := Trim(Copy(vname, 1, Pos(',', vname)-1));
-            if (st <> '') and (varsDetect.IndexOf(st) < 0) then varsDetect.Add(st);
-            vname := Trim(Copy(vname, Pos(',', vname)+1, MaxInt));
-          end;
           vname := Trim(vname);
-          if (vname <> '') and (Pos(' ', vname) = 0) and (varsDetect.IndexOf(vname) < 0) then varsDetect.Add(vname);
-        end
-        else if (Pos(':', sline) > 0) and ((Pos('procedure ', st)=1) or (Pos('function ', st)=1)) then
+          if (vname <> '') and (varsDetect.IndexOf(vname) < 0) then varsDetect.Add(vname);
+          Continue;
+        end;
+        if (Pos('procedure ', st)=1) or (Pos('function ', st)=1) or (Pos('constructor ', st)=1) or (Pos('destructor ', st)=1) then
         begin
-          // parámetros simples: extraer entre ( )
           k := Pos('(', sline);
           if k > 0 then
           begin
             vname := Copy(sline, k+1, MaxInt);
             k := Pos(')', vname); if k > 0 then vname := Copy(vname, 1, k-1);
-            // muy simple: split por ; y ,
-            while Pos(';', vname) > 0 do
+            while vname <> '' do
             begin
-              st := Trim(Copy(vname, 1, Pos(';', vname)-1));
-              // quitar tipo
-              k := Pos(':', st); if k > 0 then st := Trim(Copy(st, 1, k-1));
-              st := StringReplace(st, 'const ', '', [rfIgnoreCase]);
-              st := StringReplace(st, 'var ', '', [rfIgnoreCase]);
-              st := StringReplace(st, 'out ', '', [rfIgnoreCase]);
+              if Pos(';', vname) > 0 then begin st := Trim(Copy(vname,1,Pos(';',vname)-1)); vname := Trim(Copy(vname,Pos(';',vname)+1,MaxInt)); end
+              else begin st := Trim(vname); vname := ''; end;
+              k := Pos(':', st); if k > 0 then st := Trim(Copy(st,1,k-1));
+              st := Trim(StringReplace(st,'const ','',[rfIgnoreCase]));
+              st := Trim(StringReplace(st,'var ','',[rfIgnoreCase]));
+              st := Trim(StringReplace(st,'out ','',[rfIgnoreCase]));
               while Pos(',', st) > 0 do
               begin
                 sline := Trim(Copy(st,1,Pos(',',st)-1));
-                if (sline<>'') and (varsDetect.IndexOf(sline)<0) then varsDetect.Add(sline);
+                if (sline<>'') and (Pos(' ',sline)=0) and (varsDetect.IndexOf(sline)<0) then varsDetect.Add(sline);
                 st := Trim(Copy(st,Pos(',',st)+1,MaxInt));
               end;
               st := Trim(st);
-              if (st<>'') and (Pos(' ', st)=0) and (varsDetect.IndexOf(st)<0) then varsDetect.Add(st);
-              vname := Trim(Copy(vname, Pos(';', vname)+1, MaxInt));
+              if (st<>'') and (Pos(' ',st)=0) and (varsDetect.IndexOf(st)<0) then varsDetect.Add(st);
             end;
-            st := Trim(vname);
-            k := Pos(':', st); if k > 0 then st := Trim(Copy(st, 1, k-1));
-            st := StringReplace(st, 'const ', '', [rfIgnoreCase]);
-            st := StringReplace(st, 'var ', '', [rfIgnoreCase]);
-            st := StringReplace(st, 'out ', '', [rfIgnoreCase]);
+          end;
+          Continue;
+        end;
+        k := Pos(':', sline);
+        if (k > 1) and (Pos(':=', Copy(sline,1,k+1)) = 0) then
+        begin
+          st := Trim(Copy(sline, 1, k-1));
+          if Pos('property ', LowerCase(st)) = 1 then Continue;
+          if Pos('case ', LowerCase(st)) = 1 then Continue;
+          if (st <> '') and ((Pos(' ', st) = 0) or (Pos(',', st) > 0)) then
+          begin
             while Pos(',', st) > 0 do
             begin
-              sline := Trim(Copy(st,1,Pos(',',st)-1));
-              if (sline<>'') and (varsDetect.IndexOf(sline)<0) then varsDetect.Add(sline);
+              vname := Trim(Copy(st,1,Pos(',',st)-1));
+              if (vname<>'') and (Pos(' ',vname)=0) and (varsDetect.IndexOf(vname)<0) then varsDetect.Add(vname);
               st := Trim(Copy(st,Pos(',',st)+1,MaxInt));
             end;
             st := Trim(st);
-            if (st<>'') and (Pos(' ', st)=0) and (varsDetect.IndexOf(st)<0) then varsDetect.Add(st);
+            if (st<>'') and (Pos(' ',st)=0) and (varsDetect.IndexOf(st)<0) then varsDetect.Add(st);
           end;
         end;
       end;
