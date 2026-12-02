@@ -2807,7 +2807,10 @@ begin
   begin
     Special := True;
     FG := TemaActual.Texto;
-    BG := $00404060; // tinte suave para traza
+    if (Red(TemaActual.Editor) + Green(TemaActual.Editor) + Blue(TemaActual.Editor)) < 384 then
+      BG := $00404060
+    else
+      BG := $00FFE0C0;
   end;
 end;
 
@@ -2822,6 +2825,8 @@ var
   chkA: TCheckBox;
   btnOk, btnDel, btnCan: TButton;
   esNueva: Boolean;
+  i: Integer;
+  m: TSynEditMark;
 begin
   d := DocumentoActual;
   if (d = nil) or (Line < 1) then Exit;
@@ -2846,17 +2851,25 @@ begin
     dlg.Height := 240;
     dlg.Font.Name := 'Segoe UI';
     dlg.Font.Size := 9;
+    dlg.Color := TemaActual.Panel;
 
     lblE := TLabel.Create(dlg); lblE.Parent := dlg; lblE.Caption := 'Expresiones/valores (ej: i, total, ''msg'')'; lblE.SetBounds(12, 12, 420, 18);
+    lblE.Font.Color := TemaActual.Texto; lblE.Transparent := True;
     edtE := TEdit.Create(dlg); edtE.Parent := dlg; edtE.SetBounds(12, 32, 420, 24); edtE.Text := t.Expresion;
+    edtE.Color := TemaActual.Editor; edtE.Font.Color := TemaActual.Texto;
 
     lblC := TLabel.Create(dlg); lblC.Parent := dlg; lblC.Caption := 'Contador ID (opcional)'; lblC.SetBounds(12, 64, 200, 18);
+    lblC.Font.Color := TemaActual.Texto; lblC.Transparent := True;
     edtC := TEdit.Create(dlg); edtC.Parent := dlg; edtC.SetBounds(12, 84, 200, 24); edtC.Text := t.ContadorId;
+    edtC.Color := TemaActual.Editor; edtC.Font.Color := TemaActual.Texto;
 
     lblN := TLabel.Create(dlg); lblN.Parent := dlg; lblN.Caption := 'Cada N pases (1=siempre)'; lblN.SetBounds(230, 64, 200, 18);
+    lblN.Font.Color := TemaActual.Texto; lblN.Transparent := True;
     spN := TSpinEdit.Create(dlg); spN.Parent := dlg; spN.SetBounds(230, 84, 90, 24); spN.MinValue := 1; spN.MaxValue := 1000000; spN.Value := t.CadaN; if spN.Value < 1 then spN.Value := 1;
+    spN.Color := TemaActual.Editor; spN.Font.Color := TemaActual.Texto;
 
     chkA := TCheckBox.Create(dlg); chkA.Parent := dlg; chkA.Caption := 'Activa'; chkA.SetBounds(12, 120, 100, 20); chkA.Checked := t.Activa;
+    chkA.Font.Color := TemaActual.Texto;
 
     btnOk := TButton.Create(dlg); btnOk.Parent := dlg; btnOk.Caption := 'Guardar'; btnOk.ModalResult := mrOk; btnOk.SetBounds(180, 160, 80, 28); btnOk.Default := True;
     btnDel := TButton.Create(dlg); btnDel.Parent := dlg; btnDel.Caption := 'Eliminar'; btnDel.ModalResult := mrAbort; btnDel.SetBounds(266, 160, 80, 28);
@@ -2869,20 +2882,39 @@ begin
           t.ContadorId := Trim(edtC.Text);
           t.CadaN := spN.Value;
           t.Activa := chkA.Checked;
-          if esNueva then d.Trazas.Add(t)
-          else begin end;
-          if d.Editor <> nil then d.Editor.InvalidateGutter;
+          if esNueva then d.Trazas.Add(t);
+          if d.Editor <> nil then
+          begin
+            // actualizar marca
+            for i := d.Editor.Marks.Count - 1 downto 0 do
+              if d.Editor.Marks[i].Line = Line then
+                d.Editor.Marks.Delete(i);
+            if t.Activa then
+            begin
+              m := TSynEditMark.Create(d.Editor);
+              m.Line := t.Linea;
+              m.Visible := True;
+              d.Editor.Marks.Add(m);
+            end;
+            d.Editor.InvalidateGutter;
+            d.Editor.Invalidate;
+          end;
           FEstado.Poner(4, 'Detalles: traza L' + IntToStr(Line) + ' guardada');
         end;
       mrAbort:
         begin
           if not esNueva then
-          begin
-            d.Trazas.Remove(t);
-          end
+            d.Trazas.Remove(t)
           else
             t.Free;
-          if d.Editor <> nil then d.Editor.InvalidateGutter;
+          if d.Editor <> nil then
+          begin
+            for i := d.Editor.Marks.Count - 1 downto 0 do
+              if d.Editor.Marks[i].Line = Line then
+                d.Editor.Marks.Delete(i);
+            d.Editor.InvalidateGutter;
+            d.Editor.Invalidate;
+          end;
           FEstado.Poner(4, 'Detalles: traza L' + IntToStr(Line) + ' eliminada');
         end;
     else
