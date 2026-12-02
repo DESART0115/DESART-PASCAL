@@ -1,0 +1,1370 @@
+﻿{ Desart Pascal IDE
+  Copyright (C) 2026 DESART0115
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+}
+
+unit UWidgets;
+{$mode delphi}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils, Types, Forms, Graphics, Controls, LCLType, LCLIntf, StdCtrls, UTema;
+
+type
+  TBotonTema = class(TCustomControl)
+  private
+    FHover: Boolean;
+    FPulsado: Boolean;
+    FDestacado: Boolean;
+  protected
+    procedure Paint; override;
+    procedure MouseEnter; override;
+    procedure MouseLeave; override;
+    procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    property Destacado: Boolean read FDestacado write FDestacado;
+  end;
+
+  TPestanas = class(TCustomControl)
+  private
+    FPaginas: TStringList;
+    FIndice: Integer;
+    FOnCambio: TNotifyEvent;
+    procedure SetIndice(const Value: Integer);
+    function AnchoTab(Index: Integer): Integer;
+  protected
+    procedure Paint; override;
+    procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    property Paginas: TStringList read FPaginas;
+    property Indice: Integer read FIndice write SetIndice;
+    property OnCambio: TNotifyEvent read FOnCambio write FOnCambio;
+  end;
+
+  { Lista desplegable: ventana sin borde, se cierra al perder el foco }
+  TListaDesplegable = class;
+  TIndiceEvent = procedure(Index: Integer) of object;
+
+  TListaCuerpo = class(TCustomControl)
+  private
+    FDueno: TListaDesplegable;
+    FHover: Integer;
+  protected
+    procedure Paint; override;
+    procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
+  public
+    constructor Create(AOwner: TComponent); override;
+  end;
+
+  TListaDesplegable = class(TForm)
+  private
+    FItems: TStringList;
+    FSel: Integer;
+    FOnElegir: TIndiceEvent;
+    FCuerpo: TListaCuerpo;
+    FDueno: TCustomForm;
+    procedure Elegir(Index: Integer);
+    procedure AlTecla(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure AlDesactivar(Sender: TObject);
+  public
+    constructor CreateNew(AOwner: TComponent; Num: Integer = 0); override;
+    destructor Destroy; override;
+    procedure MostrarEn(Dueno: TCustomForm; const AItems: TStrings; Sel: Integer;
+      X, Y, Ancho: Integer);
+    property Items: TStringList read FItems;
+    property Sel: Integer read FSel write FSel;
+    property OnElegir: TIndiceEvent read FOnElegir write FOnElegir;
+  end;
+
+  { Boton con desplegable propio (no usa TComboBox: hay que poder tematizarlo) }
+  TDesplegable = class(TCustomControl)
+  private
+    FItems: TStringList;
+    FItemIndex: Integer;
+    FOnCambio: TNotifyEvent;
+    FHover: Boolean;
+    FMuestra: TColor;
+    FConMuestra: Boolean;
+    FLista: TListaDesplegable;
+    procedure AlElegir(Index: Integer);
+  protected
+    procedure Paint; override;
+    procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseEnter; override;
+    procedure MouseLeave; override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    procedure Abrir;
+    property Items: TStringList read FItems;
+    property ItemIndex: Integer read FItemIndex write FItemIndex;
+    property OnCambio: TNotifyEvent read FOnCambio write FOnCambio;
+    property Muestra: TColor read FMuestra write FMuestra;
+    property ConMuestra: Boolean read FConMuestra write FConMuestra;
+  end;
+
+  { Barra de estado con paneles }
+  TPanelEstado = record
+    Texto: string;
+    Ancho: Integer;
+  end;
+
+  TBarraEstado = class(TCustomControl)
+  private
+    FPaneles: array[0..11] of TPanelEstado;
+    FCount: Integer;
+  protected
+    procedure Paint; override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure Limpiar;
+    procedure Agregar(Ancho: Integer; const Texto: string);
+    procedure Poner(Index: Integer; const Texto: string);
+  end;
+
+  TDesComp = record
+    Tipo, Nombre, Caption: string;
+    R: TRect; { coords dentro del form, relativas al Ã¡rea cliente del form }
+  end;
+
+  { Hoja del disenador }
+  THojaDiseno = class(TCustomControl)
+  private
+    FTitulo: string;
+    FPista: string;
+    FFormRect: TRect;
+    FDrag: Boolean;
+    FResize: Integer;
+    FDragOff: TPoint;
+    FCentrado: Boolean;
+    FAnchorX, FAnchorY: Integer;
+    FOnRectChange: TNotifyEvent;
+    FComps: array of TDesComp;
+    FCompCount: Integer;
+    FSelComp: Integer; { -1 = form, -2 = ninguno }
+    FCompNuevo: string;
+    FCompDrag: Boolean;
+    FCompResize: Integer;
+    FCompDragOff: TPoint;
+    FOnSelChange: TNotifyEvent;
+    FZoom: Double;
+    FScrollX, FScrollY: Integer;
+    FHScroll, FVScroll: TScrollBar;
+    FPanning: Boolean;
+    FPanStart, FPanScroll: TPoint;
+    procedure SetZoom(const Value: Double);
+    procedure DoScroll(Sender: TObject);
+    procedure ActualizarScrollbars(const fr: TRect; scale: Double);
+    function FormRectPantalla(out fr: TRect; out scale: Double): Boolean;
+    function CompAt(const P: TPoint; const fr: TRect; scale: Double): Integer;
+    function GetComp(Index: Integer): TDesComp;
+    procedure SetComp(Index: Integer; const V: TDesComp);
+  protected
+    procedure Paint; override;
+    procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    function DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean; override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    function AgregarComponente(const Tipo, Nombre, Caption: string; const R: TRect): Integer;
+    property Titulo: string read FTitulo write FTitulo;
+    property Pista: string read FPista write FPista;
+    property FormRect: TRect read FFormRect write FFormRect;
+    property Centrado: Boolean read FCentrado write FCentrado;
+    property OnRectChange: TNotifyEvent read FOnRectChange write FOnRectChange;
+    property SelComp: Integer read FSelComp write FSelComp;
+    property CompNuevo: string read FCompNuevo write FCompNuevo;
+    property CompCount: Integer read FCompCount;
+    property Comps[Index: Integer]: TDesComp read GetComp write SetComp;
+    property OnSelChange: TNotifyEvent read FOnSelChange write FOnSelChange;
+    property Zoom: Double read FZoom write SetZoom;
+  end;
+
+implementation
+
+function Recortar(C: TCanvas; const S: string; Ancho: Integer): string;
+begin
+  Result := S;
+  if C.TextWidth(Result) <= Ancho then Exit;
+  while (Length(Result) > 1) and (C.TextWidth(Result + '...') > Ancho) do
+    Delete(Result, Length(Result), 1);
+  Result := Result + '...';
+end;
+
+{ ---------------- TBotonTema ---------------- }
+
+constructor TBotonTema.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  ControlStyle := ControlStyle + [csOpaque];
+  DoubleBuffered := True;
+  Cursor := crHandPoint;
+  Width := 90;
+  Height := 28;
+end;
+
+procedure TBotonTema.Paint;
+var
+  r: TRect;
+begin
+  r := ClientRect;
+  Canvas.Brush.Style := bsSolid;
+  if FPulsado then
+    Canvas.Brush.Color := TemaActual.Acento
+  else if FDestacado then
+    Canvas.Brush.Color := TemaActual.Seleccion
+  else if FHover then
+    Canvas.Brush.Color := TemaActual.PanelAlt
+  else
+    Canvas.Brush.Color := TemaActual.Fondo;
+  Canvas.FillRect(r);
+  Canvas.Brush.Style := bsClear;
+  if FDestacado then
+    Canvas.Pen.Color := TemaActual.Acento
+  else
+    Canvas.Pen.Color := TemaActual.Borde;
+  Canvas.Rectangle(r);
+  Canvas.Font.Color := TemaActual.Texto;
+  if FDestacado then Canvas.Font.Style := [fsBold] else Canvas.Font.Style := [];
+  Canvas.TextOut((Width - Canvas.TextWidth(Caption)) div 2,
+                 (Height - Canvas.TextHeight(Caption)) div 2, Caption);
+end;
+
+procedure TBotonTema.MouseEnter;
+begin
+  FHover := True;
+  Invalidate;
+  inherited MouseEnter;
+end;
+
+procedure TBotonTema.MouseLeave;
+begin
+  FHover := False;
+  FPulsado := False;
+  Invalidate;
+  inherited MouseLeave;
+end;
+
+procedure TBotonTema.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  if Button = mbLeft then
+  begin
+    FPulsado := True;
+    Invalidate;
+  end;
+  inherited MouseDown(Button, Shift, X, Y);
+end;
+
+procedure TBotonTema.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  if Button = mbLeft then
+  begin
+    FPulsado := False;
+    Invalidate;
+  end;
+  inherited MouseUp(Button, Shift, X, Y);
+end;
+
+{ ---------------- TPestanas ---------------- }
+
+constructor TPestanas.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  ControlStyle := ControlStyle + [csOpaque];
+  DoubleBuffered := True;
+  FPaginas := TStringList.Create;
+  FIndice := 0;
+  Height := 30;
+end;
+
+destructor TPestanas.Destroy;
+begin
+  FPaginas.Free;
+  inherited Destroy;
+end;
+
+function TPestanas.AnchoTab(Index: Integer): Integer;
+begin
+  Result := Canvas.TextWidth(FPaginas[Index]) + 26;
+end;
+
+procedure TPestanas.SetIndice(const Value: Integer);
+begin
+  if (Value < 0) or (Value >= FPaginas.Count) then Exit;
+  if Value = FIndice then Exit;
+  FIndice := Value;
+  Invalidate;
+  if Assigned(FOnCambio) then FOnCambio(Self);
+end;
+
+procedure TPestanas.Paint;
+var
+  i, x, w: Integer;
+  r: TRect;
+begin
+  Canvas.Brush.Style := bsSolid;
+  Canvas.Brush.Color := TemaActual.Panel;
+  Canvas.FillRect(ClientRect);
+  x := 0;
+  for i := 0 to FPaginas.Count - 1 do
+  begin
+    w := AnchoTab(i);
+    r := Rect(x, 0, x + w, Height);
+    if i = FIndice then
+      Canvas.Brush.Color := TemaActual.Fondo
+    else
+      Canvas.Brush.Color := TemaActual.PanelAlt;
+    Canvas.FillRect(r);
+    Canvas.Pen.Color := TemaActual.Borde;
+    Canvas.MoveTo(x + w - 1, 5);
+    Canvas.LineTo(x + w - 1, Height - 1);
+    if i = FIndice then
+    begin
+      Canvas.Brush.Color := TemaActual.Acento;
+      Canvas.FillRect(Rect(x + 1, Height - 3, x + w - 1, Height));
+    end;
+    Canvas.Brush.Style := bsClear;
+    Canvas.Font.Color := TemaActual.Texto;
+    Canvas.TextOut(x + 13, (Height - Canvas.TextHeight(FPaginas[i])) div 2, FPaginas[i]);
+    Canvas.Brush.Style := bsSolid;
+    Inc(x, w);
+  end;
+  Canvas.Pen.Color := TemaActual.Borde;
+  Canvas.MoveTo(0, Height - 1);
+  Canvas.LineTo(Width, Height - 1);
+end;
+
+procedure TPestanas.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  i, px: Integer;
+begin
+  inherited MouseDown(Button, Shift, X, Y);
+  px := 0;
+  for i := 0 to FPaginas.Count - 1 do
+  begin
+    if (X >= px) and (X < px + AnchoTab(i)) then
+    begin
+      SetIndice(i);
+      Exit;
+    end;
+    Inc(px, AnchoTab(i));
+  end;
+end;
+
+{ ---------------- TListaCuerpo ---------------- }
+
+const
+  ALTO_ITEM = 26;
+
+constructor TListaCuerpo.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  ControlStyle := ControlStyle + [csOpaque];
+  DoubleBuffered := True;
+  FHover := -1;
+end;
+
+procedure TListaCuerpo.Paint;
+var
+  i: Integer;
+  r: TRect;
+begin
+  Canvas.Brush.Style := bsSolid;
+  Canvas.Brush.Color := TemaActual.Panel;
+  Canvas.FillRect(ClientRect);
+  for i := 0 to FDueno.Items.Count - 1 do
+  begin
+    r := Rect(1, 1 + i * ALTO_ITEM, Width - 1, 1 + (i + 1) * ALTO_ITEM);
+    if (i = FDueno.Sel) or (i = FHover) then
+    begin
+      Canvas.Brush.Color := TemaActual.Seleccion;
+      Canvas.FillRect(r);
+    end;
+    Canvas.Brush.Style := bsClear;
+    Canvas.Font.Color := TemaActual.Texto;
+    Canvas.TextOut(12, r.Top + (ALTO_ITEM - Canvas.TextHeight('Ag')) div 2,
+      Recortar(Canvas, FDueno.Items[i], Width - 24));
+    Canvas.Brush.Style := bsSolid;
+  end;
+end;
+
+procedure TListaCuerpo.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  i: Integer;
+begin
+  inherited MouseDown(Button, Shift, X, Y);
+  i := (Y - 1) div ALTO_ITEM;
+  if (i >= 0) and (i < FDueno.Items.Count) then
+    FDueno.Elegir(i);
+end;
+
+procedure TListaCuerpo.MouseMove(Shift: TShiftState; X, Y: Integer);
+var
+  i: Integer;
+begin
+  inherited MouseMove(Shift, X, Y);
+  i := (Y - 1) div ALTO_ITEM;
+  if i <> FHover then
+  begin
+    FHover := i;
+    Invalidate;
+  end;
+end;
+
+{ ---------------- TListaDesplegable ---------------- }
+
+constructor TListaDesplegable.CreateNew(AOwner: TComponent; Num: Integer);
+begin
+  inherited CreateNew(AOwner, Num);
+  BorderStyle := bsNone;
+  FormStyle := fsStayOnTop;
+  KeyPreview := True;
+  Color := TemaActual.Borde;
+  DoubleBuffered := True;
+  OnKeyDown := AlTecla;
+  OnDeactivate := AlDesactivar;
+  FItems := TStringList.Create;
+  FSel := -1;
+  FCuerpo := TListaCuerpo.Create(Self);
+  FCuerpo.FDueno := Self;
+  FCuerpo.Parent := Self;
+  FCuerpo.SetBounds(1, 1, 100, 100);
+end;
+
+destructor TListaDesplegable.Destroy;
+begin
+  FItems.Free;
+  inherited Destroy;
+end;
+
+procedure TListaDesplegable.MostrarEn(Dueno: TCustomForm; const AItems: TStrings;
+  Sel: Integer; X, Y, Ancho: Integer);
+var
+  alto: Integer;
+begin
+  FDueno := Dueno;
+  FItems.Assign(AItems);
+  FSel := Sel;
+  alto := FItems.Count * ALTO_ITEM + 2;
+  if Y + alto > Screen.Height - 8 then
+    Y := Screen.Height - alto - 8;
+  if X + Ancho > Screen.Width - 8 then
+    X := Screen.Width - Ancho - 8;
+  SetBounds(X, Y, Ancho, alto);
+  FCuerpo.SetBounds(1, 1, Ancho - 2, alto - 2);
+  FCuerpo.Invalidate;
+  Show;
+  SetFocus;
+end;
+
+procedure TListaDesplegable.Elegir(Index: Integer);
+begin
+  FSel := Index;
+  Hide;
+  if Assigned(FOnElegir) then FOnElegir(Index);
+  if Assigned(FDueno) then FDueno.SetFocus;
+end;
+
+procedure TListaDesplegable.AlDesactivar(Sender: TObject);
+begin
+  Hide;
+end;
+
+procedure TListaDesplegable.AlTecla(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  case Key of
+    VK_ESCAPE:
+      begin
+        Hide;
+        if Assigned(FDueno) then FDueno.SetFocus;
+      end;
+    VK_DOWN:
+      begin
+        if FSel < FItems.Count - 1 then Inc(FSel);
+        FCuerpo.Invalidate;
+      end;
+    VK_UP:
+      begin
+        if FSel > 0 then Dec(FSel);
+        FCuerpo.Invalidate;
+      end;
+    VK_RETURN:
+      if (FSel >= 0) and (FSel < FItems.Count) then Elegir(FSel);
+  end;
+end;
+
+{ ---------------- TDesplegable ---------------- }
+
+constructor TDesplegable.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  ControlStyle := ControlStyle + [csOpaque];
+  DoubleBuffered := True;
+  Cursor := crHandPoint;
+  FItems := TStringList.Create;
+  FItemIndex := -1;
+  FConMuestra := False;
+  Width := 140;
+  Height := 26;
+end;
+
+destructor TDesplegable.Destroy;
+begin
+  FItems.Free;
+  if Assigned(FLista) then FLista.Free;
+  inherited Destroy;
+end;
+
+procedure TDesplegable.Paint;
+var
+  r: TRect;
+  s: string;
+  x, ty: Integer;
+  pts: array[0..2] of TPoint;
+begin
+  r := ClientRect;
+  Canvas.Brush.Style := bsSolid;
+  if FHover then
+    Canvas.Brush.Color := TemaActual.Seleccion
+  else
+    Canvas.Brush.Color := TemaActual.PanelAlt;
+  Canvas.FillRect(r);
+  Canvas.Brush.Style := bsClear;
+  Canvas.Pen.Color := TemaActual.Borde;
+  Canvas.Rectangle(r);
+
+  x := 8;
+  if FConMuestra then
+  begin
+    Canvas.Brush.Style := bsSolid;
+    Canvas.Brush.Color := FMuestra;
+    Canvas.FillRect(Rect(x, (Height - 12) div 2, x + 12, (Height - 12) div 2 + 12));
+    Canvas.Brush.Style := bsClear;
+    Canvas.Pen.Color := TemaActual.Borde;
+    Canvas.Rectangle(Rect(x, (Height - 12) div 2, x + 12, (Height - 12) div 2 + 12));
+    Inc(x, 18);
+  end;
+
+  if (FItemIndex >= 0) and (FItemIndex < FItems.Count) then
+    s := FItems[FItemIndex]
+  else
+    s := Caption;
+  Canvas.Font.Color := TemaActual.Texto;
+  ty := (Height - Canvas.TextHeight('Ag')) div 2;
+  Canvas.TextOut(x, ty, Recortar(Canvas, s, Width - x - 26));
+
+  pts[0] := Point(Width - 16, Height div 2 - 2);
+  pts[1] := Point(Width - 8, Height div 2 - 2);
+  pts[2] := Point(Width - 12, Height div 2 + 3);
+  Canvas.Brush.Style := bsSolid;
+  Canvas.Brush.Color := TemaActual.TextoSuave;
+  Canvas.Polygon(pts);
+end;
+
+procedure TDesplegable.Abrir;
+var
+  p: TPoint;
+  f: TCustomForm;
+begin
+  if FItems.Count = 0 then Exit;
+  f := GetParentForm(Self);
+  if not Assigned(FLista) then
+  begin
+    FLista := TListaDesplegable.CreateNew(Application);
+    FLista.OnElegir := AlElegir;
+  end;
+  p := ClientToScreen(Point(0, Height));
+  FLista.MostrarEn(f, FItems, FItemIndex, p.X, p.Y, Width);
+end;
+
+procedure TDesplegable.AlElegir(Index: Integer);
+begin
+  FItemIndex := Index;
+  Invalidate;
+  if Assigned(FOnCambio) then FOnCambio(Self);
+end;
+
+procedure TDesplegable.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  inherited MouseDown(Button, Shift, X, Y);
+  if Button = mbLeft then Abrir;
+end;
+
+procedure TDesplegable.MouseEnter;
+begin
+  FHover := True;
+  Invalidate;
+  inherited MouseEnter;
+end;
+
+procedure TDesplegable.MouseLeave;
+begin
+  FHover := False;
+  Invalidate;
+  inherited MouseLeave;
+end;
+
+{ ---------------- TBarraEstado ---------------- }
+
+constructor TBarraEstado.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  ControlStyle := ControlStyle + [csOpaque];
+  DoubleBuffered := True;
+  FCount := 0;
+  Height := 26;
+end;
+
+procedure TBarraEstado.Limpiar;
+begin
+  FCount := 0;
+  Invalidate;
+end;
+
+procedure TBarraEstado.Agregar(Ancho: Integer; const Texto: string);
+begin
+  if FCount > High(FPaneles) then Exit;
+  FPaneles[FCount].Ancho := Ancho;
+  FPaneles[FCount].Texto := Texto;
+  Inc(FCount);
+  Invalidate;
+end;
+
+procedure TBarraEstado.Poner(Index: Integer; const Texto: string);
+begin
+  if (Index < 0) or (Index >= FCount) then Exit;
+  if FPaneles[Index].Texto = Texto then Exit;
+  FPaneles[Index].Texto := Texto;
+  Invalidate;
+end;
+
+procedure TBarraEstado.Paint;
+var
+  i, x, w, fijo, flex, th: Integer;
+begin
+  Canvas.Brush.Style := bsSolid;
+  Canvas.Brush.Color := TemaActual.PanelAlt;
+  Canvas.FillRect(ClientRect);
+  Canvas.Pen.Color := TemaActual.Acento;
+  Canvas.MoveTo(0, 0);
+  Canvas.LineTo(Width, 0);
+  Canvas.Pen.Color := TemaActual.Borde;
+  Canvas.MoveTo(0, Height - 1);
+  Canvas.LineTo(Width, Height - 1);
+
+  fijo := 0;
+  flex := -1;
+  for i := 0 to FCount - 1 do
+    if FPaneles[i].Ancho = 0 then flex := i
+    else Inc(fijo, FPaneles[i].Ancho);
+
+  th := (Height - Canvas.TextHeight('Ag')) div 2;
+  x := 0;
+  for i := 0 to FCount - 1 do
+  begin
+    if FPaneles[i].Ancho = 0 then
+      w := Width - fijo
+    else
+      w := FPaneles[i].Ancho;
+    if w < 1 then w := 1;
+
+    Canvas.Brush.Style := bsClear;
+    Canvas.Font.Color := TemaActual.TextoSuave;
+    Canvas.TextOut(x + 9, th, Recortar(Canvas, FPaneles[i].Texto, w - 16));
+
+    Canvas.Pen.Color := TemaActual.Borde;
+    if i < FCount - 1 then
+    begin
+      Canvas.MoveTo(x + w - 1, 1);
+      Canvas.LineTo(x + w - 1, Height - 1);
+    end;
+    Inc(x, w);
+  end;
+end;
+
+{ ---------------- THojaDiseno ---------------- }
+
+constructor THojaDiseno.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  ControlStyle := ControlStyle + [csOpaque];
+  DoubleBuffered := True;
+  FTitulo := 'Formulario1';
+  FPista := '';
+  FFormRect := Rect(120, 80, 620, 430);
+  FResize := 0;
+  FCentrado := True;
+  FCompCount := 0;
+  FSelComp := -1;
+  FCompNuevo := '';
+  FCompDrag := False;
+  FCompResize := 0;
+  FZoom := 1.0;
+  FScrollX := 0; FScrollY := 0;
+  FPanning := False;
+  FPanStart := Point(0, 0);
+  FPanScroll := Point(0, 0);
+  FHScroll := TScrollBar.Create(Self);
+  FHScroll.Parent := Self;
+  FHScroll.Kind := sbHorizontal;
+  FHScroll.Align := alBottom;
+  FHScroll.Visible := False;
+  FHScroll.OnChange := DoScroll;
+  FVScroll := TScrollBar.Create(Self);
+  FVScroll.Parent := Self;
+  FVScroll.Kind := sbVertical;
+  FVScroll.Align := alRight;
+  FVScroll.Visible := False;
+  FVScroll.OnChange := DoScroll;
+end;
+
+procedure THojaDiseno.DoScroll(Sender: TObject);
+begin
+  if FHScroll <> nil then FScrollX := FHScroll.Position;
+  if FVScroll <> nil then FScrollY := FVScroll.Position;
+  Invalidate;
+end;
+
+procedure THojaDiseno.SetZoom(const Value: Double);
+var
+  V: Double;
+begin
+  V := Value;
+  if V < 0.5 then V := 0.5;
+  if V > 2.5 then V := 2.5;
+  if FZoom <> V then
+  begin
+    FZoom := V;
+    Invalidate;
+  end;
+end;
+
+function THojaDiseno.GetComp(Index: Integer): TDesComp;
+begin
+  if (Index >= 0) and (Index < FCompCount) then Result := FComps[Index]
+  else begin Result.Tipo := ''; Result.Nombre := ''; Result.Caption := ''; Result.R := Rect(0,0,0,0); end;
+end;
+
+procedure THojaDiseno.SetComp(Index: Integer; const V: TDesComp);
+begin
+  if (Index >= 0) and (Index < FCompCount) then FComps[Index] := V;
+end;
+
+function THojaDiseno.AgregarComponente(const Tipo, Nombre, Caption: string; const R: TRect): Integer;
+begin
+  SetLength(FComps, FCompCount + 1);
+  FComps[FCompCount].Tipo := Tipo;
+  FComps[FCompCount].Nombre := Nombre;
+  FComps[FCompCount].Caption := Caption;
+  FComps[FCompCount].R := R;
+  Result := FCompCount;
+  Inc(FCompCount);
+end;
+
+function THojaDiseno.FormRectPantalla(out fr: TRect; out scale: Double): Boolean;
+var
+  r: TRect; availW, availH, ox, oy, fw, fh, sbW, sbH, contentW, contentH: Integer;
+  needH, needV: Boolean;
+begin
+  Result := False;
+  r := ClientRect;
+  sbW := 0; sbH := 0;
+  if (FVScroll <> nil) and FVScroll.Visible then sbW := FVScroll.Width;
+  if (FHScroll <> nil) and FHScroll.Visible then sbH := FHScroll.Height;
+  fw := FFormRect.Right - FFormRect.Left; fh := FFormRect.Bottom - FFormRect.Top;
+  if fw < 40 then fw := 40; if fh < 30 then fh := 30;
+  availW := r.Right-r.Left-20-sbW; availH := r.Bottom-r.Top-20-sbH;
+  if (availW < 40) or (availH < 30) then Exit;
+  scale := availW / fw; if fh * scale > availH then scale := availH / fh;
+  if scale > 1.5 then scale := 1.5;
+  scale := scale * FZoom;
+  if scale <= 0 then scale := 1;
+
+  contentW := Round(fw*scale) + 40; contentH := Round(fh*scale) + 40;
+  needH := contentW > (r.Right-r.Left);
+  needV := contentH > (r.Bottom-r.Top);
+  if needV and not needH then needH := contentW > (r.Right-r.Left - FVScroll.Width);
+  if needH and not needV then needV := contentH > (r.Bottom-r.Top - FHScroll.Height);
+  sbW := 0; sbH := 0;
+  if needV then sbW := FVScroll.Width;
+  if needH then sbH := FHScroll.Height;
+
+  if needH then
+    ox := r.Left + 20 - FScrollX
+  else if FCentrado then
+    ox := r.Left + (r.Right-r.Left-sbW-Round(fw*scale)) div 2
+  else
+    ox := r.Left + 20;
+
+  if needV then
+    oy := r.Top + 20 - FScrollY
+  else if FCentrado then
+    oy := r.Top + (r.Bottom-r.Top-sbH-Round(fh*scale)) div 2
+  else
+    oy := r.Top + 20;
+
+  fr := Rect(ox, oy, ox+Round(fw*scale), oy+Round(fh*scale));
+  if FCentrado and (FResize <> 0) then
+  begin
+    if not needH then
+      case FResize of
+        1,7,8: ox := FAnchorX - Round(fw*scale);
+        2,5: ox := FAnchorX;
+        3,4,6: ox := FAnchorX;
+      end;
+    if not needV then
+      case FResize of
+        1,2,3: oy := FAnchorY - Round(fh*scale);
+        4,5,6,7,8: oy := FAnchorY;
+      end;
+    fr := Rect(ox, oy, ox+Round(fw*scale), oy+Round(fh*scale));
+  end;
+  Result := True;
+end;
+
+function THojaDiseno.CompAt(const P: TPoint; const fr: TRect; scale: Double): Integer;
+var
+  i: Integer; cr, r: TRect;
+begin
+  Result := -1;
+  for i := FCompCount - 1 downto 0 do
+  begin
+    r := FComps[i].R;
+    cr := Rect(fr.Left + Round(r.Left*scale), fr.Top + 22 + Round(r.Top*scale),
+               fr.Left + Round(r.Right*scale), fr.Top + 22 + Round(r.Bottom*scale));
+    if PtInRect(cr, P) then begin Result := i; Exit; end;
+  end;
+end;
+
+procedure THojaDiseno.ActualizarScrollbars(const fr: TRect; scale: Double);
+var
+  r: TRect; fw, fh, contentW, contentH, viewW, viewH, maxX, maxY: Integer;
+  needH, needV: Boolean;
+begin
+  if (FHScroll = nil) or (FVScroll = nil) then Exit;
+  r := ClientRect;
+  fw := FFormRect.Right - FFormRect.Left; fh := FFormRect.Bottom - FFormRect.Top;
+  if fw < 40 then fw := 40; if fh < 30 then fh := 30;
+  contentW := Round(fw*scale) + 40;
+  contentH := Round(fh*scale) + 40;
+  viewW := r.Right-r.Left; viewH := r.Bottom-r.Top;
+  needH := contentW > viewW;
+  needV := contentH > viewH;
+  if needV and not needH then needH := contentW > (viewW - FVScroll.Width);
+  if needH and not needV then needV := contentH > (viewH - FHScroll.Height);
+
+  FHScroll.Visible := needH;
+  FVScroll.Visible := needV;
+  if needV then viewW := viewW - FVScroll.Width else viewW := r.Right-r.Left;
+  if needH then viewH := viewH - FHScroll.Height else viewH := r.Bottom-r.Top;
+
+  maxX := contentW - viewW; if maxX < 0 then maxX := 0;
+  maxY := contentH - viewH; if maxY < 0 then maxY := 0;
+  if FScrollX > maxX then FScrollX := maxX;
+  if FScrollY > maxY then FScrollY := maxY;
+  if FScrollX < 0 then FScrollX := 0;
+  if FScrollY < 0 then FScrollY := 0;
+
+  FHScroll.Max := contentW;
+  if FHScroll.PageSize > contentW then FHScroll.Max := FHScroll.PageSize;
+  FHScroll.PageSize := viewW;
+  if FHScroll.PageSize < 1 then FHScroll.PageSize := 1;
+  FHScroll.Position := FScrollX;
+  FVScroll.Max := contentH;
+  if FVScroll.PageSize > contentH then FVScroll.Max := FVScroll.PageSize;
+  FVScroll.PageSize := viewH;
+  if FVScroll.PageSize < 1 then FVScroll.PageSize := 1;
+  FVScroll.Position := FScrollY;
+end;
+
+procedure THojaDiseno.Paint;
+var
+  r, fr, cr: TRect;
+  availW, availH, ox, oy, fw, fh, ci, sbW, sbH, contentW, contentH, viewW, viewH: Integer;
+  scale: Double;
+  i, hx, hy: Integer;
+  needH, needV: Boolean;
+  procedure Handle(ax, ay: Integer);
+  begin
+    Canvas.Brush.Color := clWhite; Canvas.Pen.Color := TemaActual.Acento;
+    Canvas.Rectangle(ax-3, ay-3, ax+4, ay+4);
+  end;
+  procedure DrawCompHandles(const rr: TRect);
+  var k: Integer;
+  begin
+    for k := 0 to 7 do
+    begin
+      case k of
+        0: begin hx:=rr.Left; hy:=rr.Top; end;
+        1: begin hx:=(rr.Left+rr.Right)div 2; hy:=rr.Top; end;
+        2: begin hx:=rr.Right; hy:=rr.Top; end;
+        3: begin hx:=rr.Right; hy:=(rr.Top+rr.Bottom)div 2; end;
+        4: begin hx:=rr.Right; hy:=rr.Bottom; end;
+        5: begin hx:=(rr.Left+rr.Right)div 2; hy:=rr.Bottom; end;
+        6: begin hx:=rr.Left; hy:=rr.Bottom; end;
+      else begin hx:=rr.Left; hy:=(rr.Top+rr.Bottom)div 2; end;
+      end;
+      Handle(hx, hy);
+    end;
+  end;
+begin
+  r := ClientRect;
+  Canvas.Brush.Style := bsSolid;
+  Canvas.Brush.Color := TemaActual.PanelAlt;
+  Canvas.FillRect(r);
+
+  fw := FFormRect.Right - FFormRect.Left;
+  fh := FFormRect.Bottom - FFormRect.Top;
+  if (fw < 40) then fw := 40;
+  if (fh < 30) then fh := 30;
+
+  viewW := r.Right - r.Left;
+  viewH := r.Bottom - r.Top;
+  availW := viewW - 20; availH := viewH - 20;
+  if (availW < 40) or (availH < 30) then Exit;
+  scale := availW / fw;
+  if fh * scale > availH then scale := availH / fh;
+  if scale > 1.5 then scale := 1.5;
+  scale := scale * FZoom;
+  if scale <= 0 then scale := 1;
+
+  contentW := Round(fw*scale) + 40;
+  contentH := Round(fh*scale) + 40;
+  needH := contentW > viewW;
+  needV := contentH > viewH;
+  if needV and not needH then needH := contentW > (viewW - FVScroll.Width);
+  if needH and not needV then needV := contentH > (viewH - FHScroll.Height);
+  FHScroll.Visible := needH;
+  FVScroll.Visible := needV;
+  sbW := 0; sbH := 0;
+  if needV then sbW := FVScroll.Width;
+  if needH then sbH := FHScroll.Height;
+  ActualizarScrollbars(Rect(0,0,0,0), scale);
+
+  if needH then
+    ox := r.Left + 20 - FScrollX
+  else if FCentrado then
+    ox := r.Left + (viewW - sbW - Round(fw * scale)) div 2
+  else
+    ox := r.Left + 20;
+
+  if needV then
+    oy := r.Top + 20 - FScrollY
+  else if FCentrado then
+    oy := r.Top + (viewH - sbH - Round(fh * scale)) div 2
+  else
+    oy := r.Top + 20;
+  fr := Rect(ox, oy, ox + Round(fw * scale), oy + Round(fh * scale));
+  if FCentrado and (FResize <> 0) then
+  begin
+    if not needH then
+      case FResize of
+        1,7,8: ox := FAnchorX - Round(fw*scale);
+        2,5: ox := FAnchorX;
+        3,4,6: ox := FAnchorX;
+      end;
+    if not needV then
+      case FResize of
+        1,2,3: oy := FAnchorY - Round(fh*scale);
+        4,5,6,7,8: oy := FAnchorY;
+      end;
+    fr := Rect(ox, oy, ox + Round(fw * scale), oy + Round(fh * scale));
+  end;
+
+  Canvas.Brush.Color := TemaActual.Panel;
+  Canvas.Pen.Color := TemaActual.Acento;
+  Canvas.Rectangle(fr);
+  Canvas.Brush.Color := TemaActual.Acento;
+  Canvas.FillRect(Rect(fr.Left, fr.Top, fr.Right, fr.Top + 22));
+  Canvas.Brush.Style := bsClear;
+  Canvas.Font.Color := clWhite;
+  Canvas.TextOut(fr.Left + 8, fr.Top + 3, FTitulo);
+  { Rejilla de diseÃ±o }
+  Canvas.Pen.Color := TemaActual.Borde;
+  hx := fr.Left + 8;
+  while hx < fr.Right - 4 do
+  begin
+    hy := fr.Top + 26;
+    while hy < fr.Bottom - 4 do
+    begin
+      Canvas.Pixels[hx, hy] := TemaActual.Borde;
+      Inc(hy, 8);
+    end;
+    Inc(hx, 8);
+  end;
+
+  { Componentes }
+  for ci := 0 to FCompCount - 1 do
+  begin
+    cr := Rect(fr.Left + Round(FComps[ci].R.Left*scale),
+               fr.Top + 22 + Round(FComps[ci].R.Top*scale),
+               fr.Left + Round(FComps[ci].R.Right*scale),
+               fr.Top + 22 + Round(FComps[ci].R.Bottom*scale));
+    Canvas.Brush.Style := bsSolid;
+    if FComps[ci].Tipo = 'Button' then Canvas.Brush.Color := TemaActual.PanelAlt
+    else if FComps[ci].Tipo = 'Edit' then Canvas.Brush.Color := clWhite
+    else Canvas.Brush.Color := TemaActual.Panel;
+    Canvas.Pen.Color := TemaActual.Borde;
+    Canvas.Rectangle(cr);
+    Canvas.Brush.Style := bsClear;
+    Canvas.Font.Color := TemaActual.Texto;
+    Canvas.TextOut(cr.Left + 4, cr.Top + ( (cr.Bottom-cr.Top - Canvas.TextHeight('Ag')) div 2 ), FComps[ci].Caption);
+    Canvas.Brush.Style := bsSolid;
+    if ci = FSelComp then
+    begin
+      Canvas.Brush.Style := bsClear;
+      Canvas.Pen.Color := TemaActual.Acento;
+      Canvas.Rectangle(cr);
+      Canvas.Brush.Style := bsSolid;
+      DrawCompHandles(cr);
+    end;
+  end;
+
+  Canvas.Brush.Style := bsClear;
+  Canvas.Font.Color := TemaActual.TextoSuave;
+  Canvas.TextOut(fr.Left + 8, fr.Bottom - 18, IntToStr(fw) + ' x ' + IntToStr(fh));
+  Canvas.Brush.Style := bsSolid;
+
+  if FSelComp = -1 then
+  begin
+    for i := 0 to 7 do
+    begin
+      case i of
+        0: begin hx := fr.Left; hy := fr.Top; end;
+        1: begin hx := (fr.Left+fr.Right) div 2; hy := fr.Top; end;
+        2: begin hx := fr.Right; hy := fr.Top; end;
+        3: begin hx := fr.Right; hy := (fr.Top+fr.Bottom) div 2; end;
+        4: begin hx := fr.Right; hy := fr.Bottom; end;
+        5: begin hx := (fr.Left+fr.Right) div 2; hy := fr.Bottom; end;
+        6: begin hx := fr.Left; hy := fr.Bottom; end;
+      else begin hx := fr.Left; hy := (fr.Top+fr.Bottom) div 2; end;
+      end;
+      Handle(hx, hy);
+    end;
+  end;
+end;
+
+procedure THojaDiseno.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  r, fr, cr: TRect; availW, availH, i, hx, hy, ox, oy, fw, fh, ci, px, py, cw, ch: Integer; scale: Double;
+  function HitHandle(const rr: TRect; out hi: Integer): Boolean;
+  var k: Integer;
+  begin
+    Result := False; hi := -1;
+    for k := 0 to 7 do
+    begin
+      case k of
+        0: begin hx:=rr.Left; hy:=rr.Top; end;
+        1: begin hx:=(rr.Left+rr.Right)div 2; hy:=rr.Top; end;
+        2: begin hx:=rr.Right; hy:=rr.Top; end;
+        3: begin hx:=rr.Right; hy:=(rr.Top+rr.Bottom)div 2; end;
+        4: begin hx:=rr.Right; hy:=rr.Bottom; end;
+        5: begin hx:=(rr.Left+rr.Right)div 2; hy:=rr.Bottom; end;
+        6: begin hx:=rr.Left; hy:=rr.Bottom; end;
+      else begin hx:=rr.Left; hy:=(rr.Top+rr.Bottom)div 2; end;
+      end;
+      if (Abs(X-hx)<=5) and (Abs(Y-hy)<=5) then begin hi := k+1; Result := True; Exit; end;
+    end;
+  end;
+begin
+  inherited;
+  if Button = mbMiddle then
+  begin
+    FPanning := True;
+    FPanStart := Point(X, Y);
+    FPanScroll := Point(FScrollX, FScrollY);
+    Cursor := crSizeAll;
+    Exit;
+  end;
+  if Button <> mbLeft then Exit;
+  if not FormRectPantalla(fr, scale) then Exit;
+  fw := FFormRect.Right - FFormRect.Left; fh := FFormRect.Bottom - FFormRect.Top;
+
+  FResize := 0; FDrag := False; FCompResize := 0; FCompDrag := False;
+
+  { Colocar componente nuevo }
+  if FCompNuevo <> '' then
+  begin
+    if PtInRect(fr, Point(X,Y)) and (Y > fr.Top + 22) then
+    begin
+      px := Round((X - fr.Left) / scale);
+      py := Round((Y - fr.Top - 22) / scale);
+      begin
+        cw := 80; ch := 24;
+        if FCompNuevo = 'Label' then begin cw := 64; ch := 16; end
+        else if FCompNuevo = 'Button' then begin cw := 75; ch := 25; end
+        else if FCompNuevo = 'Edit' then begin cw := 121; ch := 21; end
+        else if FCompNuevo = 'CheckBox' then begin cw := 97; ch := 17; end
+        else if FCompNuevo = 'RadioButton' then begin cw := 113; ch := 17; end
+        else if FCompNuevo = 'ListBox' then begin cw := 121; ch := 97; end
+        else if FCompNuevo = 'Panel' then begin cw := 185; ch := 41; end
+        else if FCompNuevo = 'Image' then begin cw := 105; ch := 105; end;
+        if px + cw > fw then px := fw - cw;
+        if py + ch > fh - 22 then py := fh - 22 - ch;
+        if px < 0 then px := 0; if py < 0 then py := 0;
+        ci := AgregarComponente(FCompNuevo, FCompNuevo + IntToStr(FCompCount+1), FCompNuevo + IntToStr(FCompCount), Rect(px, py, px+cw, py+ch));
+      end;
+      FSelComp := ci;
+      FCompNuevo := '';
+      if Assigned(FOnSelChange) then FOnSelChange(Self);
+      Invalidate;
+    end;
+    Exit;
+  end;
+
+  { Handles de componente seleccionado }
+  if (FSelComp >= 0) and (FSelComp < FCompCount) then
+  begin
+    cr := Rect(fr.Left + Round(FComps[FSelComp].R.Left*scale),
+               fr.Top + 22 + Round(FComps[FSelComp].R.Top*scale),
+               fr.Left + Round(FComps[FSelComp].R.Right*scale),
+               fr.Top + 22 + Round(FComps[FSelComp].R.Bottom*scale));
+    if HitHandle(cr, i) then begin FCompResize := i; FCompDragOff := Point(X,Y); Exit; end;
+    if PtInRect(cr, Point(X,Y)) then begin FCompDrag := True; FCompDragOff := Point(X,Y); Exit; end;
+  end;
+
+  { Hit test componentes }
+  ci := CompAt(Point(X,Y), fr, scale);
+  if ci >= 0 then
+  begin
+    FSelComp := ci; FCompDrag := True; FCompDragOff := Point(X,Y);
+    if Assigned(FOnSelChange) then FOnSelChange(Self);
+    Invalidate;
+    Exit;
+  end;
+
+  { Form }
+  if (FSelComp <> -1) then begin FSelComp := -1; if Assigned(FOnSelChange) then FOnSelChange(Self); Invalidate; end;
+  for i := 0 to 7 do
+  begin
+    case i of
+      0: begin hx:=fr.Left; hy:=fr.Top; end;
+      1: begin hx:=(fr.Left+fr.Right) div 2; hy:=fr.Top; end;
+      2: begin hx:=fr.Right; hy:=fr.Top; end;
+      3: begin hx:=fr.Right; hy:=(fr.Top+fr.Bottom) div 2; end;
+      4: begin hx:=fr.Right; hy:=fr.Bottom; end;
+      5: begin hx:=(fr.Left+fr.Right) div 2; hy:=fr.Bottom; end;
+      6: begin hx:=fr.Left; hy:=fr.Bottom; end;
+    else begin hx:=fr.Left; hy:=(fr.Top+fr.Bottom) div 2; end;
+    end;
+    if (Abs(X-hx)<=5) and (Abs(Y-hy)<=5) then
+    begin
+      FResize := i+1; FDragOff := Point(X,Y);
+      case i of
+        0: begin FAnchorX:=fr.Right; FAnchorY:=fr.Bottom; end;
+        1: begin FAnchorX:=fr.Left;  FAnchorY:=fr.Bottom; end;
+        2: begin FAnchorX:=fr.Left;  FAnchorY:=fr.Bottom; end;
+        3: begin FAnchorX:=fr.Left;  FAnchorY:=fr.Top;    end;
+        4: begin FAnchorX:=fr.Left;  FAnchorY:=fr.Top;    end;
+        5: begin FAnchorX:=fr.Left;  FAnchorY:=fr.Top;    end;
+        6: begin FAnchorX:=fr.Right; FAnchorY:=fr.Top;    end;
+      else begin FAnchorX:=fr.Right; FAnchorY:=fr.Top;    end;
+      end;
+      Exit;
+    end;
+  end;
+  if PtInRect(fr, Point(X,Y)) then begin FDrag := True; FDragOff := Point(X,Y); end;
+end;
+
+procedure THojaDiseno.MouseMove(Shift: TShiftState; X, Y: Integer);
+var
+  r, fr, nr, cr: TRect; availW, availH, dx, dy, ox, oy, fw, fh, i, hx, hy, ci: Integer; scale: Double;
+  over: Boolean; cur: TCursor;
+  function CursorHandle(const rr: TRect; out isOver: Boolean): TCursor;
+  var j: Integer;
+  begin
+    Result := crDefault; isOver := False;
+    for j := 0 to 7 do
+    begin
+      case j of
+        0: begin hx:=rr.Left; hy:=rr.Top; end;
+        1: begin hx:=(rr.Left+rr.Right)div 2; hy:=rr.Top; end;
+        2: begin hx:=rr.Right; hy:=rr.Top; end;
+        3: begin hx:=rr.Right; hy:=(rr.Top+rr.Bottom)div 2; end;
+        4: begin hx:=rr.Right; hy:=rr.Bottom; end;
+        5: begin hx:=(rr.Left+rr.Right)div 2; hy:=rr.Bottom; end;
+        6: begin hx:=rr.Left; hy:=rr.Bottom; end;
+      else begin hx:=rr.Left; hy:=(rr.Top+rr.Bottom)div 2; end;
+      end;
+      if (Abs(X-hx)<=5) and (Abs(Y-hy)<=5) then
+      begin
+        case j of 0,4: Result:=crSizeNWSE; 1,5: Result:=crSizeNS; 2,6: Result:=crSizeNESW; else Result:=crSizeWE; end;
+        isOver := True; Exit;
+      end;
+    end;
+    if PtInRect(rr, Point(X,Y)) then begin Result := crSizeAll; isOver := True; end;
+  end;
+begin
+  inherited;
+  if FPanning then
+  begin
+    if FHScroll <> nil then FHScroll.Position := FPanScroll.X - (X - FPanStart.X);
+    if FVScroll <> nil then FVScroll.Position := FPanScroll.Y - (Y - FPanStart.Y);
+    DoScroll(nil);
+    Exit;
+  end;
+  if not FormRectPantalla(fr, scale) then begin Cursor := crDefault; Exit; end;
+  fw := FFormRect.Right - FFormRect.Left; fh := FFormRect.Bottom - FFormRect.Top;
+
+  { Hover cursor }
+  if (not FDrag) and (FResize = 0) and (not FCompDrag) and (FCompResize = 0) then
+  begin
+    if FCompNuevo <> '' then begin Cursor := crCross; Exit; end;
+    if (FSelComp >= 0) and (FSelComp < FCompCount) then
+    begin
+      cr := Rect(fr.Left + Round(FComps[FSelComp].R.Left*scale), fr.Top + 22 + Round(FComps[FSelComp].R.Top*scale),
+                 fr.Left + Round(FComps[FSelComp].R.Right*scale), fr.Top + 22 + Round(FComps[FSelComp].R.Bottom*scale));
+      cur := CursorHandle(cr, over);
+      if over then begin Cursor := cur; Exit; end;
+    end;
+    ci := CompAt(Point(X,Y), fr, scale);
+    if ci >= 0 then begin Cursor := crSizeAll; Exit; end;
+    cur := CursorHandle(fr, over);
+    Cursor := cur;
+    Exit;
+  end;
+
+  { Drag comp }
+  if FCompDrag and (FSelComp >= 0) and (FSelComp < FCompCount) then
+  begin
+    dx := Round((X - FCompDragOff.X) / scale); dy := Round((Y - FCompDragOff.Y) / scale);
+    if (dx <> 0) or (dy <> 0) then
+    begin
+      nr := FComps[FSelComp].R; Types.OffsetRect(nr, dx, dy);
+      if nr.Left < 0 then Types.OffsetRect(nr, -nr.Left, 0);
+      if nr.Top < 0 then Types.OffsetRect(nr, 0, -nr.Top);
+      if nr.Right > fw then Types.OffsetRect(nr, fw - nr.Right, 0);
+      if nr.Bottom > fh - 22 then Types.OffsetRect(nr, 0, (fh - 22) - nr.Bottom);
+      FComps[FSelComp].R := nr; FCompDragOff := Point(X,Y);
+      Invalidate; if Assigned(FOnSelChange) then FOnSelChange(Self);
+    end;
+    Exit;
+  end;
+  { Resize comp }
+  if (FCompResize <> 0) and (FSelComp >= 0) and (FSelComp < FCompCount) then
+  begin
+    dx := Round((X - FCompDragOff.X) / scale); dy := Round((Y - FCompDragOff.Y) / scale);
+    if (dx = 0) and (dy = 0) then Exit;
+    nr := FComps[FSelComp].R;
+    case FCompResize of
+      1: begin nr.Left:=nr.Left+dx; nr.Top:=nr.Top+dy; end;
+      2: nr.Top:=nr.Top+dy;
+      3: begin nr.Right:=nr.Right+dx; nr.Top:=nr.Top+dy; end;
+      4: nr.Right:=nr.Right+dx;
+      5: begin nr.Right:=nr.Right+dx; nr.Bottom:=nr.Bottom+dy; end;
+      6: nr.Bottom:=nr.Bottom+dy;
+      7: begin nr.Left:=nr.Left+dx; nr.Bottom:=nr.Bottom+dy; end;
+      8: nr.Left:=nr.Left+dx;
+    end;
+    if nr.Right-nr.Left < 20 then if FCompResize in [1,7,8] then nr.Left:=nr.Right-20 else nr.Right:=nr.Left+20;
+    if nr.Bottom-nr.Top < 16 then if FCompResize in [1,2,3] then nr.Top:=nr.Bottom-16 else nr.Bottom:=nr.Top+16;
+    if nr.Left < 0 then nr.Left := 0;
+    if nr.Top < 0 then nr.Top := 0;
+    if nr.Right > fw then nr.Right := fw;
+    if nr.Bottom > fh - 22 then nr.Bottom := fh - 22;
+    if nr.Right-nr.Left < 20 then if FCompResize in [1,7,8] then nr.Left:=nr.Right-20 else nr.Right:=nr.Left+20;
+    if nr.Bottom-nr.Top < 16 then if FCompResize in [1,2,3] then nr.Top:=nr.Bottom-16 else nr.Bottom:=nr.Top+16;
+    FComps[FSelComp].R := nr; FCompDragOff := Point(X,Y);
+    Invalidate; if Assigned(FOnSelChange) then FOnSelChange(Self);
+    Exit;
+  end;
+
+  { Form drag/resize - as before }
+  nr := FFormRect;
+  if FDrag then
+  begin
+    dx := Round((X - FDragOff.X) / scale); dy := Round((Y - FDragOff.Y) / scale);
+    if (dx <> 0) or (dy <> 0) then begin Types.OffsetRect(nr, dx, dy); FDragOff := Point(X, Y); end;
+  end
+  else if FResize <> 0 then
+  begin
+    dx := Round((X - FDragOff.X) / scale); dy := Round((Y - FDragOff.Y) / scale);
+    if (dx = 0) and (dy = 0) then Exit;
+    case FResize of
+      1: begin nr.Left:=nr.Left+dx; nr.Top:=nr.Top+dy; end;
+      2: nr.Top:=nr.Top+dy;
+      3: begin nr.Right:=nr.Right+dx; nr.Top:=nr.Top+dy; end;
+      4: nr.Right:=nr.Right+dx;
+      5: begin nr.Right:=nr.Right+dx; nr.Bottom:=nr.Bottom+dy; end;
+      6: nr.Bottom:=nr.Bottom+dy;
+      7: begin nr.Left:=nr.Left+dx; nr.Bottom:=nr.Bottom+dy; end;
+      8: nr.Left:=nr.Left+dx;
+    end;
+    FDragOff := Point(X, Y);
+    if nr.Right-nr.Left < 40 then if FResize in [1,7,8] then nr.Left:=nr.Right-40 else nr.Right:=nr.Left+40;
+    if nr.Bottom-nr.Top < 30 then if FResize in [1,2,3] then nr.Top:=nr.Bottom-30 else nr.Bottom:=nr.Top+30;
+  end
+  else Exit;
+
+  if FDrag then
+  begin
+    if nr.Left < 0 then Types.OffsetRect(nr, -nr.Left, 0);
+    if nr.Top < 0 then Types.OffsetRect(nr, 0, -nr.Top);
+    if nr.Right > 1280 then Types.OffsetRect(nr, 1280 - nr.Right, 0);
+    if nr.Bottom > 720 then Types.OffsetRect(nr, 0, 720 - nr.Bottom);
+  end
+  else
+  begin
+    if nr.Left < 0 then nr.Left := 0;
+    if nr.Top < 0 then nr.Top := 0;
+    if nr.Right > 1280 then nr.Right := 1280;
+    if nr.Bottom > 720 then nr.Bottom := 720;
+    if nr.Right-nr.Left < 40 then if FResize in [1,7,8] then nr.Left:=nr.Right-40 else nr.Right:=nr.Left+40;
+    if nr.Bottom-nr.Top < 30 then if FResize in [1,2,3] then nr.Top:=nr.Bottom-30 else nr.Bottom:=nr.Top+30;
+  end;
+  FFormRect := nr;
+  Invalidate;
+  if Assigned(FOnRectChange) then FOnRectChange(Self);
+end;
+
+procedure THojaDiseno.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  inherited;
+  if Button = mbMiddle then
+  begin
+    FPanning := False;
+    Cursor := crDefault;
+    Exit;
+  end;
+  FDrag := False; FResize := 0; FCompDrag := False; FCompResize := 0;
+end;
+
+function THojaDiseno.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean;
+var
+  delta: Integer;
+begin
+  Result := inherited DoMouseWheel(Shift, WheelDelta, MousePos);
+  if Result then Exit;
+  delta := -WheelDelta div 120 * 40;
+  if ssShift in Shift then
+  begin
+    if FHScroll <> nil then FHScroll.Position := FHScroll.Position + delta;
+  end
+  else
+  begin
+    if FVScroll <> nil then FVScroll.Position := FVScroll.Position + delta;
+  end;
+  DoScroll(nil);
+  Result := True;
+end;
+
+end.

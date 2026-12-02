@@ -1,0 +1,3922 @@
+﻿{ Desart Pascal IDE
+  Copyright (C) 2026 DESART0115
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+}
+
+unit UPrincipal;
+{$mode delphi}{$H+}{$CODEPAGE UTF8}
+
+interface
+
+uses
+  Classes, SysUtils, Types, Contnrs, LCLType, Graphics, Controls, Forms, ExtCtrls, StdCtrls,
+  Buttons, Menus, IniFiles, Spin, Dialogs, Process, SynEdit, SynGutterLineNumber, SynEditTypes, LCLProc,
+  UTema, UWidgets, UDock, UEditor, UDocumento;
+
+type
+  TModoResize = (rNinguno, rIzq, rIzqMid, rDer, rDerMid, rAbajo, rAbW1, rAbW2, rSepIzq1, rSepIzq2, rSepDer1, rSepDer2);
+
+const
+  { menu: archivo }
+  mNuevo = 1;  mAbrir = 2;  mGuardar = 3;  mGuardarComo = 4;  mSalir = 5;
+  { menu: ver }
+  mCodigo = 11;  mFormulario = 12;  mPlegar = 13;  mEnfoque = 14;
+  { menu: proyecto }
+  mCompilar = 21;  mEjecutar = 22;  mCompilarEjecutar = 23;  mOpciones = 24;
+  { menu: ejecutar }
+  mDetener = 31;  mPaso = 32;  mEntrar = 33;
+  { menu: herramientas }
+  mConfig = 41;  mEditorTemas = 42;
+  { menu: ayuda }
+  mDocs = 51;  mAcerca = 52;
+  { temas y modos: 100+ y 200+ }
+
+type
+  TFormPrincipal = class(TForm)
+  private
+    FBarra, FPaleta, FContexto: TPanel;
+    FPaletaTabs: TPestanas;
+    FCompBtns: array[0..7] of TSpeedButton;
+    FTitulo, FCtxLbl: TLabel;
+    FBtEjecutar, FBtCompilar, FBtDetener: TSpeedButton;
+    FDesTema, FDesModo, FDesSesion, FDesComp: TDesplegable;
+    FBtGuardarSesion: TSpeedButton;
+
+    FNotas, FTodo: TMemo;
+    FConsola: TMemo;
+    FDiag: TListBox;
+    FProc: TProcess;
+    FSalidaUltima: string;
+    FExeSalida, FDirProyecto: string;
+    FCompilado: Boolean;
+    FModoBuild: Integer;
+    FArchivo: string;
+    FModificado: Boolean;
+    FPanelColoc: TPanel;
+    FColocRect: TRect;
+    FColocDrag: Boolean;
+    FColocDragOff: TPoint;
+    FColocResize: Integer;
+    FColocCentrado: Boolean;
+    FColocSpin: array[0..3] of TSpinEdit;
+    FColocLbl: array[0..3] of TLabel;
+    FChkColocCentrado: TCheckBox;
+    FChkFormCentrado: TCheckBox;
+    FLblZoom: TLabel;
+    FLblSesionBar, FLblCompBar, FLblTemaBar, FLblModoBar: TLabel;
+    FZoomSpin: TSpinEdit;
+
+    FZonaIzq1Sup, FZonaIzq1Inf, FZonaIzq2Sup, FZonaIzq2Inf: TZonaDock;
+    FZonaDer1Sup, FZonaDer1Inf, FZonaDer2Sup, FZonaDer2Inf: TZonaDock;
+    FZonaAbajoIzq, FZonaAbajoCen, FZonaAbajoDer: TZonaDock;
+    FGIzq, FGIzqMid, FGDEr, FGDerMid, FGAbajo, FGAbW1, FGAbW2: TGrip;
+    FGSepIzq1, FGSepIzq2, FGSepDer1, FGSepDer2: TGrip;
+    FAbW1, FAbW2: Integer;
+    FSplitIzq1, FSplitIzq2, FSplitDer1, FSplitDer2: Integer;
+    FFlyout, FMarco: TPanel;
+    FFlyoutZona: TZonaDock;
+
+    FCentro, FBarraTabs, FBarraDoc, FBarraSub, FArea, FBarraDer, FSepDoc: TPanel;
+    FPestArchivos: TPestanas;
+    FPestDoc: TPestanas;
+    FDocumentos: TObjectList;
+    FActivo: Integer;
+    FCambiandoDoc: Boolean;
+    FDesIrProc, FDesIrComp: TDesplegable;
+    FLblHerr: TLabel;
+    FChkLineas: TCheckBox;
+    FLblIrLinea: TLabel;
+    FSpinLinea: TSpinEdit;
+    FPropLbl: array[0..5] of TLabel;
+    FPropEdt: array[0..1] of TEdit;
+    FPropSpin: array[2..5] of TSpinEdit;
+    FEditor: TSynEdit;
+    FHoja: THojaDiseno;
+    FBtnsDer: array[0..3] of TSpeedButton;
+    FBtnsDoc: array[0..1] of TSpeedButton;
+    FBtnsSub: array[0..1] of TSpeedButton;
+    FEstado: TBarraEstado;
+
+    FTimer: TTimer;
+    FMenu: TMainMenu;
+    FMenuMover: TPopupMenu;
+    FZonaMover: TZonaDock;
+    FMoveCombo: TDesplegable;
+    FMenuTemas: array[0..4] of TMenuItem;
+    FMenuModos: array[0..2] of TMenuItem;
+
+    FEnfoque: Boolean;
+    FTemaIdx, FModo, FDoc: Integer;
+    FResize: TModoResize;
+    FAbrirArchivos: TStringList;
+
+    procedure Construir;
+    procedure CrearMenu;
+    function  MenuRaiz(const Texto: string): TMenuItem;
+    function  MenuItem(Padre: TMenuItem; const Texto: string; Tag: Integer;
+      const Atajo: string = ''; AutoCheck: Boolean = False): TMenuItem;
+    procedure Separador(Padre: TMenuItem);
+    procedure ActualizarChecksMenu;
+
+    procedure Recalcular;
+    procedure AplicarTema;
+    procedure FijarTema(Index: Integer);
+    procedure AplicarModo(M: Integer; Guardar: Boolean = True);
+    procedure SetPlegada(Valor: Boolean);
+    procedure MostrarDocumento(Index: Integer);
+    procedure ActualizarNavegacion;
+    function  DocumentoActual: TDocumento;
+    function  DocumentoDeEditor(E: TSynEdit): TDocumento;
+    function  NuevoDocumento(ConForm: Boolean; const Texto, Nombre: string;
+      const ARect: TRect): Integer;
+    procedure ActivarDocumento(Index: Integer);
+    procedure CerrarDocumento(Index: Integer);
+    function  AbrirRuta(const Ruta: string): Integer;
+    procedure RestaurarArchivos;
+    function  GuardarTodos: Boolean;
+    procedure RefrescarPestanasArchivos;
+    procedure RefrescarPestanasVista;
+    procedure SincronizarFormulario;
+
+    function  NuevoBoton(P: TWinControl; const S: string; Ancho: Integer = 90): TBotonTema;
+    function  NuevoSpeed(P: TWinControl; const Simbolo, Pista, Fuente: string; Tam: Integer = 10): TSpeedButton;
+    procedure DoMenu(Sender: TObject);
+    procedure Accion(const Nombre: string);
+    procedure DoTema(Sender: TObject);
+    procedure DoModo(Sender: TObject);
+    procedure DoSesionCambio(Sender: TObject);
+    procedure DoGuardarSesion(Sender: TObject);
+    procedure DoAbajoTab(Sender: TObject);
+    procedure ActualizarAbajo;
+    procedure DoHojaRectChange(Sender: TObject);
+    procedure DoHojaSelChange(Sender: TObject);
+    procedure DoPropChange(Sender: TObject);
+    procedure DoCentradoChange(Sender: TObject);
+    procedure DoZoomChange(Sender: TObject);
+    procedure ColocPaint(Sender: TObject);
+    procedure ColocMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure ColocMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+    procedure ColocMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure DoPaleta(Sender: TObject);
+    procedure DoPaletaTab(Sender: TObject);
+    procedure DoEjecutar(Sender: TObject);
+    procedure DoCompilar(Sender: TObject);
+    procedure DoCompilarModo(Sender: TObject);
+    procedure DoDetener(Sender: TObject);
+    procedure DoDiagDblClick(Sender: TObject);
+    procedure DoNuevo(Sender: TObject);
+    procedure DoAbrir(Sender: TObject);
+    procedure DoGuardar(Sender: TObject);
+    procedure DoGuardarComo(Sender: TObject);
+    procedure GuardarEn(const Ruta: string);
+    procedure ActualizarUnidad;
+    procedure EscribirConsola(const S: string);
+    procedure LimpiarDiagnostico;
+    procedure ParsearDiagnostico(const Salida: string);
+    procedure LeerSalidaProceso;
+    function  RutaFPC: string;
+    function  TraducirError(const S: string): string;
+    function  EjecutarProceso(const Exe: string; const Args: array of string;
+      out Salida: string; out Codigo: Integer): Boolean;
+    function  CompilarProyecto: Boolean;
+    procedure DoCambioDoc(Sender: TObject);
+    procedure DoCambioArchivo(Sender: TObject);
+    procedure DoCerrarDoc(Sender: TObject);
+    procedure DoIrProc(Sender: TObject);
+    procedure DoIrComp(Sender: TObject);
+    procedure DoLineasClick(Sender: TObject);
+    procedure DoIrLinea(Sender: TObject);
+    procedure DoSpinEnter(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure EditorStatus(Sender: TObject; Changes: TSynStatusChanges);
+    procedure EditorChange(Sender: TObject);
+    procedure IrA(const Nombre: string);
+    procedure AcercaDe;
+    procedure MostrarOpcionesProyecto;
+    procedure DoModalOk(Sender: TObject);
+
+    procedure MostrarFlyout(Z: TZonaDock);
+    procedure OcultarFlyout;
+    procedure UbicarFlyout(Z: TZonaDock);
+    procedure TimerTick(Sender: TObject);
+    function  RatonEn(C: TControl): Boolean;
+    function  ZonaBajoRaton: TZonaDock;
+    procedure DoMoverClick(Sender: TObject);
+    procedure DoMoverOpcion(Sender: TObject);
+    procedure DoPinChange(Sender: TObject);
+    procedure PonerGlyph(B: TSpeedButton; const Simbolo, Pista: string; AColor: TColor);
+    procedure DoGripDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+
+    procedure FormCreate(Sender: TObject);
+    procedure FormResize(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure FormClose2(Sender: TObject; var Action: TCloseAction);
+    procedure AplicarArranque;
+
+    function  DirDatos: string;
+    procedure CargarLayout;
+    procedure GuardarLayout;
+    procedure CargarListaSesiones;
+    procedure GuardarSesionComo;
+    procedure CargarSesionNombre(const Nombre: string);
+    procedure Log(const S: string);
+  public
+    constructor CreateNew(AOwner: TComponent; Num: Integer = 0); override;
+    destructor Destroy; override;
+  end;
+
+var
+  FormPrincipal: TFormPrincipal;
+
+implementation
+
+function EstadoBoton(VK: Integer): SmallInt; external 'user32' name 'GetKeyState';
+procedure Dormir(ms: LongWord); stdcall; external 'kernel32' name 'Sleep';
+function TraerAlFrente(h: THandle): Boolean; external 'user32' name 'SetForegroundWindow';
+function EsVentanaVisible(h: THandle): Boolean; external 'user32' name 'IsWindowVisible';
+function RectVentana(h: THandle; var r: TRect): Boolean; external 'user32' name 'GetWindowRect';
+
+constructor TFormPrincipal.CreateNew(AOwner: TComponent; Num: Integer);
+begin
+  inherited CreateNew(AOwner, Num);
+  OnCreate := FormCreate;
+  OnResize := FormResize;
+  OnKeyDown := FormKeyDown;
+  OnClose := FormClose2;
+end;
+
+destructor TFormPrincipal.Destroy;
+begin
+  if FDocumentos <> nil then
+    FreeAndNil(FDocumentos);
+  inherited Destroy;
+end;
+
+procedure TFormPrincipal.Log(const S: string);
+var
+  f: TextFile;
+  ruta: string;
+begin
+  ruta := GetTempDir(False) + 'desart_spike.log';
+  AssignFile(f, ruta);
+  if FileExists(ruta) then Append(f) else Rewrite(f);
+  try
+    WriteLn(f, S);
+  finally
+    CloseFile(f);
+  end;
+end;
+
+{ ------------------------------------------------------------------ arranque }
+
+procedure TFormPrincipal.FormCreate(Sender: TObject);
+var
+  i: Integer;
+begin
+  for i := 1 to ParamCount do
+    if LowerCase(ParamStr(i)) = '/reset' then
+      DeleteFile(IncludeTrailingPathDelimiter(DirDatos) + 'layout.ini');
+  CargarTemas;
+  FTemaIdx := 0;
+  FModo := 0;
+  FDoc := 0;
+  Caption := 'Desart';
+  SetBounds(100, 60, 1240, 800);
+  Font.Name := 'Segoe UI';
+  Font.Size := 9;
+  DoubleBuffered := True;
+  KeyPreview := True;
+  Constraints.MinWidth := 760;
+  Constraints.MinHeight := 520;
+
+  Construir;
+  CrearMenu;
+  FResize := rNinguno;
+
+  CargarLayout;
+  CargarListaSesiones;
+  AplicarArranque;
+  for i := 0 to FAbrirArchivos.Count - 1 do
+    AbrirRuta(FAbrirArchivos[i]);
+  Log('DBG docs=' + FDocumentos.Count.ToString + ' activo=' + FActivo.ToString);
+
+  TemaActual := Temas[FTemaIdx];
+  AplicarTema;
+  AplicarModo(FModo, False);
+  MostrarDocumento(0);
+  EditorStatus(FEditor, []);
+  ActualizarChecksMenu;
+  Log(Format('DBG doc=%d ctx.vis=%d ctx.h=%d pal.h=%d est.y=%d est.h=%d sub.y=%d area.y=%d',
+    [FDoc, Ord(FContexto.Visible), FContexto.Height, FPaleta.Height,
+     FEstado.Top, FEstado.Height, FBarraSub.Top, FArea.Top]));
+end;
+
+procedure TFormPrincipal.AplicarArranque;
+var
+  i: Integer;
+  s: string;
+begin
+  i := 1;
+  while i <= ParamCount do
+  begin
+    s := LowerCase(ParamStr(i));
+    if s = '/abrir' then
+    begin
+      if (i + 1 <= ParamCount) and (ParamStr(i + 1) <> '') then
+      begin
+        FAbrirArchivos.Add(ParamStr(i + 1));
+        i := i + 2;
+      end
+      else
+        i := i + 1;
+    end
+    else
+    begin
+      if s = '/plegado' then FModo := 1
+      else if s = '/enfoque' then FModo := 2
+      else if s = '/tema1' then FTemaIdx := 1
+      else if s = '/tema2' then FTemaIdx := 2
+      else if s = '/tema3' then FTemaIdx := 3
+      else if s = '/tema4' then FTemaIdx := 4
+      else if s = '/activo' then TraerAlFrente(Handle)
+      else if s = '/reset' then
+        DeleteFile(IncludeTrailingPathDelimiter(DirDatos) + 'layout.ini');
+      i := i + 1;
+    end;
+  end;
+end;
+
+{ --------------------------------------------------------------------- cromo }
+
+function TFormPrincipal.NuevoBoton(P: TWinControl; const S: string;
+  Ancho: Integer): TBotonTema;
+begin
+  Result := TBotonTema.Create(Self);
+  Result.Parent := P;
+  Result.Caption := S;
+  Result.SetBounds(0, 0, Ancho, 26);
+end;
+
+function TFormPrincipal.NuevoSpeed(P: TWinControl; const Simbolo, Pista, Fuente: string; Tam: Integer): TSpeedButton;
+begin
+  Result := TSpeedButton.Create(Self);
+  Result.Parent := P;
+  Result.Caption := Simbolo;
+  Result.Hint := Pista;
+  Result.ShowHint := True;
+  Result.Flat := True;
+  Result.Font.Name := Fuente;
+  Result.Font.Size := Tam;
+  Result.Spacing := 0;
+  Result.Margin := 0;
+end;
+
+procedure TFormPrincipal.Construir;
+var
+  i: Integer;
+  w: Integer;
+begin
+  { barra superior: programa + ejecutar/compilar + tema/modo }
+  FBarra := TPanel.Create(Self);
+  FBarra.Parent := Self;
+  FBarra.BevelOuter := bvNone;
+  FBarra.ParentBackground := False;
+
+  FTitulo := TLabel.Create(Self);
+  FTitulo.Parent := FBarra;
+  FTitulo.Caption := 'DESART';
+  FTitulo.Font.Style := [fsBold];
+  FTitulo.Font.Size := 11;
+  FTitulo.SetBounds(14, 9, 90, 20);
+
+  FBtEjecutar := NuevoSpeed(FBarra, '▶', 'Ejecutar (F9)', 'Segoe UI Symbol', 11);
+  FBtCompilar := NuevoSpeed(FBarra, '⚙', 'Compilar (Ctrl+F9)', 'Segoe UI Symbol', 11);
+  FBtDetener  := NuevoSpeed(FBarra, '■', 'Detener', 'Segoe UI Symbol', 11);
+  FBtEjecutar.OnClick := DoEjecutar;
+  FBtCompilar.OnClick := DoCompilar;
+  FBtDetener.OnClick  := DoDetener;
+
+  FDesTema := TDesplegable.Create(Self);
+  FDesTema.Parent := FBarra;
+  FDesTema.Caption := 'Tema';
+  FDesTema.ConMuestra := True;
+  FDesTema.OnCambio := DoTema;
+  FDesTema.Hint := 'Tema visual de la interfaz';
+  FDesTema.ShowHint := True;
+  for i := 0 to 4 do
+    FDesTema.Items.Add(Temas[i].Nombre);
+  FDesTema.ItemIndex := FTemaIdx;
+  FLblTemaBar := TLabel.Create(Self); FLblTemaBar.Parent := FBarra; FLblTemaBar.Caption := 'Tema'; FLblTemaBar.AutoSize := False; FLblTemaBar.Transparent := True;
+
+  FDesModo := TDesplegable.Create(Self);
+  FDesModo.Parent := FBarra;
+  FDesModo.Caption := 'Modo';
+  FDesModo.OnCambio := DoModo;
+  FDesModo.Hint := 'Modo de disposición: Normal, Plegado o Enfoque';
+  FDesModo.ShowHint := True;
+  FDesModo.Items.Add('Normal');
+  FDesModo.Items.Add('Plegado');
+  FDesModo.Items.Add('Enfoque');
+  FDesModo.ItemIndex := FModo;
+  FLblModoBar := TLabel.Create(Self); FLblModoBar.Parent := FBarra; FLblModoBar.Caption := 'Modo'; FLblModoBar.AutoSize := False; FLblModoBar.Transparent := True;
+
+  FDesSesion := TDesplegable.Create(Self);
+  FDesSesion.Parent := FBarra;
+  FDesSesion.Caption := 'Sesión';
+  FDesSesion.OnCambio := DoSesionCambio;
+  FDesSesion.Hint := 'Sesión de trabajo guardada';
+  FDesSesion.ShowHint := True;
+  FLblSesionBar := TLabel.Create(Self); FLblSesionBar.Parent := FBarra; FLblSesionBar.Caption := 'Sesión'; FLblSesionBar.AutoSize := False; FLblSesionBar.Transparent := True;
+  FBtGuardarSesion := NuevoSpeed(FBarra, '💾', 'Guardar sesión', 'Segoe UI Symbol', 10);
+  FBtGuardarSesion.OnClick := DoGuardarSesion;
+
+  FDesComp := TDesplegable.Create(Self);
+  FDesComp.Parent := FBarra;
+  FDesComp.Caption := 'Compilar';
+  FDesComp.OnCambio := DoCompilarModo;
+  FDesComp.Hint := 'Debug: -Mdelphi -gl -vw' + LineEnding + '  Info de depuración, sin optimización, avisos.' + LineEnding + 'Release: -Mdelphi -CX -XX -Xs' + LineEnding + '  Smartlink, strip, sin símbolos de depuración.';
+  FDesComp.ShowHint := True;
+  FDesComp.Items.Add('Debug');
+  FDesComp.Items.Add('Release');
+  FDesComp.ItemIndex := FModoBuild;
+  FDesComp.Visible := Width >= 1060;
+  FDesComp.SetBounds(0, 0, 92, 26);
+  FLblCompBar := TLabel.Create(Self); FLblCompBar.Parent := FBarra; FLblCompBar.Caption := 'Build'; FLblCompBar.AutoSize := False; FLblCompBar.Transparent := True;
+
+  { barra de componentes }
+  FPaleta := TPanel.Create(Self);
+  FPaleta.Parent := Self;
+  FPaleta.BevelOuter := bvNone;
+  FPaleta.ParentBackground := False;
+
+  FPaletaTabs := TPestanas.Create(Self);
+  FPaletaTabs.Parent := FPaleta;
+  FPaletaTabs.Paginas.Add('Estándar');
+  FPaletaTabs.Paginas.Add('Adicional');
+  FPaletaTabs.Paginas.Add('Datos');
+  FPaletaTabs.Paginas.Add('Diálogos');
+  FPaletaTabs.OnCambio := DoPaletaTab;
+
+  FCompBtns[0] := TSpeedButton.Create(Self); FCompBtns[0].Parent := FPaleta; FCompBtns[0].OnClick := DoPaleta;
+  FCompBtns[1] := TSpeedButton.Create(Self); FCompBtns[1].Parent := FPaleta; FCompBtns[1].OnClick := DoPaleta;
+  FCompBtns[2] := TSpeedButton.Create(Self); FCompBtns[2].Parent := FPaleta; FCompBtns[2].OnClick := DoPaleta;
+  FCompBtns[3] := TSpeedButton.Create(Self); FCompBtns[3].Parent := FPaleta; FCompBtns[3].OnClick := DoPaleta;
+  FCompBtns[4] := TSpeedButton.Create(Self); FCompBtns[4].Parent := FPaleta; FCompBtns[4].OnClick := DoPaleta;
+  FCompBtns[5] := TSpeedButton.Create(Self); FCompBtns[5].Parent := FPaleta; FCompBtns[5].OnClick := DoPaleta;
+  FCompBtns[6] := TSpeedButton.Create(Self); FCompBtns[6].Parent := FPaleta; FCompBtns[6].OnClick := DoPaleta;
+  FCompBtns[7] := TSpeedButton.Create(Self); FCompBtns[7].Parent := FPaleta; FCompBtns[7].OnClick := DoPaleta;
+  DoPaletaTab(nil);
+
+  { fila contextual (segunda del panel superior) }
+  FContexto := TPanel.Create(Self);
+  FContexto.Parent := Self;
+  FContexto.BevelOuter := bvNone;
+  FContexto.ParentBackground := False;
+  FContexto.Visible := False;
+
+  FCtxLbl := TLabel.Create(Self);
+  FCtxLbl.Parent := FContexto;
+  FCtxLbl.Caption := 'Selecciona un componente en el formulario para editar aqui sus propiedades basicas';
+  FCtxLbl.AutoSize := False;
+  FCtxLbl.SetBounds(10, 7, 700, 18);
+
+  { centro }
+  FCentro := TPanel.Create(Self);
+  FCentro.Parent := Self;
+  FCentro.BevelOuter := bvNone;
+  FCentro.ParentBackground := False;
+  FContexto.Parent := FCentro;
+
+  FBarraTabs := TPanel.Create(Self);
+  FBarraTabs.Parent := FCentro;
+  FBarraTabs.BevelOuter := bvNone;
+  FBarraTabs.ParentBackground := False;
+
+  FPestArchivos := TPestanas.Create(Self);
+  FPestArchivos.Parent := FBarraTabs;
+  FPestArchivos.OnCambio := DoCambioArchivo;
+
+  FBarraDoc := TPanel.Create(Self);
+  FBarraDoc.Parent := FCentro;
+  FBarraDoc.BevelOuter := bvNone;
+  FBarraDoc.ParentBackground := False;
+
+  FPestDoc := TPestanas.Create(Self);
+  FPestDoc.Parent := FBarraDoc;
+  FPestDoc.Paginas.Add('Código');
+  FPestDoc.Paginas.Add('Formulario');
+  FPestDoc.OnCambio := DoCambioDoc;
+
+  FLblHerr := TLabel.Create(Self);
+  FLblHerr.Parent := FBarraDoc;
+  FLblHerr.Caption := 'Herramientas básicas';
+  FLblHerr.AutoSize := False;
+
+  FLblZoom := TLabel.Create(Self); FLblZoom.Parent := FBarraDoc; FLblZoom.Caption := 'Zoom'; FLblZoom.AutoSize := False; FLblZoom.Visible := False;
+  FZoomSpin := TSpinEdit.Create(Self); FZoomSpin.Parent := FBarraDoc; FZoomSpin.MinValue := 50; FZoomSpin.MaxValue := 200; FZoomSpin.Value := 100; FZoomSpin.OnChange := DoZoomChange; FZoomSpin.OnKeyDown := DoSpinEnter; FZoomSpin.Visible := False;
+
+  FChkLineas := TCheckBox.Create(Self);
+  FChkLineas.Parent := FBarraDoc;
+  FChkLineas.Caption := 'Ver líneas';
+  FChkLineas.Checked := True;
+  FChkLineas.OnClick := DoLineasClick;
+
+  FLblIrLinea := TLabel.Create(Self);
+  FLblIrLinea.Parent := FBarraDoc;
+  FLblIrLinea.Caption := 'Ir a línea';
+  FLblIrLinea.AutoSize := False;
+
+  FSpinLinea := TSpinEdit.Create(Self);
+  FSpinLinea.Parent := FBarraDoc;
+  FSpinLinea.MinValue := 1;
+  FSpinLinea.MaxValue := 999999;
+  FSpinLinea.Value := 1;
+  FSpinLinea.OnKeyDown := DoSpinEnter;
+
+  FBtnsDoc[0] := NuevoSpeed(FBarraDoc, '+', 'Nuevo archivo', 'Segoe UI Symbol', 10);
+  FBtnsDoc[1] := NuevoSpeed(FBarraDoc, '?', 'Cerrar archivo', 'Segoe UI Symbol', 10);
+  FBtnsDoc[0].OnClick := DoNuevo;
+  FBtnsDoc[1].OnClick := DoCerrarDoc;
+
+  FBarraSub := TPanel.Create(Self);
+  FBarraSub.Parent := FCentro;
+  FBarraSub.BevelOuter := bvNone;
+  FBarraSub.ParentBackground := False;
+
+  FSepDoc := TPanel.Create(Self);
+  FSepDoc.Parent := FCentro;
+  FSepDoc.BevelOuter := bvNone;
+  FSepDoc.ParentBackground := False;
+
+  FDesIrProc := TDesplegable.Create(Self);
+  FDesIrProc.Parent := FBarraSub;
+  FDesIrProc.Caption := 'Ir a procedimiento';
+  FDesIrProc.OnCambio := DoIrProc;
+
+  FDesIrComp := TDesplegable.Create(Self);
+  FDesIrComp.Parent := FBarraSub;
+  FDesIrComp.Caption := 'Ir a componente';
+  FDesIrComp.OnCambio := DoIrComp;
+
+  FBtnsSub[0] := NuevoSpeed(FBarraSub, '?', 'Anterior', 'Segoe UI Symbol', 9);
+  FBtnsSub[1] := NuevoSpeed(FBarraSub, '?', 'Siguiente', 'Segoe UI Symbol', 9);
+
+  FPropLbl[0] := TLabel.Create(Self); FPropLbl[0].Parent := FBarraSub; FPropLbl[0].Caption := 'Nombre';
+  FPropLbl[1] := TLabel.Create(Self); FPropLbl[1].Parent := FBarraSub; FPropLbl[1].Caption := 'Caption';
+  FPropLbl[2] := TLabel.Create(Self); FPropLbl[2].Parent := FBarraSub; FPropLbl[2].Caption := 'Izq';
+  FPropLbl[3] := TLabel.Create(Self); FPropLbl[3].Parent := FBarraSub; FPropLbl[3].Caption := 'Arr';
+  FPropLbl[4] := TLabel.Create(Self); FPropLbl[4].Parent := FBarraSub; FPropLbl[4].Caption := 'Ancho';
+  FPropLbl[5] := TLabel.Create(Self); FPropLbl[5].Parent := FBarraSub; FPropLbl[5].Caption := 'Alto';
+  FPropEdt[0] := TEdit.Create(Self); FPropEdt[0].Parent := FBarraSub; FPropEdt[0].Text := 'Formulario1'; FPropEdt[0].OnChange := DoPropChange;
+  FPropEdt[1] := TEdit.Create(Self); FPropEdt[1].Parent := FBarraSub; FPropEdt[1].Text := 'Formulario1'; FPropEdt[1].OnChange := DoPropChange;
+  FPropSpin[2] := TSpinEdit.Create(Self); FPropSpin[2].Parent := FBarraSub; FPropSpin[2].MinValue := -9999; FPropSpin[2].MaxValue := 9999; FPropSpin[2].Value := 0; FPropSpin[2].OnKeyDown := DoSpinEnter;
+  FPropSpin[3] := TSpinEdit.Create(Self); FPropSpin[3].Parent := FBarraSub; FPropSpin[3].MinValue := -9999; FPropSpin[3].MaxValue := 9999; FPropSpin[3].Value := 0; FPropSpin[3].OnKeyDown := DoSpinEnter;
+  FPropSpin[4] := TSpinEdit.Create(Self); FPropSpin[4].Parent := FBarraSub; FPropSpin[4].MinValue := 0; FPropSpin[4].MaxValue := 9999; FPropSpin[4].Value := 400; FPropSpin[4].OnKeyDown := DoSpinEnter;
+  FPropSpin[5] := TSpinEdit.Create(Self); FPropSpin[5].Parent := FBarraSub; FPropSpin[5].MinValue := 0; FPropSpin[5].MaxValue := 9999; FPropSpin[5].Value := 300; FPropSpin[5].OnKeyDown := DoSpinEnter;
+  FChkFormCentrado := TCheckBox.Create(Self); FChkFormCentrado.Parent := FBarraSub; FChkFormCentrado.Caption := 'Centrado'; FChkFormCentrado.Checked := True; FChkFormCentrado.OnClick := DoCentradoChange;
+
+  FArea := TPanel.Create(Self);
+  FArea.Parent := FCentro;
+  FArea.BevelOuter := bvNone;
+  FArea.ParentBackground := False;
+
+  FBarraDer := TPanel.Create(Self);
+  FBarraDer.Parent := FArea;
+  FBarraDer.BevelOuter := bvNone;
+  FBarraDer.ParentBackground := False;
+
+  FBtnsDer[0] := NuevoSpeed(FBarraDer, '⚑', 'Acción 1', 'Segoe UI Symbol', 10);
+  FBtnsDer[1] := NuevoSpeed(FBarraDer, '⚒', 'Acción 2', 'Segoe UI Symbol', 10);
+  FBtnsDer[2] := NuevoSpeed(FBarraDer, '◎', 'Acción 3', 'Segoe UI Symbol', 10);
+  FBtnsDer[3] := NuevoSpeed(FBarraDer, '▣', 'Acción 4', 'Segoe UI Symbol', 10);
+
+  FEditor := nil;
+  FHoja := nil;
+  FArchivo := '';
+  FModificado := False;
+
+  FEstado := TBarraEstado.Create(Self);
+  FEstado.Parent := FCentro;
+  FEstado.Agregar(90, 'Línea 1');
+  FEstado.Agregar(90, 'Columna 1');
+  FEstado.Agregar(120, '1 de 1 líneas');
+  FEstado.Agregar(0, 'Unidad: -');
+  FEstado.Agregar(140, 'Detalles: -');
+  FEstado.Agregar(90, FormatDateTime('dd/mm/yyyy', Now));
+  FEstado.Agregar(70, FormatDateTime('hh:nn:ss', Now));
+
+  { zonas de acople: 2 paneles por lado (cada uno 2 secciones) + 3 abajo }
+  FZonaIzq1Sup := TZonaDock.Create(Self);
+  FZonaIzq1Sup.Parent := Self; FZonaIzq1Sup.Lado := ldIzquierda; FZonaIzq1Sup.Tamano := 220;
+  FZonaIzq1Sup.Configurar('PANEL I', 'Panel izquierdo 1', ['Proyecto', 'Explorador']);
+
+  FZonaIzq1Inf := TZonaDock.Create(Self);
+  FZonaIzq1Inf.Parent := Self; FZonaIzq1Inf.Lado := ldIzquierda; FZonaIzq1Inf.Tamano := 220;
+  FZonaIzq1Inf.Configurar('PANEL I INF', 'Sección inferior', []);
+
+  FZonaIzq2Sup := TZonaDock.Create(Self);
+  FZonaIzq2Sup.Parent := Self; FZonaIzq2Sup.Lado := ldIzquierda; FZonaIzq2Sup.Tamano := 220;
+  FZonaIzq2Sup.Configurar('PANEL I2', 'Panel izquierdo 2', []);
+
+  FZonaIzq2Inf := TZonaDock.Create(Self);
+  FZonaIzq2Inf.Parent := Self; FZonaIzq2Inf.Lado := ldIzquierda; FZonaIzq2Inf.Tamano := 220;
+  FZonaIzq2Inf.Configurar('PANEL I2 INF', 'Sección inferior', []);
+
+  FZonaDer2Sup := TZonaDock.Create(Self);
+  FZonaDer2Sup.Parent := Self; FZonaDer2Sup.Lado := ldDerecha; FZonaDer2Sup.Tamano := 220;
+  FZonaDer2Sup.Configurar('PANEL D2', 'Panel derecho 2', []);
+
+  FZonaDer2Inf := TZonaDock.Create(Self);
+  FZonaDer2Inf.Parent := Self; FZonaDer2Inf.Lado := ldDerecha; FZonaDer2Inf.Tamano := 220;
+  FZonaDer2Inf.Configurar('PANEL D2 INF', 'Sección inferior', []);
+
+  FZonaDer1Sup := TZonaDock.Create(Self);
+  FZonaDer1Sup.Parent := Self; FZonaDer1Sup.Lado := ldDerecha; FZonaDer1Sup.Tamano := 220;
+  FZonaDer1Sup.Configurar('PANEL D', 'Panel derecho 1', ['Propiedades', 'Eventos']);
+
+  FZonaDer1Inf := TZonaDock.Create(Self);
+  FZonaDer1Inf.Parent := Self; FZonaDer1Inf.Lado := ldDerecha; FZonaDer1Inf.Tamano := 220;
+  FZonaDer1Inf.Configurar('PANEL D INF', 'Sección inferior', []);
+
+  FZonaAbajoIzq := TZonaDock.Create(Self);
+  FZonaAbajoIzq.Parent := Self; FZonaAbajoIzq.Lado := ldAbajo; FZonaAbajoIzq.Tamano := 170;
+  FZonaAbajoIzq.Configurar('INFERIOR', 'Panel inferior', ['Notas', 'Todo', 'Colocación del Form']);
+
+  FZonaAbajoCen := TZonaDock.Create(Self);
+  FZonaAbajoCen.Parent := Self; FZonaAbajoCen.Lado := ldAbajo; FZonaAbajoCen.Tamano := 170;
+  FZonaAbajoCen.Configurar('CONSOLA', 'Consola / mensajes', ['Consola']);
+
+  FZonaAbajoDer := TZonaDock.Create(Self);
+  FZonaAbajoDer.Parent := Self; FZonaAbajoDer.Lado := ldAbajo; FZonaAbajoDer.Tamano := 170;
+  FZonaAbajoDer.Configurar('DIAGNÓSTICO', 'Diagnóstico / errores', ['Diagnóstico']);
+
+  FZonaIzq1Sup.OnMover := DoMoverClick; FZonaIzq1Inf.OnMover := DoMoverClick;
+  FZonaIzq2Sup.OnMover := DoMoverClick; FZonaIzq2Inf.OnMover := DoMoverClick;
+  FZonaDer1Sup.OnMover := DoMoverClick; FZonaDer1Inf.OnMover := DoMoverClick;
+  FZonaDer2Sup.OnMover := DoMoverClick; FZonaDer2Inf.OnMover := DoMoverClick;
+  FZonaAbajoIzq.OnMover := DoMoverClick; FZonaAbajoCen.OnMover := DoMoverClick; FZonaAbajoDer.OnMover := DoMoverClick;
+
+  FZonaIzq1Sup.OnPinChange := DoPinChange; FZonaIzq1Inf.OnPinChange := DoPinChange;
+  FZonaIzq2Sup.OnPinChange := DoPinChange; FZonaIzq2Inf.OnPinChange := DoPinChange;
+  FZonaDer1Sup.OnPinChange := DoPinChange; FZonaDer1Inf.OnPinChange := DoPinChange;
+  FZonaDer2Sup.OnPinChange := DoPinChange; FZonaDer2Inf.OnPinChange := DoPinChange;
+  FZonaAbajoIzq.OnPinChange := DoPinChange; FZonaAbajoCen.OnPinChange := DoPinChange; FZonaAbajoDer.OnPinChange := DoPinChange;
+
+  FNotas := TMemo.Create(Self);
+  FNotas.Parent := FZonaAbajoIzq.Contenido;
+  FNotas.Align := alClient;
+  FNotas.BorderStyle := bsNone;
+  FNotas.ScrollBars := ssVertical;
+  FNotas.Lines.Text := 'Notas del proyecto...';
+
+  FTodo := TMemo.Create(Self);
+  FTodo.Parent := FZonaAbajoIzq.Contenido;
+  FTodo.Align := alClient;
+  FTodo.BorderStyle := bsNone;
+  FTodo.ScrollBars := ssVertical;
+  FTodo.Lines.Text := '[ ] Tarea 1'#13#10'[ ] Tarea 2'#13#10'[x] Tarea hecha';
+  FTodo.Visible := False;
+
+  FPanelColoc := TPanel.Create(Self);
+  FPanelColoc.Parent := FZonaAbajoIzq.Contenido;
+  FPanelColoc.Align := alClient;
+  FPanelColoc.BevelOuter := bvNone;
+  FPanelColoc.ParentBackground := False;
+  FPanelColoc.OnPaint := ColocPaint;
+  FPanelColoc.OnMouseDown := ColocMouseDown;
+  FPanelColoc.OnMouseMove := ColocMouseMove;
+  FPanelColoc.OnMouseUp := ColocMouseUp;
+  FPanelColoc.Visible := False;
+  FColocRect := Rect(120, 80, 620, 430);
+  FColocDrag := False;
+  FColocResize := 0;
+
+  FColocLbl[0] := TLabel.Create(Self); FColocLbl[0].Parent := FPanelColoc; FColocLbl[0].Caption := 'X'; FColocLbl[0].SetBounds(8, 6, 12, 18);
+  FColocSpin[0] := TSpinEdit.Create(Self); FColocSpin[0].Parent := FPanelColoc; FColocSpin[0].SetBounds(22, 3, 60, 22); FColocSpin[0].MinValue := 0; FColocSpin[0].MaxValue := 2000; FColocSpin[0].Value := FColocRect.Left; FColocSpin[0].OnKeyDown := DoSpinEnter;
+  FColocLbl[1] := TLabel.Create(Self); FColocLbl[1].Parent := FPanelColoc; FColocLbl[1].Caption := 'Y'; FColocLbl[1].SetBounds(90, 6, 12, 18);
+  FColocSpin[1] := TSpinEdit.Create(Self); FColocSpin[1].Parent := FPanelColoc; FColocSpin[1].SetBounds(104, 3, 60, 22); FColocSpin[1].MinValue := 0; FColocSpin[1].MaxValue := 2000; FColocSpin[1].Value := FColocRect.Top; FColocSpin[1].OnKeyDown := DoSpinEnter;
+  FColocLbl[2] := TLabel.Create(Self); FColocLbl[2].Parent := FPanelColoc; FColocLbl[2].Caption := 'Ancho'; FColocLbl[2].SetBounds(172, 6, 40, 18);
+  FColocSpin[2] := TSpinEdit.Create(Self); FColocSpin[2].Parent := FPanelColoc; FColocSpin[2].SetBounds(214, 3, 60, 22); FColocSpin[2].MinValue := 20; FColocSpin[2].MaxValue := 2000; FColocSpin[2].Value := FColocRect.Right - FColocRect.Left; FColocSpin[2].OnKeyDown := DoSpinEnter;
+  FColocLbl[3] := TLabel.Create(Self); FColocLbl[3].Parent := FPanelColoc; FColocLbl[3].Caption := 'Alto'; FColocLbl[3].SetBounds(282, 6, 28, 18);
+  FColocSpin[3] := TSpinEdit.Create(Self); FColocSpin[3].Parent := FPanelColoc; FColocSpin[3].SetBounds(312, 3, 60, 22); FColocSpin[3].MinValue := 20; FColocSpin[3].MaxValue := 2000; FColocSpin[3].Value := FColocRect.Bottom - FColocRect.Top; FColocSpin[3].OnKeyDown := DoSpinEnter;
+  FChkColocCentrado := TCheckBox.Create(Self); FChkColocCentrado.Parent := FPanelColoc; FChkColocCentrado.Caption := 'Centrar escritorio'; FChkColocCentrado.SetBounds(382, 5, 130, 18); FChkColocCentrado.Checked := False; FChkColocCentrado.OnClick := DoCentradoChange;
+  FColocCentrado := False;
+
+  FConsola := TMemo.Create(Self);
+  FConsola.Parent := FZonaAbajoCen.Contenido;
+  FConsola.Align := alClient;
+  FConsola.BorderStyle := bsNone;
+  FConsola.ReadOnly := True;
+  FConsola.ScrollBars := ssBoth;
+  FConsola.WordWrap := False;
+  FConsola.Font.Name := 'Consolas';
+  FConsola.Font.Size := 9;
+  FConsola.Lines.Text := 'Consola lista. Pulsa Compilar (Ctrl+F9) o Ejecutar (F9).';
+
+  FDiag := TListBox.Create(Self);
+  FDiag.Parent := FZonaAbajoDer.Contenido;
+  FDiag.Align := alClient;
+  FDiag.BorderStyle := bsNone;
+  FDiag.Font.Name := 'Consolas';
+  FDiag.Font.Size := 9;
+  FDiag.OnDblClick := DoDiagDblClick;
+
+  FDirProyecto := GetEnvironmentVariable('TEMP');
+  if FDirProyecto = '' then FDirProyecto := ExtractFileDir(ParamStr(0));
+  FDirProyecto := IncludeTrailingPathDelimiter(FDirProyecto) + 'DesartProyecto';
+  FExeSalida := IncludeTrailingPathDelimiter(FDirProyecto) + 'proyecto.exe';
+  FCompilado := False;
+
+  for i := 0 to FZonaAbajoIzq.Contenido.ControlCount - 1 do
+    if FZonaAbajoIzq.Contenido.Controls[i] is TLabel then
+      TLabel(FZonaAbajoIzq.Contenido.Controls[i]).Visible := False;
+  FZonaAbajoIzq.Pestanas.OnCambio := DoAbajoTab;
+  FZonaAbajoCen.Pestanas.OnCambio := DoAbajoTab;
+  FZonaAbajoDer.Pestanas.OnCambio := DoAbajoTab;
+  ActualizarAbajo;
+
+  FMenuMover := TPopupMenu.Create(Self);
+
+  FGIzq := TGrip.Create(Self);
+  FGIzq.Parent := Self; FGIzq.Vertical := True; FGIzq.Cursor := crHSplit; FGIzq.OnDown := DoGripDown;
+  FGIzqMid := TGrip.Create(Self);
+  FGIzqMid.Parent := Self; FGIzqMid.Vertical := True; FGIzqMid.Cursor := crHSplit; FGIzqMid.OnDown := DoGripDown;
+  FGDEr := TGrip.Create(Self);
+  FGDEr.Parent := Self; FGDEr.Vertical := True; FGDEr.Cursor := crHSplit; FGDEr.OnDown := DoGripDown;
+  FGDerMid := TGrip.Create(Self);
+  FGDerMid.Parent := Self; FGDerMid.Vertical := True; FGDerMid.Cursor := crHSplit; FGDerMid.OnDown := DoGripDown;
+  FGAbajo := TGrip.Create(Self);
+  FGAbajo.Parent := Self; FGAbajo.Vertical := False; FGAbajo.Cursor := crVSplit; FGAbajo.OnDown := DoGripDown;
+  FGAbW1 := TGrip.Create(Self);
+  FGAbW1.Parent := Self; FGAbW1.Vertical := True; FGAbW1.Cursor := crHSplit; FGAbW1.OnDown := DoGripDown;
+  FGAbW2 := TGrip.Create(Self);
+  FGAbW2.Parent := Self; FGAbW2.Vertical := True; FGAbW2.Cursor := crHSplit; FGAbW2.OnDown := DoGripDown;
+  FGSepIzq1 := TGrip.Create(Self); FGSepIzq1.Parent := Self; FGSepIzq1.Vertical := False; FGSepIzq1.Cursor := crVSplit; FGSepIzq1.OnDown := DoGripDown;
+  FGSepIzq2 := TGrip.Create(Self); FGSepIzq2.Parent := Self; FGSepIzq2.Vertical := False; FGSepIzq2.Cursor := crVSplit; FGSepIzq2.OnDown := DoGripDown;
+  FGSepDer1 := TGrip.Create(Self); FGSepDer1.Parent := Self; FGSepDer1.Vertical := False; FGSepDer1.Cursor := crVSplit; FGSepDer1.OnDown := DoGripDown;
+  FGSepDer2 := TGrip.Create(Self); FGSepDer2.Parent := Self; FGSepDer2.Vertical := False; FGSepDer2.Cursor := crVSplit; FGSepDer2.OnDown := DoGripDown;
+  FAbW1 := 0; FAbW2 := 0;
+  FSplitIzq1 := 0; FSplitIzq2 := 0; FSplitDer1 := 0; FSplitDer2 := 0;
+
+  FFlyout := TPanel.Create(Self);
+  FFlyout.Parent := Self;
+  FFlyout.BevelOuter := bvNone;
+  FFlyout.ParentBackground := False;
+  FFlyout.Visible := False;
+
+  FMarco := TPanel.Create(Self);
+  FMarco.Parent := FFlyout;
+  FMarco.BevelOuter := bvNone;
+  FMarco.BevelInner := bvNone;
+  FMarco.ParentBackground := False;
+
+  FTimer := TTimer.Create(Self);
+  FTimer.Interval := 120;
+  FTimer.OnTimer := TimerTick;
+
+  FDocumentos := TObjectList.Create(True);
+  FAbrirArchivos := TStringList.Create;
+  FActivo := -1;
+  FCambiandoDoc := False;
+  NuevoDocumento(True, TextoDemo, 'Sin título', FColocRect);
+
+  ActualizarNavegacion;
+end;
+
+{ --------------------------------------------------------------------- menu }
+
+function TFormPrincipal.MenuRaiz(const Texto: string): TMenuItem;
+begin
+  Result := TMenuItem.Create(Self);
+  Result.Caption := Texto;
+  FMenu.Items.Add(Result);
+end;
+
+function TFormPrincipal.MenuItem(Padre: TMenuItem; const Texto: string;
+  Tag: Integer; const Atajo: string; AutoCheck: Boolean): TMenuItem;
+var
+  sc: TShortCut;
+begin
+  Result := TMenuItem.Create(Self);
+  Result.Caption := Texto;
+  Result.Tag := Tag;
+  Result.AutoCheck := AutoCheck;
+  if Atajo <> '' then
+  begin
+    sc := TextToShortCut(Atajo);
+    if sc <> 0 then Result.ShortCut := sc;
+  end;
+  if Tag > 0 then Result.OnClick := DoMenu;
+  Padre.Add(Result);
+end;
+
+procedure TFormPrincipal.Separador(Padre: TMenuItem);
+var
+  it: TMenuItem;
+begin
+  it := TMenuItem.Create(Self);
+  it.Caption := '-';
+  Padre.Add(it);
+end;
+
+procedure TFormPrincipal.CrearMenu;
+var
+  m, sm: TMenuItem;
+  i: Integer;
+begin
+  FMenu := TMainMenu.Create(Self);
+  Menu := FMenu;
+
+  m := MenuRaiz('&Archivo');
+  MenuItem(m, '&Nuevo', mNuevo, 'Ctrl+N');
+  MenuItem(m, '&Abrir...', mAbrir, 'Ctrl+O');
+  Separador(m);
+  MenuItem(m, '&Guardar', mGuardar, 'Ctrl+S');
+  MenuItem(m, 'Guardar &como...', mGuardarComo);
+  Separador(m);
+  MenuItem(m, '&Salir', mSalir, 'Alt+F4');
+
+  m := MenuRaiz('&Editar');
+  MenuItem(m, '&Deshacer', 61, 'Ctrl+Z');
+  MenuItem(m, '&Rehacer', 62, 'Ctrl+Y');
+  Separador(m);
+  MenuItem(m, '&Cortar', 63, 'Ctrl+X');
+  MenuItem(m, '&Copiar', 64, 'Ctrl+C');
+  MenuItem(m, '&Pegar', 65, 'Ctrl+V');
+  Separador(m);
+  MenuItem(m, 'Seleccionar &todo', 66, 'Ctrl+E');
+
+  m := MenuRaiz('&Ver');
+  MenuItem(m, '&Codigo', mCodigo, 'Ctrl+F12');
+  MenuItem(m, '&Formulario', mFormulario, 'Shift+F12');
+  Separador(m);
+  MenuItem(m, '&Plegar paneles', mPlegar);
+  MenuItem(m, '&Enfoque', mEnfoque, 'F11');
+  Separador(m);
+  sm := MenuItem(m, '&Tema', 0);
+  for i := 0 to 4 do
+    FMenuTemas[i] := MenuItem(sm, Temas[i].Nombre, 100 + i, '', False);
+  sm := MenuItem(m, '&Modo', 0);
+  FMenuModos[0] := MenuItem(sm, 'Normal', 200, '', False);
+  FMenuModos[1] := MenuItem(sm, 'Plegado', 201, '', False);
+  FMenuModos[2] := MenuItem(sm, 'Enfoque', 202, '', False);
+
+  m := MenuRaiz('&Proyecto');
+  MenuItem(m, '&Compilar', mCompilar, 'Ctrl+F9');
+  MenuItem(m, 'Compilar y e&jecutar', mCompilarEjecutar);
+  Separador(m);
+  MenuItem(m, '&Opciones...', mOpciones);
+
+  m := MenuRaiz('E&jecutar');
+  MenuItem(m, '&Ejecutar', mEjecutar, 'F9');
+  MenuItem(m, '&Detener', mDetener, 'Ctrl+F2');
+  Separador(m);
+  MenuItem(m, '&Entrar (paso a paso)', mEntrar, 'F7');
+  MenuItem(m, '&Saltar', mPaso, 'F8');
+
+  m := MenuRaiz('&Herramientas');
+  MenuItem(m, '&Configuracion...', mConfig);
+  MenuItem(m, '&Editor de temas...', mEditorTemas);
+
+  m := MenuRaiz('A&yuda');
+  MenuItem(m, '&Documentacion', mDocs, 'F1');
+  MenuItem(m, '&Acerca de Desart', mAcerca);
+end;
+
+procedure TFormPrincipal.ActualizarChecksMenu;
+var
+  i: Integer;
+begin
+  for i := 0 to 4 do
+    if Assigned(FMenuTemas[i]) then
+      FMenuTemas[i].Checked := i = FTemaIdx;
+  for i := 0 to 2 do
+    if Assigned(FMenuModos[i]) then
+      FMenuModos[i].Checked := i = FModo;
+end;
+
+procedure TFormPrincipal.DoMenu(Sender: TObject);
+var
+  it: TMenuItem;
+  t: Integer;
+begin
+  if not (Sender is TMenuItem) then Exit;
+  it := TMenuItem(Sender);
+  t := it.Tag;
+
+  if (t >= 100) and (t <= 104) then
+  begin
+    FijarTema(t - 100);
+    Exit;
+  end;
+  if (t >= 200) and (t <= 202) then
+  begin
+    AplicarModo(t - 200);
+    Exit;
+  end;
+
+  case t of
+    mSalir: Close;
+    mCodigo: MostrarDocumento(0);
+    mFormulario: MostrarDocumento(1);
+    mPlegar: if FModo = 1 then AplicarModo(0) else AplicarModo(1);
+    mEnfoque: if FModo = 2 then AplicarModo(0) else AplicarModo(2);
+    mCompilar: DoCompilar(nil);
+    mEjecutar, mCompilarEjecutar: DoEjecutar(nil);
+    mDetener: DoDetener(nil);
+    mAcerca: AcercaDe;
+    mNuevo: DoNuevo(nil);
+    mAbrir: DoAbrir(nil);
+    mGuardar: DoGuardar(nil);
+    mGuardarComo: DoGuardarComo(nil);
+    mOpciones: MostrarOpcionesProyecto;
+    mEntrar: Accion('Entrar con el depurador');
+    mPaso: Accion('Saltar con el depurador');
+    mConfig: Accion('Configuracion');
+    mEditorTemas: Accion('Editor de temas');
+    mDocs: Accion('Documentacion');
+  else
+    if (t >= 61) and (t <= 66) then
+      Accion(it.Caption);
+  end;
+end;
+
+procedure TFormPrincipal.Accion(const Nombre: string);
+begin
+  FEstado.Poner(4, 'Detalles: ' + Nombre);
+end;
+
+{ -------------------------------------------------------------------- temas }
+
+procedure TFormPrincipal.AplicarTema;
+var
+  i: Integer;
+begin
+  TemaActual := Temas[FTemaIdx];
+
+  Color := TemaActual.Fondo;
+  Font.Color := TemaActual.Texto;
+
+  FBarra.Color := TemaActual.Panel;
+  FPaleta.Color := TemaActual.Panel;
+  FContexto.Color := TemaActual.PanelAlt;
+  FCentro.Color := TemaActual.Fondo;
+  FBarraTabs.Color := TemaActual.Panel;
+  FBarraDoc.Color := TemaActual.Panel;
+  FSepDoc.Color := TemaActual.Acento;
+  FBarraSub.Color := TemaActual.PanelAlt;
+  FArea.Color := TemaActual.Fondo;
+  FBarraDer.Color := TemaActual.Panel;
+  FMarco.Color := TemaActual.Panel;
+  FFlyout.Color := TemaActual.Borde;
+
+  FTitulo.Font.Color := TemaActual.Texto;
+  FCtxLbl.Font.Color := TemaActual.TextoSuave;
+  FLblHerr.Font.Color := TemaActual.TextoSuave;
+  FLblZoom.Font.Color := TemaActual.TextoSuave;
+  if FLblSesionBar <> nil then FLblSesionBar.Font.Color := TemaActual.TextoSuave;
+  if FLblCompBar <> nil then FLblCompBar.Font.Color := TemaActual.TextoSuave;
+  if FLblTemaBar <> nil then FLblTemaBar.Font.Color := TemaActual.TextoSuave;
+  if FLblModoBar <> nil then FLblModoBar.Font.Color := TemaActual.TextoSuave;
+  FChkLineas.Font.Color := TemaActual.Texto;
+  FLblIrLinea.Font.Color := TemaActual.TextoSuave;
+  FSpinLinea.Font.Color := TemaActual.Texto;
+  FSpinLinea.Color := TemaActual.Panel;
+  if FZoomSpin <> nil then
+  begin
+    FZoomSpin.Color := TemaActual.Panel;
+    FZoomSpin.Font.Color := TemaActual.Texto;
+  end;
+  for i := 0 to 5 do
+    FPropLbl[i].Font.Color := TemaActual.TextoSuave;
+  for i := 0 to 1 do
+  begin
+    FPropEdt[i].Color := TemaActual.Panel;
+    FPropEdt[i].Font.Color := TemaActual.Texto;
+  end;
+  for i := 2 to 5 do
+  begin
+    FPropSpin[i].Color := TemaActual.Panel;
+    FPropSpin[i].Font.Color := TemaActual.Texto;
+  end;
+  if FColocSpin[0] <> nil then
+    for i := 0 to 3 do
+    begin
+      FColocSpin[i].Color := TemaActual.Panel;
+      FColocSpin[i].Font.Color := TemaActual.Texto;
+      FColocLbl[i].Font.Color := TemaActual.TextoSuave;
+    end;
+
+  if FConsola <> nil then
+  begin
+    FConsola.Color := TemaActual.Editor;
+    FConsola.Font.Color := TemaActual.Sintaxis.Texto;
+  end;
+  if FDiag <> nil then
+  begin
+    FDiag.Color := TemaActual.Panel;
+    FDiag.Font.Color := TemaActual.Texto;
+  end;
+
+  FDesTema.ItemIndex := FTemaIdx;
+  FDesTema.Muestra := TemaActual.Acento;
+
+  if FDocumentos <> nil then
+  begin
+    for i := 0 to FDocumentos.Count - 1 do
+    begin
+      AplicarTemaEditor(TDocumento(FDocumentos[i]).Editor);
+      if TDocumento(FDocumentos[i]).Hoja <> nil then
+        TDocumento(FDocumentos[i]).Hoja.Invalidate;
+    end;
+  end
+  else if FEditor <> nil then
+    AplicarTemaEditor(FEditor);
+
+  FZonaIzq1Sup.Refrescar; FZonaIzq1Inf.Refrescar; FZonaIzq2Sup.Refrescar; FZonaIzq2Inf.Refrescar;
+  FZonaDer1Sup.Refrescar; FZonaDer1Inf.Refrescar; FZonaDer2Sup.Refrescar; FZonaDer2Inf.Refrescar;
+  FZonaAbajoIzq.Refrescar; FZonaAbajoCen.Refrescar; FZonaAbajoDer.Refrescar;
+
+  FBarra.Invalidate;
+  FPaleta.Invalidate;
+  FContexto.Invalidate;
+  FCentro.Invalidate;
+  FBarraTabs.Invalidate;
+  if FPestArchivos <> nil then FPestArchivos.Invalidate;
+  FBarraDoc.Invalidate;
+  if FPestDoc <> nil then FPestDoc.Invalidate;
+  FSepDoc.Invalidate;
+  FBarraSub.Invalidate;
+  FArea.Invalidate;
+  FBarraDer.Invalidate;
+  FFlyout.Invalidate;
+  FEstado.Invalidate;
+  if FNotas <> nil then begin FNotas.Color := TemaActual.Panel; FNotas.Font.Color := TemaActual.Texto; end;
+  if FTodo <> nil then begin FTodo.Color := TemaActual.Panel; FTodo.Font.Color := TemaActual.Texto; end;
+  if FPanelColoc <> nil then begin FPanelColoc.Color := TemaActual.Fondo; FPanelColoc.Invalidate; end;
+  FPestDoc.Invalidate;
+  FDesTema.Invalidate;
+  FDesModo.Invalidate;
+  FDesSesion.Invalidate;
+  FDesIrProc.Invalidate;
+  FDesIrComp.Invalidate;
+
+  FBtEjecutar.Font.Color := TemaActual.Texto; FBtEjecutar.Invalidate;
+  FBtCompilar.Font.Color := TemaActual.Texto; FBtCompilar.Invalidate;
+  FBtDetener.Font.Color := TemaActual.Texto;  FBtDetener.Invalidate;
+  FBtGuardarSesion.Font.Color := TemaActual.Texto; FBtGuardarSesion.Invalidate;
+  for i := 0 to 7 do
+  begin
+    FCompBtns[i].Flat := True;
+    FCompBtns[i].Font.Color := TemaActual.Texto;
+    FCompBtns[i].Invalidate;
+  end;
+  FPaletaTabs.Invalidate;
+  for i := 0 to 3 do
+  begin
+    FBtnsDer[i].Font.Color := TemaActual.Texto;
+    FBtnsDer[i].Invalidate;
+  end;
+  for i := 0 to 1 do
+  begin
+    FBtnsDoc[i].Font.Color := TemaActual.Texto; FBtnsDoc[i].Invalidate;
+    FBtnsSub[i].Font.Color := TemaActual.Texto; FBtnsSub[i].Invalidate;
+  end;
+
+  Invalidate;
+end;
+
+procedure TFormPrincipal.FijarTema(Index: Integer);
+begin
+  if (Index < 0) or (Index > 4) then Exit;
+  FTemaIdx := Index;
+  AplicarTema;
+  ActualizarChecksMenu;
+  GuardarLayout;
+end;
+
+procedure TFormPrincipal.DoTema(Sender: TObject);
+begin
+  FijarTema(FDesTema.ItemIndex);
+end;
+
+procedure TFormPrincipal.AplicarModo(M: Integer; Guardar: Boolean);
+begin
+  if (M < 0) or (M > 2) then M := 0;
+  FModo := M;
+  case M of
+    0:
+      begin
+        FEnfoque := False;
+        SetPlegada(False);
+      end;
+    1:
+      begin
+        FEnfoque := False;
+        SetPlegada(True);
+      end;
+    2:
+      begin
+        FEnfoque := True;
+        SetPlegada(False);
+      end;
+  end;
+  FDesModo.ItemIndex := M;
+  ActualizarChecksMenu;
+  Recalcular;
+  if Guardar then GuardarLayout;
+end;
+
+procedure TFormPrincipal.DoModo(Sender: TObject);
+begin
+  AplicarModo(FDesModo.ItemIndex);
+end;
+
+procedure TFormPrincipal.SetPlegada(Valor: Boolean);
+  procedure SetZ(Z: TZonaDock);
+  begin
+    if Valor then begin if not Z.Bloqueada then Z.Plegada := True; end
+    else Z.Plegada := False;
+  end;
+begin
+  SetZ(FZonaIzq1Sup); SetZ(FZonaIzq1Inf); SetZ(FZonaIzq2Sup); SetZ(FZonaIzq2Inf);
+  SetZ(FZonaDer1Sup); SetZ(FZonaDer1Inf); SetZ(FZonaDer2Sup); SetZ(FZonaDer2Inf);
+  SetZ(FZonaAbajoIzq); SetZ(FZonaAbajoCen); SetZ(FZonaAbajoDer);
+  if FZonaIzq1Sup.Plegada or FZonaIzq1Inf.Plegada or FZonaIzq2Sup.Plegada or FZonaIzq2Inf.Plegada
+     or FZonaDer1Sup.Plegada or FZonaDer1Inf.Plegada or FZonaDer2Sup.Plegada or FZonaDer2Inf.Plegada
+     or FZonaAbajoIzq.Plegada or FZonaAbajoCen.Plegada or FZonaAbajoDer.Plegada then
+    OcultarFlyout;
+end;
+
+{ ------------------------------------------------------------------- layout }
+
+procedure TFormPrincipal.Recalcular;
+const
+  AH = 36;
+  PAL = 58;
+  ALTO_CTX = 30;
+  EST = 26;
+  AH_TABS = 30;
+  AH_DOC = 30;
+  AH_SEP = 2;
+  AH_TOP = 92;
+  GROSOR_GRIP = 5;
+var
+  w, h, ai1, ai2, ad1, ad2, ab, px, gi, gim, gd, gdm, gb, zAlto, alto, ctx, n, i: Integer;
+  li1S, li1I, li2S, li2I, ld1S, ld1I, ld2S, ld2I, bI, bC, bD: Integer;
+  hayIzq2, hayDer2, hayAb: Boolean;
+  doc: TDocumento;
+begin
+  w := ClientWidth;
+  h := ClientHeight;
+
+  FBarra.SetBounds(0, 0, w, AH);
+  FTitulo.SetBounds(14, 9, 90, 20);
+
+  FBtEjecutar.SetBounds(96, 5, 30, 26);
+  FBtCompilar.SetBounds(132, 5, 30, 26);
+  FBtDetener.SetBounds(168, 5, 30, 26);
+
+  FBtGuardarSesion.SetBounds(210, 5, 30, 26);
+  if FLblSesionBar <> nil then FLblSesionBar.SetBounds(246, 9, 40, 18);
+  FDesSesion.SetBounds(288, 5, 118, 26);
+
+  if FLblModoBar <> nil then FLblModoBar.SetBounds(w - 8 - 84 - 36, 9, 34, 18);
+  FDesModo.SetBounds(w - 8 - 84, 5, 84, 26);
+  if FLblTemaBar <> nil then FLblTemaBar.SetBounds(w - 8 - 84 - 6 - 92 - 36, 9, 34, 18);
+  FDesTema.SetBounds(w - 8 - 84 - 6 - 92, 5, 92, 26);
+  if FLblCompBar <> nil then FLblCompBar.SetBounds(w - 8 - 84 - 6 - 92 - 6 - 92 - 36, 9, 34, 18);
+  FDesComp.SetBounds(w - 8 - 84 - 6 - 92 - 6 - 92, 5, 92, 26);
+  FDesTema.Visible := w >= 980;
+  FDesModo.Visible := w >= 840;
+  FDesSesion.Visible := w >= 700;
+  FDesComp.Visible := w >= 1060;
+  FBtGuardarSesion.Visible := w >= 660;
+  if FLblTemaBar <> nil then FLblTemaBar.Visible := FDesTema.Visible;
+  if FLblModoBar <> nil then FLblModoBar.Visible := FDesModo.Visible;
+  if FLblSesionBar <> nil then FLblSesionBar.Visible := FDesSesion.Visible;
+  if FLblCompBar <> nil then FLblCompBar.Visible := FDesComp.Visible;
+
+  FPaleta.SetBounds(0, AH, w, PAL);
+  FPaletaTabs.SetBounds(0, 0, w, 28);
+  px := 2;
+  for i := 0 to 7 do
+  begin
+    FCompBtns[i].SetBounds(px, 30, 28, 28);
+    Inc(px, 28);
+  end;
+
+  ctx := 0;
+  if (FDoc = 1) and (FHoja <> nil) then
+  begin
+    FContexto.Visible := True;
+    ctx := ALTO_CTX;
+  end
+  else
+    FContexto.Visible := False;
+  FContexto.SetBounds(0, FCentro.Height - EST - ctx, w, ctx);
+  FCtxLbl.SetBounds(10, 6, w - 20, 18);
+  alto := AH + PAL;
+
+  hayAb := (FZonaAbajoIzq.Pestanas.Paginas.Count > 0) or (FZonaAbajoCen.Pestanas.Paginas.Count > 0) or (FZonaAbajoDer.Pestanas.Paginas.Count > 0);
+
+  FZonaIzq1Sup.Visible := (not FEnfoque) and ((FZonaIzq1Sup.Pestanas.Paginas.Count > 0) or (FZonaIzq1Inf.Pestanas.Paginas.Count > 0));
+  FZonaIzq1Inf.Visible := (not FEnfoque) and (FZonaIzq1Inf.Pestanas.Paginas.Count > 0);
+  FZonaIzq2Sup.Visible := (not FEnfoque) and ((FZonaIzq2Sup.Pestanas.Paginas.Count > 0) or (FZonaIzq2Inf.Pestanas.Paginas.Count > 0));
+  FZonaIzq2Inf.Visible := (not FEnfoque) and (FZonaIzq2Inf.Pestanas.Paginas.Count > 0);
+
+  FZonaDer1Sup.Visible := (not FEnfoque) and ((FZonaDer1Sup.Pestanas.Paginas.Count > 0) or (FZonaDer1Inf.Pestanas.Paginas.Count > 0));
+  FZonaDer1Inf.Visible := (not FEnfoque) and (FZonaDer1Inf.Pestanas.Paginas.Count > 0);
+  FZonaDer2Sup.Visible := (not FEnfoque) and ((FZonaDer2Sup.Pestanas.Paginas.Count > 0) or (FZonaDer2Inf.Pestanas.Paginas.Count > 0));
+  FZonaDer2Inf.Visible := (not FEnfoque) and (FZonaDer2Inf.Pestanas.Paginas.Count > 0);
+
+  FZonaAbajoIzq.Visible := (not FEnfoque) and (FZonaAbajoIzq.Pestanas.Paginas.Count > 0);
+  FZonaAbajoCen.Visible := (not FEnfoque) and (FZonaAbajoCen.Pestanas.Paginas.Count > 0);
+  FZonaAbajoDer.Visible := (not FEnfoque) and (FZonaAbajoDer.Pestanas.Paginas.Count > 0);
+
+  ai1 := FZonaIzq1Sup.Tamano; ai2 := FZonaIzq2Sup.Tamano;
+  ad1 := FZonaDer1Sup.Tamano; ad2 := FZonaDer2Sup.Tamano;
+  ab  := FZonaAbajoIzq.Tamano;
+
+  if FZonaIzq1Sup.Plegada and FZonaIzq1Inf.Plegada then ai1 := ANCHO_PLEGADO;
+  if FZonaIzq2Sup.Plegada and FZonaIzq2Inf.Plegada then ai2 := ANCHO_PLEGADO;
+  if FZonaDer1Sup.Plegada and FZonaDer1Inf.Plegada then ad1 := ANCHO_PLEGADO;
+  if FZonaDer2Sup.Plegada and FZonaDer2Inf.Plegada then ad2 := ANCHO_PLEGADO;
+  if FZonaAbajoIzq.Plegada and FZonaAbajoCen.Plegada and FZonaAbajoDer.Plegada then ab := ANCHO_PLEGADO;
+
+  if not FZonaIzq1Sup.Visible then ai1 := 0;
+  if not FZonaIzq2Sup.Visible then ai2 := 0;
+  if not FZonaDer1Sup.Visible then ad1 := 0;
+  if not FZonaDer2Sup.Visible then ad2 := 0;
+  if FEnfoque then begin ai1 := 0; ai2 := 0; ad1 := 0; ad2 := 0; ab := 0; end;
+  if not hayAb then ab := 0;
+
+  gi := 0; gim := 0; gd := 0; gdm := 0; gb := 0;
+  if (ai1 > ANCHO_PLEGADO) and (ai2 > 0) then gi := GROSOR_GRIP;
+  if (ai2 > ANCHO_PLEGADO) then gim := GROSOR_GRIP;
+  if (ad1 > ANCHO_PLEGADO) and (ad2 > 0) then gd := GROSOR_GRIP;
+  if (ad2 > ANCHO_PLEGADO) then gdm := GROSOR_GRIP;
+  if (ab > ANCHO_PLEGADO) then gb := GROSOR_GRIP;
+  if ai1 = 0 then gi := 0;
+  if ad1 = 0 then gd := 0;
+
+  FGIzq.Visible := gi > 0; FGIzqMid.Visible := gim > 0;
+  FGDEr.Visible := gd > 0; FGDerMid.Visible := gdm > 0;
+  FGAbajo.Visible := gb > 0;
+
+  zAlto := h - alto - ab - gb;
+  if zAlto < 80 then zAlto := 80;
+
+  if (not FEnfoque) and (w - ai1 - ai2 - ad1 - ad2 - gi - gim - gd - gdm < 200) then
+  begin
+    n := w - 200 - gi - gim - gd - gdm; if n < 0 then n := 0;
+    if (ai1 + ai2 + ad1 + ad2) > 0 then
+    begin
+      ai1 := (ai1 * n) div (ai1 + ai2 + ad1 + ad2);
+      ai2 := (ai2 * n) div (ai1 + ai2 + ad1 + ad2 + 1);
+      ad1 := (ad1 * n) div (ai1 + ai2 + ad1 + ad2 + 1);
+      ad2 := n - ai1 - ai2 - ad1;
+      if ad2 < 0 then ad2 := 0;
+    end;
+  end;
+
+  li1S := zAlto; li1I := 0;
+  if FZonaIzq1Inf.Visible then
+  begin
+    li1S := FSplitIzq1; if (li1S < 40) or (li1S > zAlto - 45) then li1S := (zAlto - 5) div 2;
+    li1I := zAlto - li1S - 5; if li1I < 40 then begin li1I := 40; li1S := zAlto - 45; end;
+  end;
+  li2S := zAlto; li2I := 0;
+  if FZonaIzq2Inf.Visible then
+  begin
+    li2S := FSplitIzq2; if (li2S < 40) or (li2S > zAlto - 45) then li2S := (zAlto - 5) div 2;
+    li2I := zAlto - li2S - 5; if li2I < 40 then begin li2I := 40; li2S := zAlto - 45; end;
+  end;
+  ld1S := zAlto; ld1I := 0;
+  if FZonaDer1Inf.Visible then
+  begin
+    ld1S := FSplitDer1; if (ld1S < 40) or (ld1S > zAlto - 45) then ld1S := (zAlto - 5) div 2;
+    ld1I := zAlto - ld1S - 5; if ld1I < 40 then begin ld1I := 40; ld1S := zAlto - 45; end;
+  end;
+  ld2S := zAlto; ld2I := 0;
+  if FZonaDer2Inf.Visible then
+  begin
+    ld2S := FSplitDer2; if (ld2S < 40) or (ld2S > zAlto - 45) then ld2S := (zAlto - 5) div 2;
+    ld2I := zAlto - ld2S - 5; if ld2I < 40 then begin ld2I := 40; ld2S := zAlto - 45; end;
+  end;
+
+  FZonaIzq1Sup.SetBounds(0, alto, ai1, li1S);
+  FGSepIzq1.Visible := FZonaIzq1Inf.Visible and (ai1 > 0);
+  FGSepIzq1.SetBounds(0, alto + li1S, ai1, 5);
+  FZonaIzq1Inf.SetBounds(0, alto + li1S + (Ord(FGSepIzq1.Visible) * 5), ai1, li1I);
+  FGIzq.SetBounds(ai1, alto, gi, zAlto);
+  FZonaIzq2Sup.SetBounds(ai1 + gi, alto, ai2, li2S);
+  FGSepIzq2.Visible := FZonaIzq2Inf.Visible and (ai2 > 0);
+  FGSepIzq2.SetBounds(ai1 + gi, alto + li2S, ai2, 5);
+  FZonaIzq2Inf.SetBounds(ai1 + gi, alto + li2S + (Ord(FGSepIzq2.Visible) * 5), ai2, li2I);
+  FGIzqMid.SetBounds(ai1 + gi + ai2, alto, gim, zAlto);
+
+  FGDerMid.SetBounds(w - ad1 - ad2 - gd - gdm, alto, gdm, zAlto);
+  FZonaDer2Sup.SetBounds(w - ad1 - ad2 - gd, alto, ad2, ld2S);
+  FGSepDer2.Visible := FZonaDer2Inf.Visible and (ad2 > 0);
+  FGSepDer2.SetBounds(w - ad1 - ad2 - gd, alto + ld2S, ad2, 5);
+  FZonaDer2Inf.SetBounds(w - ad1 - ad2 - gd, alto + ld2S + (Ord(FGSepDer2.Visible) * 5), ad2, ld2I);
+  FGDEr.SetBounds(w - ad1 - gd, alto, gd, zAlto);
+  FZonaDer1Sup.SetBounds(w - ad1, alto, ad1, ld1S);
+  FGSepDer1.Visible := FZonaDer1Inf.Visible and (ad1 > 0);
+  FGSepDer1.SetBounds(w - ad1, alto + ld1S, ad1, 5);
+  FZonaDer1Inf.SetBounds(w - ad1, alto + ld1S + (Ord(FGSepDer1.Visible) * 5), ad1, ld1I);
+
+  FGAbajo.SetBounds(0, alto + zAlto, w, gb);
+
+  { abajo 3 secciones con anchos regulables }
+  gi := 0; gd := 0;
+  if FZonaAbajoIzq.Visible and (FZonaAbajoCen.Visible or FZonaAbajoDer.Visible) then gi := GROSOR_GRIP;
+  if FZonaAbajoCen.Visible and FZonaAbajoDer.Visible then gd := GROSOR_GRIP;
+  FGAbW1.Visible := (gi > 0) and (ab > 0);
+  FGAbW2.Visible := (gd > 0) and (ab > 0);
+  if not FGAbW1.Visible then gi := 0;
+  if not FGAbW2.Visible then gd := 0;
+
+  n := w - gi - gd; if n < 0 then n := 0;
+  if FAbW1 <= 0 then FAbW1 := n div 3;
+  if FAbW2 <= 0 then FAbW2 := n div 3;
+  bI := 0; bC := 0; bD := 0;
+  if FZonaAbajoIzq.Visible and FZonaAbajoCen.Visible and FZonaAbajoDer.Visible then
+  begin
+    bI := FAbW1; bC := FAbW2; bD := n - bI - bC;
+    if bD < 60 then begin bD := 60; bC := n - bI - bD; end;
+    if bC < 60 then begin bC := 60; bI := n - bC - bD; end;
+  end
+  else if FZonaAbajoIzq.Visible and FZonaAbajoCen.Visible then
+  begin
+    bI := FAbW1; bC := n - bI; bD := 0;
+  end
+  else if FZonaAbajoIzq.Visible and FZonaAbajoDer.Visible then
+  begin
+    bI := FAbW1; bC := 0; bD := n - bI;
+  end
+  else if FZonaAbajoCen.Visible and FZonaAbajoDer.Visible then
+  begin
+    bI := 0; bC := FAbW2; bD := n - bC;
+  end
+  else if FZonaAbajoIzq.Visible then bI := n
+  else if FZonaAbajoCen.Visible then bC := n
+  else if FZonaAbajoDer.Visible then bD := n;
+  if bI < 0 then bI := 0; if bC < 0 then bC := 0; if bD < 0 then bD := 0;
+
+  FZonaAbajoIzq.SetBounds(0, h - ab, bI, ab);
+  FGAbW1.SetBounds(bI, h - ab, gi, ab);
+  FZonaAbajoCen.SetBounds(bI + gi, h - ab, bC, ab);
+  FGAbW2.SetBounds(bI + gi + bC, h - ab, gd, ab);
+  FZonaAbajoDer.SetBounds(bI + gi + bC + gd, h - ab, w - bI - gi - bC - gd, ab);
+
+  FCentro.SetBounds(ai1 + gi + ai2 + gim, alto, w - ai1 - ai2 - ad1 - ad2 - gi - gim - gd - gdm, zAlto);
+
+  FBarraTabs.SetBounds(0, 0, FCentro.Width, AH_TABS);
+  FPestArchivos.SetBounds(0, 0, FCentro.Width, AH_TABS);
+
+  FBarraDoc.SetBounds(0, AH_TABS, FCentro.Width, AH_DOC);
+  FPestDoc.SetBounds(0, 0, 180, AH_DOC);
+  FLblHerr.SetBounds(190, 7, 240, 18);
+  if FLblZoom <> nil then FLblZoom.SetBounds(190, 7, 36, 18);
+  if FZoomSpin <> nil then FZoomSpin.SetBounds(230, 3, 70, 24);
+  FChkLineas.SetBounds(436, 5, 90, 20);
+  FLblIrLinea.SetBounds(534, 7, 52, 18);
+  FSpinLinea.SetBounds(590, 3, 72, 24);
+  FBtnsDoc[0].SetBounds(FCentro.Width - 8 - 30 - 30, 2, 26, AH_DOC - 4);
+  FBtnsDoc[1].SetBounds(FCentro.Width - 8 - 30, 2, 26, AH_DOC - 4);
+
+  FSepDoc.SetBounds(0, AH_TABS + AH_DOC, FCentro.Width, AH_SEP);
+  FBarraSub.SetBounds(0, AH_TABS + AH_DOC + AH_SEP, FCentro.Width, AH_DOC);
+  FDesIrProc.SetBounds(8, 2, 160, AH_DOC - 4);
+  FDesIrComp.SetBounds(8 + 160 + 8, 2, 150, AH_DOC - 4);
+
+  FPropLbl[0].SetBounds(8, 7, 46, 18);
+  FPropEdt[0].SetBounds(56, 4, 110, 22);
+  FPropLbl[1].SetBounds(172, 7, 46, 18);
+  FPropEdt[1].SetBounds(220, 4, 120, 22);
+  FPropLbl[2].SetBounds(348, 7, 22, 18);
+  FPropSpin[2].SetBounds(372, 3, 52, 24);
+  FPropLbl[3].SetBounds(430, 7, 22, 18);
+  FPropSpin[3].SetBounds(454, 3, 52, 24);
+  FPropLbl[4].SetBounds(512, 7, 38, 18);
+  FPropSpin[4].SetBounds(552, 3, 52, 24);
+  FPropLbl[5].SetBounds(610, 7, 28, 18);
+  FPropSpin[5].SetBounds(640, 3, 52, 24);
+  if FChkFormCentrado <> nil then FChkFormCentrado.SetBounds(700, 5, 80, 20);
+
+  FBtnsSub[0].SetBounds(FCentro.Width - 8 - 26 - 26, 2, 26, AH_DOC - 4);
+  FBtnsSub[1].SetBounds(FCentro.Width - 8 - 26, 2, 26, AH_DOC - 4);
+
+  FEstado.SetBounds(0, FCentro.Height - EST, FCentro.Width, EST);
+  FEstado.BringToFront;
+  FArea.SetBounds(0, AH_TOP, FCentro.Width, FCentro.Height - AH_TOP - ctx - EST);
+  FBarraDer.SetBounds(FArea.Width - 30, 0, 30, FArea.Height);
+  FBtnsDer[0].SetBounds(2, 4, 26, 24);
+  FBtnsDer[1].SetBounds(2, 32, 26, 24);
+  FBtnsDer[2].SetBounds(2, 60, 26, 24);
+  FBtnsDer[3].SetBounds(2, 88, 26, 24);
+  if FDocumentos <> nil then
+    for i := 0 to FDocumentos.Count - 1 do
+    begin
+      doc := TDocumento(FDocumentos[i]);
+      if doc.Editor <> nil then
+        doc.Editor.SetBounds(0, 0, FArea.Width - 30, FArea.Height);
+      if doc.Hoja <> nil then
+        doc.Hoja.SetBounds(0, 0, FArea.Width - 30, FArea.Height);
+    end;
+
+  FZonaIzq1Sup.Aplicar; FZonaIzq1Inf.Aplicar; FZonaIzq2Sup.Aplicar; FZonaIzq2Inf.Aplicar;
+  FZonaDer1Sup.Aplicar; FZonaDer1Inf.Aplicar; FZonaDer2Sup.Aplicar; FZonaDer2Inf.Aplicar;
+  FZonaAbajoIzq.Aplicar; FZonaAbajoCen.Aplicar; FZonaAbajoDer.Aplicar;
+
+  if FFlyout.Visible and Assigned(FFlyoutZona) then
+    UbicarFlyout(FFlyoutZona);
+end;
+
+procedure TFormPrincipal.FormResize(Sender: TObject);
+begin
+  Recalcular;
+end;
+
+{ ------------------------------------------------------------------ centro }
+
+procedure TFormPrincipal.DoCambioDoc(Sender: TObject);
+begin
+  if FCambiandoDoc then Exit;
+  MostrarDocumento(FPestDoc.Indice);
+end;
+
+procedure TFormPrincipal.DoCambioArchivo(Sender: TObject);
+begin
+  if FCambiandoDoc then Exit;
+  ActivarDocumento(FPestArchivos.Indice);
+end;
+
+procedure TFormPrincipal.DoCerrarDoc(Sender: TObject);
+begin
+  CerrarDocumento(FActivo);
+end;
+
+function TFormPrincipal.DocumentoActual: TDocumento;
+begin
+  if (FDocumentos <> nil) and (FActivo >= 0) and (FActivo < FDocumentos.Count) then
+    Result := TDocumento(FDocumentos[FActivo])
+  else
+    Result := nil;
+end;
+
+function TFormPrincipal.DocumentoDeEditor(E: TSynEdit): TDocumento;
+var
+  i: Integer;
+  d: TDocumento;
+begin
+  Result := nil;
+  if (E = nil) or (FDocumentos = nil) then Exit;
+  for i := 0 to FDocumentos.Count - 1 do
+  begin
+    d := TDocumento(FDocumentos[i]);
+    if d.Editor = E then
+    begin
+      Result := d;
+      Exit;
+    end;
+  end;
+end;
+
+procedure TFormPrincipal.RefrescarPestanasArchivos;
+var
+  i: Integer;
+begin
+  if FPestArchivos = nil then Exit;
+  FCambiandoDoc := True;
+  try
+    FPestArchivos.Paginas.Clear;
+    if FDocumentos <> nil then
+      for i := 0 to FDocumentos.Count - 1 do
+        FPestArchivos.Paginas.Add(TDocumento(FDocumentos[i]).NombreMostrar);
+    if (FActivo >= 0) and (FActivo < FPestArchivos.Paginas.Count) then
+      FPestArchivos.Indice := FActivo;
+    FPestArchivos.Invalidate;
+  finally
+    FCambiandoDoc := False;
+  end;
+end;
+
+procedure TFormPrincipal.RefrescarPestanasVista;
+begin
+  if FPestDoc = nil then Exit;
+  FPestDoc.Paginas.Clear;
+  FPestDoc.Paginas.Add('Código');
+  if FHoja <> nil then FPestDoc.Paginas.Add('Formulario');
+  if FPestDoc.Indice >= FPestDoc.Paginas.Count then FPestDoc.Indice := 0;
+  FPestDoc.Invalidate;
+end;
+
+procedure TFormPrincipal.SincronizarFormulario;
+begin
+  if FHoja <> nil then
+  begin
+    FColocRect := FHoja.FormRect;
+    if FChkFormCentrado <> nil then FChkFormCentrado.Checked := FHoja.Centrado;
+    if FZoomSpin <> nil then FZoomSpin.Value := Round(FHoja.Zoom * 100);
+    if FChkColocCentrado <> nil then FChkColocCentrado.Checked := FColocCentrado;
+    DoHojaSelChange(nil);
+  end
+  else if FChkFormCentrado <> nil then
+    FChkFormCentrado.Checked := False;
+
+  if FColocSpin[0] <> nil then
+  begin
+    FColocSpin[0].Value := FColocRect.Left;
+    FColocSpin[1].Value := FColocRect.Top;
+    FColocSpin[2].Value := FColocRect.Right - FColocRect.Left;
+    FColocSpin[3].Value := FColocRect.Bottom - FColocRect.Top;
+  end;
+  if FPanelColoc <> nil then FPanelColoc.Invalidate;
+end;
+
+function TFormPrincipal.NuevoDocumento(ConForm: Boolean; const Texto, Nombre: string;
+  const ARect: TRect): Integer;
+var
+  d: TDocumento;
+begin
+  d := TDocumento.Create(Self, Texto, Nombre, ConForm, ARect);
+  d.Editor.Parent := FArea;
+  d.Editor.Visible := False;
+  d.Editor.OnStatusChange := EditorStatus;
+  d.Editor.OnChange := EditorChange;
+  if d.Hoja <> nil then
+  begin
+    d.Hoja.Parent := FArea;
+    d.Hoja.Visible := False;
+    d.Hoja.OnRectChange := DoHojaRectChange;
+    d.Hoja.OnSelChange := DoHojaSelChange;
+  end;
+  FDocumentos.Add(d);
+  Result := FDocumentos.Count - 1;
+  RefrescarPestanasArchivos;
+  ActivarDocumento(Result);
+end;
+
+procedure TFormPrincipal.ActivarDocumento(Index: Integer);
+var
+  d, prev: TDocumento;
+  p: TSynGutterLineNumber;
+begin
+  if FCambiandoDoc then Exit;
+  if (FDocumentos = nil) or (Index < 0) or (Index >= FDocumentos.Count) then Exit;
+
+  prev := DocumentoActual;
+  if (prev <> nil) and (prev <> TDocumento(FDocumentos[Index])) then
+  begin
+    prev.Vista := FDoc;
+    prev.Editor.Visible := False;
+    if prev.Hoja <> nil then prev.Hoja.Visible := False;
+  end;
+
+  FActivo := Index;
+  d := TDocumento(FDocumentos[Index]);
+  FEditor := d.Editor;
+  FHoja := d.Hoja;
+  FArchivo := d.Archivo;
+  FModificado := d.Modificado;
+
+  if d.Hoja <> nil then
+  begin
+    FColocRect := d.Hoja.FormRect;
+    if d.Vista = 1 then FDoc := 1 else FDoc := 0;
+  end
+  else
+    FDoc := 0;
+
+  FCambiandoDoc := True;
+  try
+    if (FPestArchivos <> nil) and (FPestArchivos.Indice <> Index) then
+      FPestArchivos.Indice := Index;
+
+    RefrescarPestanasVista;
+
+    if FChkLineas <> nil then
+    begin
+      p := FEditor.Gutter.LineNumberPart;
+      if p <> nil then p.Visible := FChkLineas.Checked;
+      FEditor.InvalidateGutter;
+    end;
+
+    MostrarDocumento(FDoc);
+    SincronizarFormulario;
+    ActualizarUnidad;
+    ActualizarNavegacion;
+    if (FEstado <> nil) and (FEditor <> nil) then EditorStatus(FEditor, []);
+  finally
+    FCambiandoDoc := False;
+  end;
+  Recalcular;
+end;
+
+procedure TFormPrincipal.CerrarDocumento(Index: Integer);
+var
+  d: TDocumento;
+  resp: Integer;
+  eraActivo: Boolean;
+begin
+  if (FDocumentos = nil) or (Index < 0) or (Index >= FDocumentos.Count) then Exit;
+  d := TDocumento(FDocumentos[Index]);
+
+  if d.Modificado then
+  begin
+    resp := MessageDlg('¿Guardar los cambios de "' + d.Nombre + '"?',
+      mtConfirmation, [mbYes, mbNo, mbCancel], 0);
+    if resp = mrCancel then Exit;
+    if resp = mrYes then
+    begin
+      ActivarDocumento(Index);
+      DoGuardar(nil);
+      if d.Modificado then Exit;
+    end;
+  end;
+
+  eraActivo := FActivo = Index;
+  if eraActivo then
+  begin
+    FEditor := nil;
+    FHoja := nil;
+  end;
+  d.Editor.OnChange := nil;
+  d.Editor.OnStatusChange := nil;
+  FDocumentos.Delete(Index);
+  if eraActivo then
+    FActivo := -1
+  else if FActivo > Index then
+    Dec(FActivo);
+
+  if FDocumentos.Count = 0 then
+  begin
+    RefrescarPestanasArchivos;
+    NuevoDocumento(True, TextoNuevo, 'Sin título', Rect(120, 80, 620, 430));
+    Exit;
+  end;
+
+  if FActivo >= FDocumentos.Count then FActivo := FDocumentos.Count - 1;
+  if FActivo < 0 then FActivo := 0;
+  RefrescarPestanasArchivos;
+  ActivarDocumento(FActivo);
+end;
+
+procedure TFormPrincipal.MostrarDocumento(Index: Integer);
+var
+  d: TDocumento;
+begin
+  if (Index < 0) or (Index > 1) then Exit;
+  if (Index = 1) and (FHoja = nil) then Index := 0;
+  FDoc := Index;
+  if FEditor <> nil then FEditor.Visible := Index = 0;
+  if FHoja <> nil then FHoja.Visible := Index = 1;
+  FContexto.Visible := False;
+  FCtxLbl.Visible := False;
+  if Index = 1 then
+  begin
+    FContexto.Visible := True;
+    FCtxLbl.Visible := FHoja.SelComp < 0;
+  end;
+  if (FPestDoc <> nil) and (FPestDoc.Indice <> Index) then
+  begin
+    FCambiandoDoc := True;
+    try
+      FPestDoc.Indice := Index;
+    finally
+      FCambiandoDoc := False;
+    end;
+  end;
+
+  if Index = 0 then
+  begin
+    FLblHerr.Caption := 'Herramientas básicas de código';
+    FLblHerr.Visible := True;
+    if FLblZoom <> nil then FLblZoom.Visible := False;
+    if FZoomSpin <> nil then FZoomSpin.Visible := False;
+    FBtnsDer[0].Caption := '?'; FBtnsDer[0].Hint := 'Código 1'; FBtnsDer[0].Font.Name := 'Segoe UI Symbol';
+    FBtnsDer[1].Caption := '?'; FBtnsDer[1].Hint := 'Código 2'; FBtnsDer[1].Font.Name := 'Segoe UI Symbol';
+    FBtnsDer[2].Caption := '?'; FBtnsDer[2].Hint := 'Código 3'; FBtnsDer[2].Font.Name := 'Segoe UI Symbol';
+    FBtnsDer[3].Caption := '?'; FBtnsDer[3].Hint := 'Código 4'; FBtnsDer[3].Font.Name := 'Segoe UI Symbol';
+  end
+  else
+  begin
+    FLblHerr.Caption := 'Herramientas básicas de formulario';
+    FLblHerr.Visible := False;
+    if FLblZoom <> nil then FLblZoom.Visible := True;
+    if FZoomSpin <> nil then
+    begin
+      FZoomSpin.Visible := True;
+      if FHoja <> nil then FZoomSpin.Value := Round(FHoja.Zoom * 100);
+    end;
+    FBtnsDer[0].Caption := '?'; FBtnsDer[0].Hint := 'Formulario 1'; FBtnsDer[0].Font.Name := 'Segoe UI Symbol';
+    FBtnsDer[1].Caption := '?'; FBtnsDer[1].Hint := 'Formulario 2'; FBtnsDer[1].Font.Name := 'Segoe UI Symbol';
+    FBtnsDer[2].Caption := '?'; FBtnsDer[2].Hint := 'Formulario 3'; FBtnsDer[2].Font.Name := 'Segoe UI Symbol';
+    FBtnsDer[3].Caption := '?'; FBtnsDer[3].Hint := 'Formulario 4'; FBtnsDer[3].Font.Name := 'Segoe UI Symbol';
+  end;
+  FBtnsDer[0].Invalidate; FBtnsDer[1].Invalidate;
+  FBtnsDer[2].Invalidate; FBtnsDer[3].Invalidate;
+
+  FDesIrProc.Visible := Index = 0;
+  FDesIrComp.Visible := Index = 0;
+  FChkLineas.Visible := Index = 0;
+  FLblIrLinea.Visible := Index = 0;
+  FSpinLinea.Visible := Index = 0;
+  FPropLbl[0].Visible := Index = 1;
+  FPropLbl[1].Visible := Index = 1;
+  FPropLbl[2].Visible := Index = 1;
+  FPropLbl[3].Visible := Index = 1;
+  FPropLbl[4].Visible := Index = 1;
+  FPropLbl[5].Visible := Index = 1;
+  FPropEdt[0].Visible := Index = 1;
+  FPropEdt[1].Visible := Index = 1;
+  FPropSpin[2].Visible := Index = 1;
+  FPropSpin[3].Visible := Index = 1;
+  FPropSpin[4].Visible := Index = 1;
+  FPropSpin[5].Visible := Index = 1;
+  if FChkFormCentrado <> nil then FChkFormCentrado.Visible := Index = 1;
+
+  d := DocumentoActual;
+  if d <> nil then d.Vista := Index;
+
+  if (Index = 0) and (FEditor <> nil) and FEditor.CanFocus and Showing then
+    FEditor.SetFocus;
+  Recalcular;
+end;
+
+procedure TFormPrincipal.DoIrProc(Sender: TObject);
+begin
+  if (FDesIrProc.ItemIndex >= 0) and (FDesIrProc.ItemIndex < FDesIrProc.Items.Count) then
+    IrA(FDesIrProc.Items[FDesIrProc.ItemIndex]);
+end;
+
+procedure TFormPrincipal.DoIrComp(Sender: TObject);
+begin
+  if (FDesIrComp.ItemIndex = 0) and (FHoja <> nil) then
+    MostrarDocumento(1);
+end;
+
+procedure TFormPrincipal.DoLineasClick(Sender: TObject);
+var
+  p: TSynGutterLineNumber;
+begin
+  if FEditor = nil then Exit;
+  p := FEditor.Gutter.LineNumberPart;
+  if Assigned(p) then
+    p.Visible := FChkLineas.Checked;
+  FEditor.InvalidateGutter;
+end;
+
+procedure TFormPrincipal.DoSpinEnter(Sender: TObject; var Key: Word; Shift: TShiftState);
+var
+  cc: TDesComp;
+begin
+  if Key <> VK_RETURN then Exit;
+  Key := 0;
+  if Sender = FSpinLinea then
+  begin
+    DoIrLinea(Sender);
+    Exit;
+  end;
+  if (Sender = FColocSpin[0]) or (Sender = FColocSpin[1]) or (Sender = FColocSpin[2]) or (Sender = FColocSpin[3]) then
+  begin
+    FColocRect.Left := FColocSpin[0].Value;
+    FColocRect.Top := FColocSpin[1].Value;
+    FColocRect.Right := FColocRect.Left + FColocSpin[2].Value;
+    FColocRect.Bottom := FColocRect.Top + FColocSpin[3].Value;
+    if FPropSpin[2] <> nil then
+    begin
+      FPropSpin[2].Value := FColocRect.Left; FPropSpin[3].Value := FColocRect.Top;
+      FPropSpin[4].Value := FColocRect.Right - FColocRect.Left; FPropSpin[5].Value := FColocRect.Bottom - FColocRect.Top;
+    end;
+    if FHoja <> nil then begin FHoja.FormRect := FColocRect; FHoja.Invalidate; end;
+    FPanelColoc.Invalidate;
+    Exit;
+  end;
+  if (Sender = FPropSpin[2]) or (Sender = FPropSpin[3]) or (Sender = FPropSpin[4]) or (Sender = FPropSpin[5]) then
+  begin
+    if (FHoja <> nil) and (FHoja.SelComp >= 0) then
+    begin
+      cc := FHoja.Comps[FHoja.SelComp];
+      cc.R := Rect(FPropSpin[2].Value, FPropSpin[3].Value,
+        FPropSpin[2].Value + FPropSpin[4].Value, FPropSpin[3].Value + FPropSpin[5].Value);
+      FHoja.Comps[FHoja.SelComp] := cc;
+      FHoja.Invalidate;
+    end
+    else
+    begin
+      FColocRect.Left := FPropSpin[2].Value;
+      FColocRect.Top := FPropSpin[3].Value;
+      FColocRect.Right := FColocRect.Left + FPropSpin[4].Value;
+      FColocRect.Bottom := FColocRect.Top + FPropSpin[5].Value;
+      if FColocSpin[0] <> nil then
+      begin
+        FColocSpin[0].Value := FColocRect.Left; FColocSpin[1].Value := FColocRect.Top;
+        FColocSpin[2].Value := FPropSpin[4].Value; FColocSpin[3].Value := FPropSpin[5].Value;
+      end;
+      if FHoja <> nil then begin FHoja.FormRect := FColocRect; FHoja.Invalidate; end;
+      FPanelColoc.Invalidate;
+    end;
+    Exit;
+  end;
+  { Propiedades numéricas: por ahora solo aceptan el valor al pulsar Enter }
+  if (FEditor <> nil) and FEditor.CanFocus and Showing then
+    FEditor.SetFocus;
+end;
+
+procedure TFormPrincipal.DoIrLinea(Sender: TObject);
+var
+  n: Integer;
+begin
+  if FEditor = nil then Exit;
+  n := FSpinLinea.Value;
+  if n < 1 then n := 1;
+  if n > FEditor.Lines.Count then n := FEditor.Lines.Count;
+  FEditor.CaretY := n;
+  FEditor.CaretX := 1;
+  if FEditor.CanFocus and Showing then
+    FEditor.SetFocus;
+end;
+
+procedure TFormPrincipal.IrA(const Nombre: string);
+var
+  i: Integer;
+  s: string;
+begin
+  if FEditor = nil then Exit;
+  s := LowerCase(Nombre);
+  for i := 0 to FEditor.Lines.Count - 1 do
+    if Pos(s, LowerCase(FEditor.Lines[i])) > 0 then
+    begin
+      FEditor.CaretY := i + 1;
+      FEditor.CaretX := 1;
+      if FEditor.CanFocus and Showing then
+        FEditor.SetFocus;
+      Exit;
+    end;
+end;
+
+function NombreRutina(const S: string): string;
+var
+  p: Integer;
+begin
+  p := Pos(' ', S);
+  Result := Trim(Copy(S, p + 1, MaxInt));
+  p := Pos('(', Result);
+  if p > 0 then Result := Copy(Result, 1, p - 1);
+  p := Pos(';', Result);
+  if p > 0 then Result := Copy(Result, 1, p - 1);
+  Result := Trim(Result);
+end;
+
+procedure TFormPrincipal.ActualizarNavegacion;
+var
+  i: Integer;
+  s, l: string;
+begin
+  if (FEditor = nil) or (FDesIrProc = nil) then Exit;
+  FDesIrProc.Items.Clear;
+  for i := 0 to FEditor.Lines.Count - 1 do
+  begin
+    s := Trim(FEditor.Lines[i]);
+    l := LowerCase(s);
+    if (Pos('procedure ', l) = 1) or (Pos('function ', l) = 1) or
+       (Pos('constructor ', l) = 1) then
+      FDesIrProc.Items.Add(NombreRutina(s));
+  end;
+  FDesIrComp.Items.Clear;
+  if FHoja <> nil then FDesIrComp.Items.Add(FHoja.Titulo);
+end;
+
+procedure TFormPrincipal.EditorStatus(Sender: TObject; Changes: TSynStatusChanges);
+var
+  i: Integer;
+  s, l, nom: string;
+begin
+  if (FEditor = nil) or (FEstado = nil) then Exit;
+  if (Sender is TSynEdit) and (TSynEdit(Sender) <> FEditor) then Exit;
+  FEstado.Poner(0, Format('Línea %d', [FEditor.CaretY]));
+  FEstado.Poner(1, Format('Columna %d', [FEditor.CaretX]));
+  FEstado.Poner(2, Format('%d de %d líneas', [FEditor.CaretY, FEditor.Lines.Count]));
+  if (FSpinLinea <> nil) and (FSpinLinea.MaxValue <> FEditor.Lines.Count) then
+    FSpinLinea.MaxValue := FEditor.Lines.Count;
+
+  s := '';
+  for i := FEditor.CaretY - 1 downto 0 do
+  begin
+    l := LowerCase(Trim(FEditor.Lines[i]));
+    if (Pos('procedure ', l) = 1) or (Pos('function ', l) = 1) or
+       (Pos('constructor ', l) = 1) then
+    begin
+      s := NombreRutina(Trim(FEditor.Lines[i]));
+      Break;
+    end;
+  end;
+  if FArchivo = '' then nom := 'Sin título' else nom := ExtractFileName(FArchivo);
+  if s = '' then
+    FEstado.Poner(3, 'Unidad: ' + nom)
+  else
+    FEstado.Poner(3, 'Unidad: ' + nom + ' - ' + s);
+
+  FEstado.Poner(5, FormatDateTime('dd/mm/yyyy', Now));
+  FEstado.Poner(6, FormatDateTime('hh:nn:ss', Now));
+end;
+
+procedure TFormPrincipal.EditorChange(Sender: TObject);
+var
+  d: TDocumento;
+begin
+  if Sender is TSynEdit then d := DocumentoDeEditor(TSynEdit(Sender)) else d := nil;
+  if d <> nil then
+  begin
+    d.Modificado := True;
+    if d = DocumentoActual then
+    begin
+      FModificado := True;
+      ActualizarUnidad;
+    end;
+  end;
+  if FEstado <> nil then FEstado.Poner(4, 'Detalles: modificado');
+end;
+
+{ -------------------------------------------------------------------- menus }
+
+procedure TFormPrincipal.DoPaleta(Sender: TObject);
+var
+  s, tipo: string;
+begin
+  s := '';
+  if Sender is TSpeedButton then
+  begin
+    s := TSpeedButton(Sender).Hint;
+    if s = '' then s := TSpeedButton(Sender).Caption;
+  end
+  else if Sender is TBotonTema then s := TBotonTema(Sender).Caption;
+  if s = '' then Exit;
+  tipo := '';
+  if s = 'Etiqueta' then tipo := 'Label'
+  else if s = 'Botón' then tipo := 'Button'
+  else if s = 'Campo' then tipo := 'Edit'
+  else if s = 'Lista' then tipo := 'ListBox'
+  else if s = 'Panel' then tipo := 'Panel'
+  else if s = 'Imagen' then tipo := 'Image'
+  else if s = 'Check' then tipo := 'CheckBox'
+  else if s = 'Radio' then tipo := 'RadioButton';
+  if (tipo <> '') and (FHoja <> nil) then
+  begin
+    MostrarDocumento(1);
+    FHoja.CompNuevo := tipo;
+    FHoja.Cursor := crCross;
+  end;
+  Accion('colocar ' + s);
+end;
+
+procedure TFormPrincipal.PonerGlyph(B: TSpeedButton; const Simbolo, Pista: string; AColor: TColor);
+var
+  bmp: TBitmap;
+  r: TRect;
+  ts: TSize;
+begin
+  B.Caption := '';
+  B.Hint := Pista;
+  B.ShowHint := True;
+  B.Flat := True;
+  B.Spacing := 0;
+  B.Margin := 0;
+  B.Glyph.Transparent := True;
+  B.Glyph.TransparentColor := clFuchsia;
+
+  bmp := TBitmap.Create;
+  try
+    bmp.SetSize(24, 24);
+    bmp.Canvas.Brush.Style := bsSolid;
+    bmp.Canvas.Brush.Color := clFuchsia; { transparente }
+    bmp.Canvas.FillRect(Rect(0,0,24,24));
+    bmp.Canvas.Brush.Color := AColor;
+    bmp.Canvas.Pen.Color := TemaActual.Borde;
+    bmp.Canvas.RoundRect(1, 1, 23, 23, 6, 6);
+    bmp.Canvas.Brush.Style := bsClear;
+    bmp.Canvas.Font.Name := 'Segoe UI';
+    bmp.Canvas.Font.Size := 7;
+    bmp.Canvas.Font.Style := [fsBold];
+    bmp.Canvas.Font.Color := TemaActual.Texto;
+    ts := bmp.Canvas.TextExtent(Simbolo);
+    bmp.Canvas.TextOut((24 - ts.cx) div 2, (24 - ts.cy) div 2, Simbolo);
+    B.Glyph.Assign(bmp);
+  finally
+    bmp.Free;
+  end;
+end;
+
+procedure TFormPrincipal.DoPaletaTab(Sender: TObject);
+  procedure S(i: Integer; const Simbolo, Pista: string; C: TColor);
+  begin
+    PonerGlyph(FCompBtns[i], Simbolo, Pista, C);
+  end;
+begin
+  case FPaletaTabs.Indice of
+    0:
+      begin
+        S(0,'A','Etiqueta',$FFB070); S(1,'B','Botón',$70B0FF);
+        S(2,'E','Campo',$80D080);    S(3,'L','Lista',$D0A070);
+        S(4,'P','Panel',$C0C0C0);    S(5,'I','Imagen',$D080B0);
+        S(6,'C','Check',$A0D070);    S(7,'R','Radio',$70C0D0);
+      end;
+    1:
+      begin
+        S(0,'M','Memo',$B0A0D0);     S(1,'Cb','Combo',$D0B070);
+        S(2,'G','Group',$A0C0A0);    S(3,'T','Tabs',$C0A070);
+        S(4,'Sp','Split',$90B0C0);   S(5,'Pr','Progress',$70C070);
+        S(6,'Sl','Slider',$C09090);  S(7,'Sn','Spin',$90C0C0);
+      end;
+    2:
+      begin
+        S(0,'Gr','Grid',$A0A0D0);    S(1,'Tr','Tree',$80B080);
+        S(2,'Lv','ListView',$B090B0);S(3,'Sr','Source',$D0A0A0);
+        S(4,'Qr','Query',$A0B0D0);   S(5,'Tb','Table',$B0C090);
+        S(6,'De','DBEdit',$90C0B0);  S(7,'Dn','DBNav',$C0B090);
+      end;
+  else
+    begin
+      S(0,'Op','Abrir',$A0C0FF);   S(1,'Sv','Guardar',$A0FFA0);
+        S(2,'Cl','Color',$FFA0A0);   S(3,'Fn','Fuente',$FFD0A0);
+        S(4,'Fd','Buscar',$D0D0A0);  S(5,'Dr','Carpeta',$C0D0FF);
+        S(6,'Pr','Imprimir',$D0C0D0);S(7,'Ms','Mensaje',$FFC0C0);
+    end;
+  end;
+end;
+
+procedure TFormPrincipal.ActualizarUnidad;
+var
+  d: TDocumento;
+  nombre: string;
+begin
+  d := DocumentoActual;
+  if d = nil then Exit;
+  nombre := d.NombreMostrar;
+  if (FPestArchivos <> nil) and (FActivo >= 0) and (FActivo < FPestArchivos.Paginas.Count) then
+    if FPestArchivos.Paginas[FActivo] <> nombre then
+    begin
+      FPestArchivos.Paginas[FActivo] := nombre;
+      FPestArchivos.Invalidate;
+    end;
+  if FEstado <> nil then
+    FEstado.Poner(3, 'Unidad: ' + nombre);
+end;
+
+procedure TFormPrincipal.GuardarEn(const Ruta: string);
+var
+  d: TDocumento;
+begin
+  d := DocumentoActual;
+  if d = nil then Exit;
+  AlinearComentarios(d.Editor);
+  d.Editor.Lines.SaveToFile(Ruta);
+  d.Archivo := Ruta;
+  d.Nombre := ExtractFileName(Ruta);
+  d.Modificado := False;
+  FArchivo := Ruta;
+  FModificado := False;
+  RefrescarPestanasArchivos;
+  ActualizarUnidad;
+  if FEstado <> nil then
+    FEstado.Poner(4, 'Detalles: guardado ' + ExtractFileName(Ruta));
+end;
+
+procedure TFormPrincipal.DoNuevo(Sender: TObject);
+var
+  i, n: Integer;
+  d: TDocumento;
+  nombre: string;
+begin
+  n := 1;
+  for i := 0 to FDocumentos.Count - 1 do
+  begin
+    d := TDocumento(FDocumentos[i]);
+    if d.Archivo = '' then Inc(n);
+  end;
+  nombre := 'Sin título';
+  if n > 1 then nombre := 'Sin título ' + IntToStr(n);
+  NuevoDocumento(True, TextoNuevo, nombre, Rect(120, 80, 620, 430));
+  if FEstado <> nil then FEstado.Poner(4, 'Detalles: archivo nuevo');
+end;
+
+function TFormPrincipal.AbrirRuta(const Ruta: string): Integer;
+var
+  i, idx: Integer;
+  doc: TDocumento;
+  sl: TStringList;
+  conForm: Boolean;
+  texto: string;
+begin
+  Result := -1;
+  if (Ruta = '') or not FileExists(Ruta) then Exit;
+
+  { si ya esta abierto, solo lo activamos }
+  for i := 0 to FDocumentos.Count - 1 do
+  begin
+    doc := TDocumento(FDocumentos[i]);
+    if (doc.Archivo <> '') and SameFileName(doc.Archivo, Ruta) then
+    begin
+      ActivarDocumento(i);
+      Result := i;
+      Exit;
+    end;
+  end;
+
+  sl := TStringList.Create;
+  try
+    try
+      sl.LoadFromFile(Ruta);
+      texto := sl.Text;
+    except
+      on E: Exception do
+      begin
+        MessageDlg('No se pudo abrir el archivo:'#13#10 + E.Message, mtError, [mbOK], 0);
+        Exit;
+      end;
+    end;
+  finally
+    sl.Free;
+  end;
+
+  conForm := FileExists(ChangeFileExt(Ruta, '.lfm'));
+  idx := NuevoDocumento(conForm, texto, ExtractFileName(Ruta),
+    Rect(120, 80, 620, 430));
+  doc := TDocumento(FDocumentos[idx]);
+  doc.Archivo := Ruta;
+  doc.Nombre := ExtractFileName(Ruta);
+  doc.Modificado := False;
+  if doc.Hoja <> nil then
+    doc.Hoja.Titulo := ChangeFileExt(ExtractFileName(Ruta), '');
+  ActivarDocumento(idx);
+  Result := idx;
+end;
+
+procedure TFormPrincipal.DoAbrir(Sender: TObject);
+var
+  dlg: TOpenDialog;
+  idx: Integer;
+begin
+  dlg := TOpenDialog.Create(nil);
+  try
+    dlg.Title := 'Abrir archivo Pascal';
+    dlg.Filter := 'Pascal (*.pas;*.pp;*.lpr)|*.pas;*.pp;*.lpr|Todos los archivos (*.*)|*.*';
+    if not dlg.Execute then Exit;
+    idx := AbrirRuta(dlg.FileName);
+    if (idx >= 0) and (FEstado <> nil) then
+      FEstado.Poner(4, 'Detalles: abierto ' + ExtractFileName(dlg.FileName));
+  finally
+    dlg.Free;
+  end;
+end;
+
+procedure TFormPrincipal.RestaurarArchivos;
+var
+  ini: TIniFile;
+  ruta, s: string;
+  i, n, activo, idx: Integer;
+  abiertos: TStringList;
+begin
+  if FDocumentos = nil then Exit;
+  ruta := IncludeTrailingPathDelimiter(DirDatos) + 'layout.ini';
+  if not FileExists(ruta) then Exit;
+  ini := TIniFile.Create(ruta);
+  abiertos := TStringList.Create;
+  try
+    n := ini.ReadInteger('Archivos', 'Count', 0);
+    if n <= 0 then Exit;
+    for i := 0 to n - 1 do
+    begin
+      s := ini.ReadString('Archivos', 'Archivo' + IntToStr(i), '');
+      if (s <> '') and FileExists(s) then abiertos.Add(s);
+    end;
+    if abiertos.Count = 0 then Exit;
+
+    activo := ini.ReadInteger('Archivos', 'Activo', 0);
+
+    { descartamos el documento vacio inicial }
+    FEditor := nil;
+    FHoja := nil;
+    FActivo := -1;
+    while FDocumentos.Count > 0 do
+      FDocumentos.Delete(0);
+    RefrescarPestanasArchivos;
+
+    idx := -1;
+    for i := 0 to abiertos.Count - 1 do
+      idx := AbrirRuta(abiertos[i]);
+
+    if idx >= 0 then
+    begin
+      if (activo < 0) or (activo >= FDocumentos.Count) then activo := 0;
+      ActivarDocumento(activo);
+    end
+    else
+      NuevoDocumento(True, TextoNuevo, 'Sin título', Rect(120, 80, 620, 430));
+  finally
+    abiertos.Free;
+    ini.Free;
+  end;
+end;
+
+function TFormPrincipal.GuardarTodos: Boolean;
+var
+  i: Integer;
+  d: TDocumento;
+begin
+  Result := True;
+  if FDocumentos = nil then Exit;
+  for i := 0 to FDocumentos.Count - 1 do
+  begin
+    d := TDocumento(FDocumentos[i]);
+    if d.Modificado then
+    begin
+      ActivarDocumento(i);
+      DoGuardar(nil);
+      if d.Modificado then Exit(False);
+    end;
+  end;
+end;
+
+procedure TFormPrincipal.DoGuardarComo(Sender: TObject);
+var
+  dlg: TSaveDialog;
+  d: TDocumento;
+begin
+  d := DocumentoActual;
+  if d = nil then Exit;
+  dlg := TSaveDialog.Create(nil);
+  try
+    dlg.Title := 'Guardar archivo Pascal';
+    dlg.Filter := 'Pascal (*.pas)|*.pas|Todos los archivos (*.*)|*.*';
+    dlg.DefaultExt := 'pas';
+    if d.Archivo <> '' then
+      dlg.FileName := ExtractFileName(d.Archivo)
+    else
+      dlg.FileName := d.Nombre + '.pas';
+    if not dlg.Execute then Exit;
+    try
+      GuardarEn(dlg.FileName);
+    except
+      on E: Exception do
+        MessageDlg('No se pudo guardar el archivo:'#13#10 + E.Message, mtError, [mbOK], 0);
+    end;
+  finally
+    dlg.Free;
+  end;
+end;
+
+procedure TFormPrincipal.DoGuardar(Sender: TObject);
+var
+  d: TDocumento;
+begin
+  d := DocumentoActual;
+  if d = nil then Exit;
+  if d.Archivo = '' then
+    DoGuardarComo(nil)
+  else
+    try
+      GuardarEn(d.Archivo);
+    except
+      on E: Exception do
+        MessageDlg('No se pudo guardar el archivo:'#13#10 + E.Message, mtError, [mbOK], 0);
+    end;
+end;
+
+procedure TFormPrincipal.EscribirConsola(const S: string);
+var
+  sl: TStringList;
+  i: Integer;
+begin
+  if FConsola = nil then Exit;
+  sl := TStringList.Create;
+  try
+    sl.Text := S;
+    for i := 0 to sl.Count - 1 do
+      FConsola.Lines.Add(sl[i]);
+  finally
+    sl.Free;
+  end;
+  FConsola.SelStart := Length(FConsola.Text);
+  FConsola.SelLength := 0;
+end;
+
+procedure TFormPrincipal.LimpiarDiagnostico;
+begin
+  if FDiag <> nil then FDiag.Items.Clear;
+end;
+
+function TFormPrincipal.RutaFPC: string;
+const
+  Candidatos: array[0..3] of string = (
+    'fpc.exe',
+    'E:\lazarus\fpc\3.2.2\bin\x86_64-win64\fpc.exe',
+    'C:\FPC\3.2.2\bin\x86_64-win64\fpc.exe',
+    'C:\FPC\3.2.2\bin\i386-win32\fpc.exe');
+var
+  i: Integer;
+begin
+  Result := 'fpc.exe';
+  for i := 1 to High(Candidatos) do
+    if FileExists(Candidatos[i]) then
+    begin
+      Result := Candidatos[i];
+      Exit;
+    end;
+end;
+
+function TFormPrincipal.TraducirError(const S: string): string;
+begin
+  Result := S;
+  Result := StringReplace(Result, 'Identifier not found', 'Identificador no encontrado', [rfReplaceAll, rfIgnoreCase]);
+  Result := StringReplace(Result, 'Syntax error', 'Error de sintaxis', [rfReplaceAll, rfIgnoreCase]);
+  Result := StringReplace(Result, 'Unexpected end of file', 'Fin de archivo inesperado', [rfReplaceAll, rfIgnoreCase]);
+  Result := StringReplace(Result, 'Illegal expression', 'Expresión no válida', [rfReplaceAll, rfIgnoreCase]);
+  Result := StringReplace(Result, 'Incompatible types', 'Tipos incompatibles', [rfReplaceAll, rfIgnoreCase]);
+  Result := StringReplace(Result, 'Wrong number of parameters', 'Número de parámetros incorrecto', [rfReplaceAll, rfIgnoreCase]);
+  Result := StringReplace(Result, 'Cannot find unit', 'No se encuentra la unidad', [rfReplaceAll, rfIgnoreCase]);
+  Result := StringReplace(Result, 'Cannot open file', 'No se puede abrir el archivo', [rfReplaceAll, rfIgnoreCase]);
+  Result := StringReplace(Result, 'Expected', 'Se esperaba', [rfReplaceAll, rfIgnoreCase]);
+  Result := StringReplace(Result, 'Error:', 'Error:', [rfReplaceAll]);
+  Result := StringReplace(Result, 'Fatal:', 'Fatal:', [rfReplaceAll]);
+  Result := StringReplace(Result, 'Warning:', 'Aviso:', [rfReplaceAll]);
+  Result := StringReplace(Result, 'Note:', 'Nota:', [rfReplaceAll]);
+  Result := StringReplace(Result, 'Hint:', 'Sugerencia:', [rfReplaceAll]);
+end;
+
+function TFormPrincipal.EjecutarProceso(const Exe: string; const Args: array of string;
+  out Salida: string; out Codigo: Integer): Boolean;
+var
+  P: TProcess;
+  i, n: Integer;
+  buf: array[0..8191] of AnsiChar;
+  s: string;
+begin
+  Result := False;
+  Codigo := -1;
+  Salida := '';
+  P := TProcess.Create(nil);
+  try
+    P.Executable := Exe;
+    P.Options := [poUsePipes, poStderrToOutPut];
+    for i := Low(Args) to High(Args) do
+      P.Parameters.Add(Args[i]);
+    try
+      P.Execute;
+    except
+      on E: Exception do
+      begin
+        Salida := 'No se pudo iniciar el compilador: ' + E.Message;
+        Exit;
+      end;
+    end;
+    while P.Running or (P.Output.NumBytesAvailable > 0) do
+    begin
+      n := P.Output.NumBytesAvailable;
+      while n > 0 do
+      begin
+        if n > SizeOf(buf) then n := SizeOf(buf);
+        n := P.Output.Read(buf, n);
+        if n <= 0 then Break;
+        SetLength(s, n);
+        Move(buf[0], s[1], n);
+        Salida := Salida + s;
+        n := P.Output.NumBytesAvailable;
+      end;
+      if P.Running then Dormir(10);
+    end;
+    P.WaitOnExit;
+    Codigo := P.ExitCode;
+    Result := True;
+  finally
+    P.Free;
+  end;
+end;
+
+procedure TFormPrincipal.ParsearDiagnostico(const Salida: string);
+var
+  sl: TStringList;
+  i, p1, p2, p3, num: Integer;
+  linea, resto: string;
+begin
+  if FDiag = nil then Exit;
+  sl := TStringList.Create;
+  try
+    sl.Text := Salida;
+    for i := 0 to sl.Count - 1 do
+    begin
+      linea := sl[i];
+      p1 := Pos('(', linea);
+      if p1 = 0 then Continue;
+      p2 := Pos(',', Copy(linea, p1, MaxInt));
+      p3 := Pos(')', Copy(linea, p1, MaxInt));
+      if (p2 = 0) or (p3 = 0) then Continue;
+      p2 := p1 + p2 - 1;
+      p3 := p1 + p3 - 1;
+      num := StrToIntDef(Trim(Copy(linea, p1 + 1, p2 - p1 - 1)), 0);
+      resto := Trim(Copy(linea, p3 + 1, MaxInt));
+      if (Pos('Error:', resto) = 1) or (Pos('Fatal:', resto) = 1) or
+         (Pos('Warning:', resto) = 1) or (Pos('Note:', resto) = 1) or
+         (Pos('Hint:', resto) = 1) then
+      begin
+        if num > 0 then
+          FDiag.Items.AddObject(Format('Línea %d: %s', [num, TraducirError(resto)]), TObject(PtrInt(num)))
+        else
+          FDiag.Items.AddObject(TraducirError(resto), nil);
+      end;
+    end;
+  finally
+    sl.Free;
+  end;
+end;
+
+function TFormPrincipal.CompilarProyecto: Boolean;
+var
+  fuente, salida, cmd: string;
+  exitcode: Integer;
+  ok: Boolean;
+begin
+  Result := False;
+  FCompilado := False;
+  if FEditor = nil then Exit;
+  ForceDirectories(FDirProyecto);
+  fuente := IncludeTrailingPathDelimiter(FDirProyecto) + 'proyecto.pas';
+  FEditor.Lines.SaveToFile(fuente);
+  LimpiarDiagnostico;
+  if FConsola <> nil then FConsola.Lines.Clear;
+  cmd := RutaFPC;
+  EscribirConsola('Compilando: ' + fuente);
+  EscribirConsola('Compilador: ' + cmd);
+  salida := '';
+  exitcode := -1;
+  if FModoBuild = 0 then
+    ok := EjecutarProceso(cmd,
+      ['-Mdelphi', '-gl', '-vw',
+       '-FE' + FDirProyecto, '-FU' + FDirProyecto,
+       '-o' + FExeSalida, fuente],
+      salida, exitcode)
+  else
+    ok := EjecutarProceso(cmd,
+      ['-Mdelphi', '-CX', '-XX', '-Xs',
+       '-FE' + FDirProyecto, '-FU' + FDirProyecto,
+       '-o' + FExeSalida, fuente],
+      salida, exitcode);
+  if salida <> '' then
+    EscribirConsola(salida);
+  ParsearDiagnostico(salida);
+  if ok and (exitcode = 0) then
+  begin
+    if FileExists(FExeSalida) then
+    begin
+      FCompilado := True;
+      EscribirConsola('Compilación correcta.');
+      FEstado.Poner(4, 'Detalles: compilación correcta');
+    end
+    else
+    begin
+      EscribirConsola('Compilación correcta, pero no se generó ejecutable (¿es una unit?).');
+      FEstado.Poner(4, 'Detalles: compilado sin ejecutable');
+    end;
+  end
+  else
+  begin
+    EscribirConsola('Compilación fallida (código ' + IntToStr(exitcode) + ').');
+    FEstado.Poner(4, 'Detalles: compilación fallida');
+  end;
+  Result := FCompilado;
+end;
+
+procedure TFormPrincipal.DoCompilar(Sender: TObject);
+begin
+  CompilarProyecto;
+end;
+
+procedure TFormPrincipal.DoCompilarModo(Sender: TObject);
+var
+  modo: string;
+begin
+  FModoBuild := 0;
+  if (FDesComp <> nil) and (FDesComp.ItemIndex = 1) then FModoBuild := 1;
+  FDesComp.ItemIndex := FModoBuild;
+  if FModoBuild = 0 then modo := 'Debug' else modo := 'Release';
+  FEstado.Poner(4, 'Detalles: compilando en ' + modo);
+end;
+
+procedure TFormPrincipal.DoEjecutar(Sender: TObject);
+begin
+  if FProc <> nil then
+  begin
+    EscribirConsola('Ya hay un proceso en ejecución.');
+    Exit;
+  end;
+  if not CompilarProyecto then Exit;
+  EscribirConsola('Ejecutando: ' + FExeSalida);
+  FProc := TProcess.Create(nil);
+  FProc.Executable := FExeSalida;
+  FProc.CurrentDirectory := FDirProyecto;
+  FProc.Options := [poUsePipes, poNoConsole];
+  FSalidaUltima := '';
+  try
+    FProc.Execute;
+  except
+    on E: Exception do
+    begin
+      EscribirConsola('No se pudo ejecutar: ' + E.Message);
+      FreeAndNil(FProc);
+    end;
+  end;
+end;
+
+procedure TFormPrincipal.LeerSalidaProceso;
+var
+  buf: array[0..4095] of AnsiChar;
+  n: Integer;
+  s: string;
+begin
+  if FProc = nil then Exit;
+  n := FProc.Output.NumBytesAvailable;
+  while n > 0 do
+  begin
+    if n > SizeOf(buf) then n := SizeOf(buf);
+    n := FProc.Output.Read(buf, n);
+    if n <= 0 then Break;
+    SetLength(s, n);
+    Move(buf[0], s[1], n);
+    FConsola.Text := FConsola.Text + s;
+    FConsola.SelStart := Length(FConsola.Text);
+    FConsola.SelLength := 0;
+    FSalidaUltima := FSalidaUltima + s;
+    n := FProc.Output.NumBytesAvailable;
+  end;
+  if (not FProc.Running) and (FProc.Output.NumBytesAvailable = 0) then
+  begin
+    EscribirConsola('');
+    EscribirConsola('Proceso terminado (código ' + IntToStr(FProc.ExitCode) + ').');
+    if FProc.ExitCode <> 0 then
+    begin
+      ParsearDiagnostico(FSalidaUltima);
+      FEstado.Poner(4, 'Detalles: error en ejecución (código ' + IntToStr(FProc.ExitCode) + ')');
+    end;
+    FreeAndNil(FProc);
+  end;
+end;
+
+procedure TFormPrincipal.DoDetener(Sender: TObject);
+begin
+  if FProc <> nil then
+  begin
+    FProc.Terminate(1);
+    EscribirConsola('Deteniendo proceso...');
+  end
+  else
+    EscribirConsola('No hay proceso en ejecución.');
+end;
+
+procedure TFormPrincipal.DoDiagDblClick(Sender: TObject);
+var
+  n: Integer;
+begin
+  if (FDiag = nil) or (FDiag.ItemIndex < 0) or (FEditor = nil) then Exit;
+  n := PtrInt(FDiag.Items.Objects[FDiag.ItemIndex]);
+  if n < 1 then Exit;
+  MostrarDocumento(0);
+  if n > FEditor.Lines.Count then n := FEditor.Lines.Count;
+  FEditor.CaretY := n;
+  FEditor.CaretX := 1;
+  if FEditor.CanFocus and Showing then FEditor.SetFocus;
+end;
+
+procedure TFormPrincipal.AcercaDe;
+var
+  f: TForm;
+  l: TLabel;
+  b: TBotonTema;
+begin
+  f := TForm.CreateNew(Self);
+  f.Caption := 'Acerca de Desart';
+  f.BorderStyle := bsDialog;
+  f.SetBounds(0, 0, 420, 190);
+  f.Position := poOwnerFormCenter;
+  f.Color := TemaActual.Panel;
+  f.Font.Name := 'Segoe UI';
+  f.Font.Size := 9;
+  f.Font.Color := TemaActual.Texto;
+
+  l := TLabel.Create(f);
+  l.Parent := f;
+  l.AutoSize := False;
+  l.WordWrap := True;
+  l.SetBounds(18, 16, 384, 100);
+  l.Caption := 'Desart - IDE Pascal portable' + sLineBreak + sLineBreak +
+    'Spike del shell: dock, temas, menu, barra de estado y editor.' + sLineBreak +
+    'El disenador y el depurador llegan en las siguientes fases.';
+
+  b := TBotonTema.Create(f);
+  b.Parent := f;
+  b.Caption := 'Cerrar';
+  b.SetBounds(308, 128, 94, 30);
+  b.OnClick := DoModalOk;
+
+  f.ShowModal;
+  f.Free;
+end;
+
+procedure TFormPrincipal.MostrarOpcionesProyecto;
+var
+  f: TForm;
+  lblDir, lblExe, lblFpc, lblModo: TLabel;
+  edtDir, edtExe: TEdit;
+  bOk, bCancel: TBotonTema;
+begin
+  f := TForm.CreateNew(Self);
+  try
+    f.Caption := 'Opciones del proyecto';
+    f.BorderStyle := bsDialog;
+    f.SetBounds(0, 0, 560, 260);
+    f.Position := poOwnerFormCenter;
+    f.Color := TemaActual.Panel;
+    f.Font.Name := 'Segoe UI';
+    f.Font.Size := 9;
+    f.Font.Color := TemaActual.Texto;
+
+    lblDir := TLabel.Create(f); lblDir.Parent := f; lblDir.Caption := 'Directorio del proyecto';
+    lblDir.SetBounds(18, 18, 200, 18); lblDir.Font.Color := TemaActual.TextoSuave;
+    edtDir := TEdit.Create(f); edtDir.Parent := f; edtDir.SetBounds(18, 38, 520, 24);
+    edtDir.Text := FDirProyecto; edtDir.Color := TemaActual.PanelAlt; edtDir.Font.Color := TemaActual.Texto;
+
+    lblExe := TLabel.Create(f); lblExe.Parent := f; lblExe.Caption := 'Ejecutable de salida';
+    lblExe.SetBounds(18, 72, 200, 18); lblExe.Font.Color := TemaActual.TextoSuave;
+    edtExe := TEdit.Create(f); edtExe.Parent := f; edtExe.SetBounds(18, 92, 520, 24);
+    edtExe.Text := FExeSalida; edtExe.Color := TemaActual.PanelAlt; edtExe.Font.Color := TemaActual.Texto;
+
+    lblFpc := TLabel.Create(f); lblFpc.Parent := f; lblFpc.Caption := 'FPC: ' + RutaFPC;
+    lblFpc.SetBounds(18, 130, 520, 18); lblFpc.Font.Color := TemaActual.TextoSuave;
+
+    lblModo := TLabel.Create(f); lblModo.Parent := f;
+    if FModoBuild = 0 then lblModo.Caption := 'Modo: Debug' else lblModo.Caption := 'Modo: Release';
+    lblModo.SetBounds(18, 152, 200, 18); lblModo.Font.Color := TemaActual.TextoSuave;
+
+    bOk := TBotonTema.Create(f); bOk.Parent := f; bOk.Caption := 'Aceptar'; bOk.SetBounds(344, 196, 94, 30);
+    bOk.OnClick := DoModalOk; bOk.Destacado := True; bOk.Tag := 1;
+    bCancel := TBotonTema.Create(f); bCancel.Parent := f; bCancel.Caption := 'Cancelar'; bCancel.SetBounds(444, 196, 94, 30);
+    bCancel.OnClick := DoModalOk; bCancel.Tag := 2;
+
+    if f.ShowModal = mrOk then
+    begin
+      FDirProyecto := Trim(edtDir.Text);
+      FExeSalida := Trim(edtExe.Text);
+      FEstado.Poner(4, 'Detalles: opciones de proyecto actualizadas');
+    end;
+  finally
+    f.Free;
+  end;
+end;
+
+procedure TFormPrincipal.DoModalOk(Sender: TObject);
+begin
+  if (Sender is TControl) and (TControl(Sender).Parent is TForm) then
+  begin
+    if TControl(Sender).Tag = 2 then
+      TForm(TControl(Sender).Parent).ModalResult := mrCancel
+    else
+      TForm(TControl(Sender).Parent).ModalResult := mrOk;
+  end;
+end;
+
+{ ------------------------------------------------------------------- flyout }
+
+procedure TFormPrincipal.UbicarFlyout(Z: TZonaDock);
+var
+  t, x, y, w, hh: Integer;
+begin
+  t := Z.Tamano;
+  if t < 90 then t := 90;
+  case Z.Lado of
+    ldIzquierda:
+      begin
+        x := Z.Left + ANCHO_PLEGADO;
+        y := Z.Top;
+        w := t;
+        hh := Z.Height;
+      end;
+    ldDerecha:
+      begin
+        w := t;
+        x := Z.Left - t + ANCHO_PLEGADO;
+        y := Z.Top;
+        hh := Z.Height;
+      end;
+    else
+      begin
+        x := Z.Left;
+        y := Z.Top - t;
+        w := Z.Width;
+        hh := t;
+      end;
+  end;
+  if x < 0 then x := 0;
+  if y < 0 then y := 0;
+  FFlyout.SetBounds(x, y, w, hh);
+  FMarco.Color := TemaActual.Panel;
+  FMarco.SetBounds(1, 1, w - 2, hh - 2);
+  Z.AcoplarA(FMarco);
+end;
+
+procedure TFormPrincipal.MostrarFlyout(Z: TZonaDock);
+begin
+  if (FFlyout.Visible) and (FFlyoutZona = Z) then
+  begin
+    UbicarFlyout(Z);
+    Exit;
+  end;
+  OcultarFlyout;
+  FFlyoutZona := Z;
+  UbicarFlyout(Z);
+  FFlyout.Visible := True;
+  FFlyout.BringToFront;
+end;
+
+procedure TFormPrincipal.OcultarFlyout;
+begin
+  if not FFlyout.Visible then Exit;
+  FFlyout.Visible := False;
+  if Assigned(FFlyoutZona) then
+  begin
+    FFlyoutZona.Devolver;
+    FFlyoutZona := nil;
+  end;
+end;
+
+function TFormPrincipal.RatonEn(C: TControl): Boolean;
+var
+  p: TPoint;
+begin
+  p := C.ScreenToClient(Mouse.CursorPos);
+  Result := PtInRect(C.ClientRect, p);
+end;
+
+function TFormPrincipal.ZonaBajoRaton: TZonaDock;
+  function Check(Z: TZonaDock): TZonaDock;
+  begin
+    if Z.Visible and Z.Plegada and RatonEn(Z) then Result := Z else Result := nil;
+  end;
+begin
+  Result := nil;
+  if FEnfoque then Exit;
+  Result := Check(FZonaIzq1Sup); if Assigned(Result) then Exit;
+  Result := Check(FZonaIzq1Inf); if Assigned(Result) then Exit;
+  Result := Check(FZonaIzq2Sup); if Assigned(Result) then Exit;
+  Result := Check(FZonaIzq2Inf); if Assigned(Result) then Exit;
+  Result := Check(FZonaDer2Sup); if Assigned(Result) then Exit;
+  Result := Check(FZonaDer2Inf); if Assigned(Result) then Exit;
+  Result := Check(FZonaDer1Sup); if Assigned(Result) then Exit;
+  Result := Check(FZonaDer1Inf); if Assigned(Result) then Exit;
+  Result := Check(FZonaAbajoIzq); if Assigned(Result) then Exit;
+  Result := Check(FZonaAbajoCen); if Assigned(Result) then Exit;
+  Result := Check(FZonaAbajoDer);
+end;
+
+procedure TFormPrincipal.TimerTick(Sender: TObject);
+var
+  z: TZonaDock;
+  p: TPoint;
+  n: Integer;
+begin
+  if FProc <> nil then LeerSalidaProceso;
+
+  if FResize <> rNinguno then
+  begin
+    if EstadoBoton(1) < 0 then
+    begin
+      p := ScreenToClient(Mouse.CursorPos);
+      case FResize of
+        rIzq:
+          begin
+            n := p.X;
+            if n < 120 then n := 120;
+            if n > ClientWidth - 500 then n := ClientWidth - 500;
+            FZonaIzq1Sup.Tamano := n; FZonaIzq1Inf.Tamano := n;
+          end;
+        rIzqMid:
+          begin
+            n := p.X - FZonaIzq1Sup.Tamano - 5;
+            if n < 120 then n := 120;
+            if n > ClientWidth - 500 then n := ClientWidth - 500;
+            FZonaIzq2Sup.Tamano := n; FZonaIzq2Inf.Tamano := n;
+          end;
+        rDer:
+          begin
+            n := ClientWidth - p.X;
+            if n < 120 then n := 120;
+            if n > ClientWidth - 500 then n := ClientWidth - 500;
+            FZonaDer1Sup.Tamano := n; FZonaDer1Inf.Tamano := n;
+          end;
+        rDerMid:
+          begin
+            n := ClientWidth - p.X - FZonaDer1Sup.Tamano - 5;
+            if n < 120 then n := 120;
+            if n > ClientWidth - 500 then n := ClientWidth - 500;
+            FZonaDer2Sup.Tamano := n; FZonaDer2Inf.Tamano := n;
+          end;
+        rAbajo:
+          begin
+            n := ClientHeight - p.Y;
+            if n < 100 then n := 100;
+            if n > ClientHeight - 260 then n := ClientHeight - 260;
+            if n < 100 then n := 100;
+            FZonaAbajoIzq.Tamano := n; FZonaAbajoCen.Tamano := n; FZonaAbajoDer.Tamano := n;
+          end;
+        rAbW1:
+          begin
+            n := p.X;
+            if n < 60 then n := 60;
+            if n > ClientWidth - 180 then n := ClientWidth - 180;
+            FAbW1 := n;
+          end;
+        rAbW2:
+          begin
+            n := p.X - FAbW1 - 5;
+            if n < 60 then n := 60;
+            if n > ClientWidth - FAbW1 - 120 then n := ClientWidth - FAbW1 - 120;
+            FAbW2 := n;
+          end;
+        rSepIzq1:
+          begin
+            n := p.Y - FZonaIzq1Sup.Top;
+            if n < 40 then n := 40;
+            if n > FZonaIzq1Sup.Height + FZonaIzq1Inf.Height - 40 then n := FZonaIzq1Sup.Height + FZonaIzq1Inf.Height - 40;
+            FSplitIzq1 := n;
+          end;
+        rSepIzq2:
+          begin
+            n := p.Y - FZonaIzq2Sup.Top;
+            if n < 40 then n := 40;
+            if n > FZonaIzq2Sup.Height + FZonaIzq2Inf.Height - 40 then n := FZonaIzq2Sup.Height + FZonaIzq2Inf.Height - 40;
+            FSplitIzq2 := n;
+          end;
+        rSepDer1:
+          begin
+            n := p.Y - FZonaDer1Sup.Top;
+            if n < 40 then n := 40;
+            if n > FZonaDer1Sup.Height + FZonaDer1Inf.Height - 40 then n := FZonaDer1Sup.Height + FZonaDer1Inf.Height - 40;
+            FSplitDer1 := n;
+          end;
+        rSepDer2:
+          begin
+            n := p.Y - FZonaDer2Sup.Top;
+            if n < 40 then n := 40;
+            if n > FZonaDer2Sup.Height + FZonaDer2Inf.Height - 40 then n := FZonaDer2Sup.Height + FZonaDer2Inf.Height - 40;
+            FSplitDer2 := n;
+          end;
+      end;
+      Recalcular;
+      Exit;
+    end
+    else
+    begin
+      FResize := rNinguno;
+      FTimer.Interval := 120;
+      GuardarLayout;
+    end;
+  end;
+
+  FEstado.Poner(5, FormatDateTime('dd/mm/yyyy', Now));
+  FEstado.Poner(6, FormatDateTime('hh:nn:ss', Now));
+
+  if FFlyout.Visible then
+  begin
+    if RatonEn(FFlyout) then Exit;
+    if Assigned(FFlyoutZona) and RatonEn(FFlyoutZona) then Exit;
+    OcultarFlyout;
+    Exit;
+  end;
+  z := ZonaBajoRaton;
+  if Assigned(z) then MostrarFlyout(z);
+end;
+
+procedure TFormPrincipal.DoPinChange(Sender: TObject);
+begin
+  Recalcular;
+end;
+
+procedure TFormPrincipal.DoMoverClick(Sender: TObject);
+var
+  f: TForm;
+  lbl: TLabel;
+  i: Integer;
+
+  function MkBtn(const Cap: string; X, Y, W, H, Tag: Integer; Ocupada: Boolean): TBotonTema;
+  begin
+    Result := TBotonTema.Create(f);
+    Result.Parent := f;
+    Result.Caption := Cap;
+    Result.SetBounds(X, Y, W, H);
+    Result.Tag := Tag;
+    Result.OnClick := DoMoverOpcion;
+    Result.Destacado := Ocupada;
+  end;
+
+  function Txt(Z: TZonaDock; const Base: string): string;
+  begin
+    if Z.Pestanas.Paginas.Count > 0 then
+      Result := Base + ' (' + IntToStr(Z.Pestanas.Paginas.Count) + ')'
+    else
+      Result := Base + ' (vacía)';
+  end;
+
+begin
+  if not (Sender is TZonaDock) then Exit;
+  FZonaMover := TZonaDock(Sender);
+
+  f := TForm.CreateNew(Self);
+  try
+    f.Caption := 'Mover pestaña';
+    f.BorderStyle := bsDialog;
+    f.Position := poOwnerFormCenter;
+    f.SetBounds(0, 0, 760, 360);
+    f.Color := TemaActual.Panel;
+    f.Font.Name := 'Segoe UI';
+    f.Font.Size := 9;
+    f.Font.Color := TemaActual.Texto;
+
+    lbl := TLabel.Create(f); lbl.Parent := f;
+    lbl.Caption := 'Pestaña a mover:'; lbl.SetBounds(320, 16, 120, 20); lbl.Font.Color := TemaActual.Texto;
+
+    FMoveCombo := TDesplegable.Create(f);
+    FMoveCombo.Parent := f;
+    FMoveCombo.SetBounds(300, 38, 160, 26);
+    for i := 0 to FZonaMover.Pestanas.Paginas.Count - 1 do
+      FMoveCombo.Items.Add(FZonaMover.Pestanas.Paginas[i]);
+    FMoveCombo.ItemIndex := FZonaMover.Pestanas.Indice;
+
+    lbl := TLabel.Create(f); lbl.Parent := f; lbl.Caption := 'Ocupada = resaltada / Vacía = fondo normal';
+    lbl.SetBounds(250, 70, 280, 18); lbl.Font.Color := TemaActual.TextoSuave;
+
+    lbl := TLabel.Create(f); lbl.Parent := f; lbl.Caption := 'Panel I'; lbl.SetBounds(20, 95, 120, 18); lbl.Font.Color := TemaActual.TextoSuave;
+    lbl := TLabel.Create(f); lbl.Parent := f; lbl.Caption := 'Panel I2'; lbl.SetBounds(180, 95, 120, 18); lbl.Font.Color := TemaActual.TextoSuave;
+    lbl := TLabel.Create(f); lbl.Parent := f; lbl.Caption := 'Panel D2'; lbl.SetBounds(460, 95, 120, 18); lbl.Font.Color := TemaActual.TextoSuave;
+    lbl := TLabel.Create(f); lbl.Parent := f; lbl.Caption := 'Panel D'; lbl.SetBounds(620, 95, 120, 18); lbl.Font.Color := TemaActual.TextoSuave;
+
+    MkBtn(Txt(FZonaIzq1Sup,'Superior'), 20, 120, 140, 30, 101, FZonaIzq1Sup.Pestanas.Paginas.Count > 0);
+    MkBtn(Txt(FZonaIzq1Inf,'Inferior'), 20, 156, 140, 30, 102, FZonaIzq1Inf.Pestanas.Paginas.Count > 0);
+    MkBtn(Txt(FZonaIzq2Sup,'Superior'), 180,120, 140, 30, 111, FZonaIzq2Sup.Pestanas.Paginas.Count > 0);
+    MkBtn(Txt(FZonaIzq2Inf,'Inferior'), 180,156, 140, 30, 112, FZonaIzq2Inf.Pestanas.Paginas.Count > 0);
+
+    MkBtn(Txt(FZonaDer2Sup,'Superior'), 460,120, 140, 30, 211, FZonaDer2Sup.Pestanas.Paginas.Count > 0);
+    MkBtn(Txt(FZonaDer2Inf,'Inferior'), 460,156, 140, 30, 212, FZonaDer2Inf.Pestanas.Paginas.Count > 0);
+    MkBtn(Txt(FZonaDer1Sup,'Superior'), 620,120, 120, 30, 201, FZonaDer1Sup.Pestanas.Paginas.Count > 0);
+    MkBtn(Txt(FZonaDer1Inf,'Inferior'), 620,156, 120, 30, 202, FZonaDer1Inf.Pestanas.Paginas.Count > 0);
+
+    lbl := TLabel.Create(f); lbl.Parent := f; lbl.Caption := 'Panel inferior (3 secciones)';
+    lbl.SetBounds(290, 210, 200, 18); lbl.Font.Color := TemaActual.TextoSuave;
+    MkBtn(Txt(FZonaAbajoIzq,'Izquierda'), 200, 235, 110, 30, 301, FZonaAbajoIzq.Pestanas.Paginas.Count > 0);
+    MkBtn(Txt(FZonaAbajoCen,'Centro'),    315, 235, 110, 30, 302, FZonaAbajoCen.Pestanas.Paginas.Count > 0);
+    MkBtn(Txt(FZonaAbajoDer,'Derecha'),   430, 235, 110, 30, 303, FZonaAbajoDer.Pestanas.Paginas.Count > 0);
+
+    MkBtn('Cerrar', 650, 310, 90, 30, 999, False);
+
+    f.ShowModal;
+  finally
+    FMoveCombo := nil;
+    f.Free;
+  end;
+end;
+
+procedure TFormPrincipal.DoMoverOpcion(Sender: TObject);
+var
+  tag, tabIdx: Integer;
+  tabName: string;
+  dest: TZonaDock;
+
+  function Txt(Z: TZonaDock; const Base: string): string;
+  begin
+    if Z.Pestanas.Paginas.Count > 0 then
+      Result := Base + ' (' + IntToStr(Z.Pestanas.Paginas.Count) + ')'
+    else
+      Result := Base + ' (vacía)';
+  end;
+
+begin
+  if not (Sender is TBotonTema) then Exit;
+  tag := TBotonTema(Sender).Tag;
+  tabIdx := -1;
+  tabName := '';
+  if Assigned(FMoveCombo) then
+  begin
+    tabIdx := FMoveCombo.ItemIndex;
+    if (tabIdx >= 0) and (tabIdx < FMoveCombo.Items.Count) then
+      tabName := FMoveCombo.Items[tabIdx];
+  end;
+
+  if (TBotonTema(Sender).Owner is TForm) then
+  begin
+    if tag = 999 then
+    begin
+      TForm(TBotonTema(Sender).Owner).ModalResult := mrOk;
+      Exit;
+    end;
+  end;
+
+  dest := nil;
+  case tag of
+    101: dest := FZonaIzq1Sup;
+    102: dest := FZonaIzq1Inf;
+    111: dest := FZonaIzq2Sup;
+    112: dest := FZonaIzq2Inf;
+    201: dest := FZonaDer1Sup;
+    202: dest := FZonaDer1Inf;
+    211: dest := FZonaDer2Sup;
+    212: dest := FZonaDer2Inf;
+    301: dest := FZonaAbajoIzq;
+    302: dest := FZonaAbajoCen;
+    303: dest := FZonaAbajoDer;
+  end;
+  if (dest = nil) or (tabName = '') then Exit;
+
+  if dest <> FZonaMover then
+  begin
+    if (tabIdx >= 0) and (tabIdx < FZonaMover.Pestanas.Paginas.Count) then
+      FZonaMover.Pestanas.Paginas.Delete(tabIdx);
+    dest.Pestanas.Paginas.Add(tabName);
+    dest.Pestanas.Indice := dest.Pestanas.Paginas.Count - 1;
+    if FZonaMover.Pestanas.Paginas.Count > 0 then
+      FZonaMover.Pestanas.Indice := 0;
+    FZonaMover.Refrescar;
+    dest.Refrescar;
+    Recalcular;
+    ActualizarAbajo;
+
+    if Assigned(FMoveCombo) then
+    begin
+      FMoveCombo.Items.Assign(FZonaMover.Pestanas.Paginas);
+      if FMoveCombo.Items.Count > 0 then
+        FMoveCombo.ItemIndex := 0
+      else
+        FMoveCombo.ItemIndex := -1;
+    end;
+
+    if (TBotonTema(Sender).Owner is TForm) then
+      with TForm(TBotonTema(Sender).Owner) do
+        for tabIdx := 0 to ControlCount - 1 do
+          if Controls[tabIdx] is TBotonTema then
+            case TBotonTema(Controls[tabIdx]).Tag of
+              101: begin TBotonTema(Controls[tabIdx]).Caption := Txt(FZonaIzq1Sup,'Superior'); TBotonTema(Controls[tabIdx]).Destacado := FZonaIzq1Sup.Pestanas.Paginas.Count > 0; end;
+              102: begin TBotonTema(Controls[tabIdx]).Caption := Txt(FZonaIzq1Inf,'Inferior'); TBotonTema(Controls[tabIdx]).Destacado := FZonaIzq1Inf.Pestanas.Paginas.Count > 0; end;
+              111: begin TBotonTema(Controls[tabIdx]).Caption := Txt(FZonaIzq2Sup,'Superior'); TBotonTema(Controls[tabIdx]).Destacado := FZonaIzq2Sup.Pestanas.Paginas.Count > 0; end;
+              112: begin TBotonTema(Controls[tabIdx]).Caption := Txt(FZonaIzq2Inf,'Inferior'); TBotonTema(Controls[tabIdx]).Destacado := FZonaIzq2Inf.Pestanas.Paginas.Count > 0; end;
+              201: begin TBotonTema(Controls[tabIdx]).Caption := Txt(FZonaDer1Sup,'Superior'); TBotonTema(Controls[tabIdx]).Destacado := FZonaDer1Sup.Pestanas.Paginas.Count > 0; end;
+              202: begin TBotonTema(Controls[tabIdx]).Caption := Txt(FZonaDer1Inf,'Inferior'); TBotonTema(Controls[tabIdx]).Destacado := FZonaDer1Inf.Pestanas.Paginas.Count > 0; end;
+              211: begin TBotonTema(Controls[tabIdx]).Caption := Txt(FZonaDer2Sup,'Superior'); TBotonTema(Controls[tabIdx]).Destacado := FZonaDer2Sup.Pestanas.Paginas.Count > 0; end;
+              212: begin TBotonTema(Controls[tabIdx]).Caption := Txt(FZonaDer2Inf,'Inferior'); TBotonTema(Controls[tabIdx]).Destacado := FZonaDer2Inf.Pestanas.Paginas.Count > 0; end;
+              301: begin TBotonTema(Controls[tabIdx]).Caption := Txt(FZonaAbajoIzq,'Izquierda'); TBotonTema(Controls[tabIdx]).Destacado := FZonaAbajoIzq.Pestanas.Paginas.Count > 0; end;
+              302: begin TBotonTema(Controls[tabIdx]).Caption := Txt(FZonaAbajoCen,'Centro');    TBotonTema(Controls[tabIdx]).Destacado := FZonaAbajoCen.Pestanas.Paginas.Count > 0; end;
+              303: begin TBotonTema(Controls[tabIdx]).Caption := Txt(FZonaAbajoDer,'Derecha');   TBotonTema(Controls[tabIdx]).Destacado := FZonaAbajoDer.Pestanas.Paginas.Count > 0; end;
+            end;
+  end;
+
+  FEstado.Poner(4, 'Detalles: "' + tabName + '" movida');
+end;
+
+procedure TFormPrincipal.DoGripDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+begin
+  if Button <> mbLeft then Exit;
+  if Sender = FGIzq then FResize := rIzq
+  else if Sender = FGIzqMid then FResize := rIzqMid
+  else if Sender = FGDEr then FResize := rDer
+  else if Sender = FGDerMid then FResize := rDerMid
+  else if Sender = FGAbajo then FResize := rAbajo
+  else if Sender = FGAbW1 then FResize := rAbW1
+  else if Sender = FGAbW2 then FResize := rAbW2
+  else if Sender = FGSepIzq1 then FResize := rSepIzq1
+  else if Sender = FGSepIzq2 then FResize := rSepIzq2
+  else if Sender = FGSepDer1 then FResize := rSepDer1
+  else if Sender = FGSepDer2 then FResize := rSepDer2
+  else Exit;
+  if FFlyout.Visible then OcultarFlyout;
+  FTimer.Interval := 25;
+end;
+
+{ --------------------------------------------------------------- teclado etc }
+
+procedure TFormPrincipal.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_F11 then
+  begin
+    if FModo = 2 then AplicarModo(0) else AplicarModo(2);
+    Key := 0;
+  end;
+end;
+
+procedure TFormPrincipal.FormClose2(Sender: TObject; var Action: TCloseAction);
+var
+  i: Integer;
+  hayModificados: Boolean;
+  resp: Integer;
+begin
+  hayModificados := False;
+  if FDocumentos <> nil then
+    for i := 0 to FDocumentos.Count - 1 do
+    begin
+      if TDocumento(FDocumentos[i]).Modificado then
+      begin
+        hayModificados := True;
+        Break;
+      end;
+    end;
+
+  if hayModificados then
+  begin
+    resp := MessageDlg('Hay archivos con cambios sin guardar.'#13#10'¿Desea guardarlos antes de salir?',
+      mtConfirmation, [mbYes, mbNo, mbCancel], 0);
+    if resp = mrCancel then
+    begin
+      Action := caNone;
+      Exit;
+    end;
+    if resp = mrYes then
+    begin
+      GuardarTodos;
+      // si aun quedan modificados no cerramos
+      for i := 0 to FDocumentos.Count - 1 do
+        if TDocumento(FDocumentos[i]).Modificado then
+        begin
+          Action := caNone;
+          Exit;
+        end;
+    end
+    else
+    begin
+      Action := caNone;
+      Exit;
+    end;
+  end;
+
+  GuardarLayout;
+  Action := caFree;
+end;
+
+{ ------------------------------------------------------------------ layout io }
+
+function TFormPrincipal.DirDatos: string;
+var
+  base, marca: string;
+begin
+  base := ExtractFileDir(ParamStr(0));
+  marca := IncludeTrailingPathDelimiter(base) + '_sc_';
+  if FileExists(marca) then
+    Result := IncludeTrailingPathDelimiter(base) + 'data'
+  else
+  begin
+    Result := GetEnvironmentVariable('APPDATA');
+    if Result = '' then Result := base;
+    Result := IncludeTrailingPathDelimiter(Result) + 'Desart';
+  end;
+  if not DirectoryExists(Result) then
+    ForceDirectories(Result);
+end;
+
+procedure TFormPrincipal.CargarLayout;
+var
+  ini: TIniFile;
+  ruta: string;
+  anc, alt, x, y: Integer;
+begin
+  ruta := IncludeTrailingPathDelimiter(DirDatos) + 'layout.ini';
+  if not FileExists(ruta) then Exit;
+  ini := TIniFile.Create(ruta);
+  try
+    anc := ini.ReadInteger('Ventana', 'Ancho', 0);
+    alt := ini.ReadInteger('Ventana', 'Alto', 0);
+    if (anc >= 760) and (alt >= 520) then
+    begin
+      x := ini.ReadInteger('Ventana', 'X', Left);
+      y := ini.ReadInteger('Ventana', 'Y', Top);
+      if (x < -50) or (x > Screen.Width - 200) then x := 100;
+      if (y < -10) or (y > Screen.Height - 200) then y := 60;
+      SetBounds(x, y, anc, alt);
+    end;
+
+    FTemaIdx := ini.ReadInteger('Ventana', 'Tema', 0);
+    if (FTemaIdx < 0) or (FTemaIdx > 4) then FTemaIdx := 0;
+
+    FModo := ini.ReadInteger('Ventana', 'Modo', 0);
+    if (FModo < 0) or (FModo > 2) then FModo := 0;
+
+    FZonaIzq1Sup.Tamano := ini.ReadInteger('Zonas', 'AnchoIzq1', ini.ReadInteger('Zonas', 'AnchoIzq', FZonaIzq1Sup.Tamano));
+    FZonaIzq1Inf.Tamano := FZonaIzq1Sup.Tamano;
+    FZonaIzq2Sup.Tamano := ini.ReadInteger('Zonas', 'AnchoIzq2', FZonaIzq2Sup.Tamano);
+    FZonaIzq2Inf.Tamano := FZonaIzq2Sup.Tamano;
+    FZonaDer1Sup.Tamano := ini.ReadInteger('Zonas', 'AnchoDer1', ini.ReadInteger('Zonas', 'AnchoDer', FZonaDer1Sup.Tamano));
+    FZonaDer1Inf.Tamano := FZonaDer1Sup.Tamano;
+    FZonaDer2Sup.Tamano := ini.ReadInteger('Zonas', 'AnchoDer2', FZonaDer2Sup.Tamano);
+    FZonaDer2Inf.Tamano := FZonaDer2Sup.Tamano;
+    FZonaAbajoIzq.Tamano := ini.ReadInteger('Zonas', 'AltoAbajo', FZonaAbajoIzq.Tamano);
+    FZonaAbajoCen.Tamano := FZonaAbajoIzq.Tamano;
+    FZonaAbajoDer.Tamano := FZonaAbajoIzq.Tamano;
+    FAbW1 := ini.ReadInteger('Zonas', 'AbW1', 0);
+    FAbW2 := ini.ReadInteger('Zonas', 'AbW2', 0);
+    FSplitIzq1 := ini.ReadInteger('Zonas', 'SplitIzq1', 0);
+    FSplitIzq2 := ini.ReadInteger('Zonas', 'SplitIzq2', 0);
+    FSplitDer1 := ini.ReadInteger('Zonas', 'SplitDer1', 0);
+    FSplitDer2 := ini.ReadInteger('Zonas', 'SplitDer2', 0);
+    FColocRect.Left := ini.ReadInteger('Form', 'ColocX', FColocRect.Left);
+    FColocRect.Top := ini.ReadInteger('Form', 'ColocY', FColocRect.Top);
+    FColocRect.Right := FColocRect.Left + ini.ReadInteger('Form', 'ColocW', FColocRect.Right - FColocRect.Left);
+    FColocRect.Bottom := FColocRect.Top + ini.ReadInteger('Form', 'ColocH', FColocRect.Bottom - FColocRect.Top);
+    if FZonaIzq1Sup.Tamano < 120 then FZonaIzq1Sup.Tamano := 120;
+    if FZonaIzq2Sup.Tamano < 120 then FZonaIzq2Sup.Tamano := 120;
+    if FZonaDer1Sup.Tamano < 120 then FZonaDer1Sup.Tamano := 120;
+    if FZonaDer2Sup.Tamano < 120 then FZonaDer2Sup.Tamano := 120;
+    if FZonaAbajoIzq.Tamano < 100 then FZonaAbajoIzq.Tamano := 100;
+
+    FZonaIzq1Sup.Pestanas.Indice := ini.ReadInteger('Pestanas', 'Izq1Sup', 0);
+    FZonaIzq2Sup.Pestanas.Indice := ini.ReadInteger('Pestanas', 'Izq2Sup', 0);
+    FZonaDer1Sup.Pestanas.Indice := ini.ReadInteger('Pestanas', 'Der1Sup', 0);
+    FZonaDer2Sup.Pestanas.Indice := ini.ReadInteger('Pestanas', 'Der2Sup', 0);
+    FZonaAbajoIzq.Pestanas.Indice := ini.ReadInteger('Pestanas', 'Abajo', 0);
+    FModoBuild := ini.ReadInteger('Proyecto', 'ModoBuild', 0);
+    if (FModoBuild < 0) or (FModoBuild > 1) then FModoBuild := 0;
+    FDirProyecto := Trim(ini.ReadString('Proyecto', 'Dir', FDirProyecto));
+    FExeSalida := Trim(ini.ReadString('Proyecto', 'Exe', FExeSalida));
+    if FDesComp <> nil then FDesComp.ItemIndex := FModoBuild;
+  finally
+    ini.Free;
+  end;
+  if FColocSpin[0] <> nil then
+  begin
+    FColocSpin[0].Value := FColocRect.Left; FColocSpin[1].Value := FColocRect.Top;
+    FColocSpin[2].Value := FColocRect.Right - FColocRect.Left; FColocSpin[3].Value := FColocRect.Bottom - FColocRect.Top;
+  end;
+  if FPropSpin[2] <> nil then
+  begin
+    FPropSpin[2].Value := FColocRect.Left; FPropSpin[3].Value := FColocRect.Top;
+    FPropSpin[4].Value := FColocRect.Right - FColocRect.Left; FPropSpin[5].Value := FColocRect.Bottom - FColocRect.Top;
+  end;
+  if FHoja <> nil then begin FHoja.FormRect := FColocRect; FHoja.Invalidate; end;
+  RestaurarArchivos;
+end;
+
+procedure TFormPrincipal.GuardarLayout;
+var
+  ini: TIniFile;
+  i, n, activo: Integer;
+begin
+  ini := TIniFile.Create(IncludeTrailingPathDelimiter(DirDatos) + 'layout.ini');
+  try
+    ini.WriteInteger('Ventana', 'X', Left);
+    ini.WriteInteger('Ventana', 'Y', Top);
+    ini.WriteInteger('Ventana', 'Ancho', Width);
+    ini.WriteInteger('Ventana', 'Alto', Height);
+    ini.WriteInteger('Ventana', 'Tema', FTemaIdx);
+    ini.WriteInteger('Ventana', 'Modo', FModo);
+    ini.WriteInteger('Zonas', 'AnchoIzq1', FZonaIzq1Sup.Tamano);
+    ini.WriteInteger('Zonas', 'AnchoIzq2', FZonaIzq2Sup.Tamano);
+    ini.WriteInteger('Zonas', 'AnchoDer1', FZonaDer1Sup.Tamano);
+    ini.WriteInteger('Zonas', 'AnchoDer2', FZonaDer2Sup.Tamano);
+    ini.WriteInteger('Zonas', 'AltoAbajo', FZonaAbajoIzq.Tamano);
+    ini.WriteInteger('Zonas', 'AbW1', FAbW1);
+    ini.WriteInteger('Zonas', 'AbW2', FAbW2);
+    ini.WriteInteger('Zonas', 'SplitIzq1', FSplitIzq1);
+    ini.WriteInteger('Zonas', 'SplitIzq2', FSplitIzq2);
+    ini.WriteInteger('Zonas', 'SplitDer1', FSplitDer1);
+    ini.WriteInteger('Zonas', 'SplitDer2', FSplitDer2);
+    ini.WriteInteger('Form', 'ColocX', FColocRect.Left);
+    ini.WriteInteger('Form', 'ColocY', FColocRect.Top);
+    ini.WriteInteger('Form', 'ColocW', FColocRect.Right - FColocRect.Left);
+    ini.WriteInteger('Form', 'ColocH', FColocRect.Bottom - FColocRect.Top);
+      ini.WriteInteger('Pestanas', 'Izq1Sup', FZonaIzq1Sup.Pestanas.Indice);
+    ini.WriteInteger('Pestanas', 'Izq2Sup', FZonaIzq2Sup.Pestanas.Indice);
+    ini.WriteInteger('Pestanas', 'Der1Sup', FZonaDer1Sup.Pestanas.Indice);
+    ini.WriteInteger('Pestanas', 'Der2Sup', FZonaDer2Sup.Pestanas.Indice);
+    ini.WriteInteger('Pestanas', 'Abajo', FZonaAbajoIzq.Pestanas.Indice);
+    ini.WriteInteger('Proyecto', 'ModoBuild', FModoBuild);
+    ini.WriteString('Proyecto', 'Dir', FDirProyecto);
+    ini.WriteString('Proyecto', 'Exe', FExeSalida);
+    if FDocumentos <> nil then
+    begin
+      n := 0;
+      activo := -1;
+      for i := 0 to FDocumentos.Count - 1 do
+      begin
+        if TDocumento(FDocumentos[i]).Archivo <> '' then
+        begin
+          n := n + 1;
+          ini.WriteString('Archivos', 'Archivo' + IntToStr(n - 1), TDocumento(FDocumentos[i]).Archivo);
+          if FActivo = i then activo := n - 1;
+        end;
+      end;
+      ini.WriteInteger('Archivos', 'Count', n);
+      ini.WriteInteger('Archivos', 'Activo', activo);
+    end;
+  finally
+    ini.Free;
+  end;
+end;
+
+procedure TFormPrincipal.ActualizarAbajo;
+  procedure ActualizarZona(Z: TZonaDock);
+  var
+    i: Integer;
+    nombre: string;
+    c: TControl;
+  begin
+    if (Z = nil) or (Z.Pestanas = nil) then Exit;
+    nombre := '';
+    if (Z.Pestanas.Indice >= 0) and (Z.Pestanas.Indice < Z.Pestanas.Paginas.Count) then
+      nombre := Z.Pestanas.Paginas[Z.Pestanas.Indice];
+
+    for i := 0 to Z.Contenido.ControlCount - 1 do
+    begin
+      c := Z.Contenido.Controls[i];
+      if (c = FNotas) or (c = FTodo) or (c = FPanelColoc) or (c = FConsola) or (c = FDiag) then
+        c.Visible := False;
+    end;
+
+    if nombre = 'Notas' then begin FNotas.Parent := Z.Contenido; FNotas.Visible := True; end
+    else if nombre = 'Todo' then begin FTodo.Parent := Z.Contenido; FTodo.Visible := True; end
+    else if (nombre = 'Colocación del Form') or (nombre = 'Colocacion del Form') then begin FPanelColoc.Parent := Z.Contenido; FPanelColoc.Visible := True; FPanelColoc.Invalidate; end
+    else if nombre = 'Consola' then begin FConsola.Parent := Z.Contenido; FConsola.Visible := True; end
+    else if (nombre = 'Diagnóstico') or (nombre = 'Diagnostico') then begin FDiag.Parent := Z.Contenido; FDiag.Visible := True; end;
+  end;
+begin
+  ActualizarZona(FZonaAbajoIzq);
+  ActualizarZona(FZonaAbajoCen);
+  ActualizarZona(FZonaAbajoDer);
+end;
+
+procedure TFormPrincipal.DoAbajoTab(Sender: TObject);
+begin
+  ActualizarAbajo;
+end;
+
+procedure TFormPrincipal.DoHojaRectChange(Sender: TObject);
+begin
+  if FHoja = nil then Exit;
+  FColocRect := FHoja.FormRect;
+  if FColocSpin[0] <> nil then
+  begin
+    FColocSpin[0].Value := FColocRect.Left; FColocSpin[1].Value := FColocRect.Top;
+    FColocSpin[2].Value := FColocRect.Right - FColocRect.Left; FColocSpin[3].Value := FColocRect.Bottom - FColocRect.Top;
+  end;
+  if (FHoja <> nil) and (FHoja.SelComp = -1) and (FPropSpin[2] <> nil) then
+  begin
+    FPropSpin[2].Value := FColocRect.Left; FPropSpin[3].Value := FColocRect.Top;
+    FPropSpin[4].Value := FColocRect.Right - FColocRect.Left; FPropSpin[5].Value := FColocRect.Bottom - FColocRect.Top;
+  end;
+  if FPanelColoc <> nil then FPanelColoc.Invalidate;
+end;
+
+procedure TFormPrincipal.DoHojaSelChange(Sender: TObject);
+var
+  c: TDesComp; old1, old0: TNotifyEvent;
+begin
+  if (FHoja = nil) or (FPropEdt[0] = nil) then Exit;
+  old0 := FPropEdt[0].OnChange; FPropEdt[0].OnChange := nil;
+  old1 := FPropEdt[1].OnChange; FPropEdt[1].OnChange := nil;
+  if FHoja.SelComp >= 0 then
+  begin
+    c := FHoja.Comps[FHoja.SelComp];
+    FPropEdt[0].Text := c.Nombre;
+    FPropEdt[1].Text := c.Caption;
+    if FPropSpin[2] <> nil then
+    begin
+      FPropSpin[2].Value := c.R.Left; FPropSpin[3].Value := c.R.Top;
+      FPropSpin[4].Value := c.R.Right - c.R.Left; FPropSpin[5].Value := c.R.Bottom - c.R.Top;
+    end;
+  end
+  else
+  begin
+    FPropEdt[0].Text := 'Formulario1';
+    FPropEdt[1].Text := FHoja.Titulo;
+    if FPropSpin[2] <> nil then
+    begin
+      FPropSpin[2].Value := FColocRect.Left; FPropSpin[3].Value := FColocRect.Top;
+      FPropSpin[4].Value := FColocRect.Right - FColocRect.Left; FPropSpin[5].Value := FColocRect.Bottom - FColocRect.Top;
+    end;
+  end;
+  FPropEdt[0].OnChange := old0;
+  FPropEdt[1].OnChange := old1;
+  FCtxLbl.Visible := (FDoc = 1) and (FHoja <> nil) and (FHoja.SelComp < 0);
+end;
+
+procedure TFormPrincipal.DoPropChange(Sender: TObject);
+var c: TDesComp;
+begin
+  if FHoja = nil then Exit;
+  if FHoja.SelComp >= 0 then
+  begin
+    c := FHoja.Comps[FHoja.SelComp];
+    if Sender = FPropEdt[0] then c.Nombre := FPropEdt[0].Text;
+    if Sender = FPropEdt[1] then c.Caption := FPropEdt[1].Text;
+    FHoja.Comps[FHoja.SelComp] := c;
+    FHoja.Invalidate;
+  end
+  else if (Sender = FPropEdt[1]) and (FPropEdt[1] <> nil) then
+  begin
+    FHoja.Titulo := FPropEdt[1].Text;
+    FHoja.Invalidate;
+  end;
+end;
+
+procedure TFormPrincipal.DoCentradoChange(Sender: TObject);
+begin
+  if (Sender = FChkFormCentrado) and (FHoja <> nil) then
+  begin
+    FHoja.Centrado := FChkFormCentrado.Checked;
+    FHoja.Invalidate;
+  end;
+  if (Sender = FChkColocCentrado) then
+  begin
+    FColocCentrado := FChkColocCentrado.Checked;
+    if FPanelColoc <> nil then FPanelColoc.Invalidate;
+  end;
+end;
+
+procedure TFormPrincipal.DoZoomChange(Sender: TObject);
+begin
+  if (FZoomSpin = nil) or (FHoja = nil) then Exit;
+  FHoja.Zoom := FZoomSpin.Value / 100;
+  FHoja.Invalidate;
+end;
+
+procedure TFormPrincipal.ColocPaint(Sender: TObject);
+const
+  DW = 1280; DH = 720;
+var
+  c: TCanvas;
+  r, dr, fr: TRect;
+  availW, availH, topY, ox, oy: Integer;
+  scale: Double;
+  i, hx, hy: Integer;
+
+  function ToPanelX(v: Integer): Integer; begin Result := dr.Left + Round(v * scale); end;
+  function ToPanelY(v: Integer): Integer; begin Result := dr.Top + Round(v * scale); end;
+  function ToPanelRect(const vr: TRect): TRect;
+  begin
+    Result := Rect(ToPanelX(vr.Left), ToPanelY(vr.Top), ToPanelX(vr.Right), ToPanelY(vr.Bottom));
+  end;
+  procedure DrawHandle(ax, ay: Integer);
+  begin
+    c.Brush.Color := clWhite; c.Pen.Color := TemaActual.Acento;
+    c.Rectangle(ax-3, ay-3, ax+4, ay+4);
+  end;
+begin
+  if not (Sender is TPanel) then Exit;
+  c := TPanel(Sender).Canvas;
+  r := TPanel(Sender).ClientRect;
+  c.Brush.Color := TemaActual.Fondo;
+  c.FillRect(r);
+
+  topY := 34;
+  availW := r.Right - r.Left - 20;
+  availH := r.Bottom - topY - 10;
+  if (availW < 40) or (availH < 30) then Exit;
+  scale := availW / DW;
+  if DH * scale > availH then scale := availH / DH;
+  if FColocCentrado then
+  begin
+    ox := (r.Right - r.Left - Round(DW * scale)) div 2;
+    oy := topY + (availH - Round(DH * scale)) div 2;
+  end
+  else begin ox := 10; oy := topY; end;
+  dr := Rect(ox, oy, ox + Round(DW * scale), oy + Round(DH * scale));
+
+  { escritorio }
+  c.Brush.Color := TemaActual.PanelAlt;
+  c.Pen.Color := TemaActual.Borde;
+  c.Rectangle(dr);
+  c.Brush.Style := bsClear;
+  c.Font.Color := TemaActual.TextoSuave;
+  c.TextOut(dr.Left + 6, dr.Top + 4, 'Escritorio ' + IntToStr(DW) + 'x' + IntToStr(DH));
+
+  { form }
+  fr := ToPanelRect(FColocRect);
+  c.Brush.Style := bsSolid;
+  c.Brush.Color := TemaActual.Panel;
+  c.Pen.Color := TemaActual.Acento;
+  c.Rectangle(fr);
+  c.Brush.Color := TemaActual.Acento;
+  if fr.Bottom < fr.Top + 18 then
+    c.FillRect(Rect(fr.Left, fr.Top, fr.Right, fr.Bottom))
+  else
+    c.FillRect(Rect(fr.Left, fr.Top, fr.Right, fr.Top + 18));
+  c.Brush.Style := bsClear;
+  c.Font.Color := clWhite;
+  if (FPropEdt[1] <> nil) then
+    c.TextOut(fr.Left + 4, fr.Top + 2, FPropEdt[1].Text)
+  else
+    c.TextOut(fr.Left + 4, fr.Top + 2, 'Formulario1');
+  c.Font.Color := TemaActual.TextoSuave;
+  if fr.Bottom - 14 > fr.Top + 20 then
+    c.TextOut(fr.Left + 4, fr.Bottom - 14, IntToStr(FColocRect.Right-FColocRect.Left) + 'x' + IntToStr(FColocRect.Bottom-FColocRect.Top))
+  else
+    c.TextOut(fr.Left + 4, fr.Top + 20, IntToStr(FColocRect.Right-FColocRect.Left) + 'x' + IntToStr(FColocRect.Bottom-FColocRect.Top));
+
+  { tiradores }
+  for i := 0 to 7 do
+  begin
+    case i of
+      0: begin hx := fr.Left;  hy := fr.Top; end;
+      1: begin hx := (fr.Left+fr.Right) div 2; hy := fr.Top; end;
+      2: begin hx := fr.Right; hy := fr.Top; end;
+      3: begin hx := fr.Right; hy := (fr.Top+fr.Bottom) div 2; end;
+      4: begin hx := fr.Right; hy := fr.Bottom; end;
+      5: begin hx := (fr.Left+fr.Right) div 2; hy := fr.Bottom; end;
+      6: begin hx := fr.Left;  hy := fr.Bottom; end;
+    else begin hx := fr.Left;  hy := (fr.Top+fr.Bottom) div 2; end;
+    end;
+    DrawHandle(hx, hy);
+  end;
+end;
+
+procedure TFormPrincipal.ColocMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+const
+  DW = 1280; DH = 720;
+var
+  r, dr, fr: TRect;
+  availW, availH, topY, i, hx, hy, ox, oy: Integer;
+  scale: Double;
+  function ToPanelX(v: Integer): Integer; begin Result := dr.Left + Round(v * scale); end;
+  function ToPanelY(v: Integer): Integer; begin Result := dr.Top + Round(v * scale); end;
+begin
+  if Button <> mbLeft then Exit;
+  r := TPanel(Sender).ClientRect;
+  topY := 34;
+  availW := r.Right - r.Left - 20; availH := r.Bottom - topY - 10;
+  if (availW < 40) or (availH < 30) then Exit;
+  scale := availW / DW; if DH * scale > availH then scale := availH / DH;
+  if FColocCentrado then
+  begin
+    ox := (r.Right - r.Left - Round(DW * scale)) div 2;
+    oy := topY + (availH - Round(DH * scale)) div 2;
+  end
+  else begin ox := 10; oy := topY; end;
+  dr := Rect(ox, oy, ox + Round(DW * scale), oy + Round(DH * scale));
+  fr := Rect(ToPanelX(FColocRect.Left), ToPanelY(FColocRect.Top), ToPanelX(FColocRect.Right), ToPanelY(FColocRect.Bottom));
+
+  FColocResize := 0; FColocDrag := False;
+  for i := 0 to 7 do
+  begin
+    case i of
+      0: begin hx := fr.Left;  hy := fr.Top; end;
+      1: begin hx := (fr.Left+fr.Right) div 2; hy := fr.Top; end;
+      2: begin hx := fr.Right; hy := fr.Top; end;
+      3: begin hx := fr.Right; hy := (fr.Top+fr.Bottom) div 2; end;
+      4: begin hx := fr.Right; hy := fr.Bottom; end;
+      5: begin hx := (fr.Left+fr.Right) div 2; hy := fr.Bottom; end;
+      6: begin hx := fr.Left;  hy := fr.Bottom; end;
+    else begin hx := fr.Left;  hy := (fr.Top+fr.Bottom) div 2; end;
+    end;
+    if (Abs(X-hx) <= 5) and (Abs(Y-hy) <= 5) then
+    begin
+      FColocResize := i + 1;
+      FColocDragOff := Point(X, Y);
+      Exit;
+    end;
+  end;
+  if PtInRect(fr, Point(X, Y)) then
+  begin
+    FColocDrag := True;
+    FColocDragOff := Point(X - fr.Left, Y - fr.Top);
+  end;
+end;
+
+procedure TFormPrincipal.ColocMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+const
+  DW = 1280; DH = 720;
+var
+  r, dr, fr, nr: TRect;
+  availW, availH, topY, dx, dy, ox, oy, i, hx, hy: Integer;
+  scale: Double;
+  function ToPanelX(v: Integer): Integer; begin Result := dr.Left + Round(v * scale); end;
+  function ToPanelY(v: Integer): Integer; begin Result := dr.Top + Round(v * scale); end;
+  function ToVirtX(v: Integer): Integer; begin Result := Round((v - dr.Left) / scale); end;
+  function ToVirtY(v: Integer): Integer; begin Result := Round((v - dr.Top) / scale); end;
+  function CursorDeHandle: TCursor;
+  var j: Integer;
+  begin
+    Result := crDefault;
+    for j := 0 to 7 do
+    begin
+      case j of
+        0: begin hx:=fr.Left; hy:=fr.Top; end;
+        1: begin hx:=(fr.Left+fr.Right) div 2; hy:=fr.Top; end;
+        2: begin hx:=fr.Right; hy:=fr.Top; end;
+        3: begin hx:=fr.Right; hy:=(fr.Top+fr.Bottom) div 2; end;
+        4: begin hx:=fr.Right; hy:=fr.Bottom; end;
+        5: begin hx:=(fr.Left+fr.Right) div 2; hy:=fr.Bottom; end;
+        6: begin hx:=fr.Left; hy:=fr.Bottom; end;
+      else begin hx:=fr.Left; hy:=(fr.Top+fr.Bottom) div 2; end;
+      end;
+      if (Abs(X-hx)<=5) and (Abs(Y-hy)<=5) then
+      begin
+        case j of 0,4: Result:=crSizeNWSE; 1,5: Result:=crSizeNS; 2,6: Result:=crSizeNESW; else Result:=crSizeWE; end;
+        Exit;
+      end;
+    end;
+    if PtInRect(fr, Point(X,Y)) then Result := crSizeAll;
+  end;
+begin
+  r := TPanel(Sender).ClientRect;
+  topY := 34;
+  availW := r.Right - r.Left - 20; availH := r.Bottom - topY - 10;
+  if (availW < 40) or (availH < 30) then begin if Sender is TControl then TControl(Sender).Cursor := crDefault; Exit; end;
+  scale := availW / DW; if DH * scale > availH then scale := availH / DH;
+  if FColocCentrado then
+  begin
+    ox := (r.Right - r.Left - Round(DW * scale)) div 2;
+    oy := topY + (availH - Round(DH * scale)) div 2;
+  end
+  else begin ox := 10; oy := topY; end;
+  dr := Rect(ox, oy, ox + Round(DW * scale), oy + Round(DH * scale));
+  fr := Rect(ToPanelX(FColocRect.Left), ToPanelY(FColocRect.Top), ToPanelX(FColocRect.Right), ToPanelY(FColocRect.Bottom));
+
+  if (not FColocDrag) and (FColocResize = 0) then
+  begin
+    if Sender is TControl then TControl(Sender).Cursor := CursorDeHandle;
+    Exit;
+  end;
+
+  nr := FColocRect;
+  if FColocDrag then
+  begin
+    dx := ToVirtX(X - FColocDragOff.X) - nr.Left;
+    dy := ToVirtY(Y - FColocDragOff.Y) - nr.Top;
+    Types.OffsetRect(nr, dx, dy);
+  end
+  else
+  begin
+    dx := ToVirtX(X); dy := ToVirtY(Y);
+    case FColocResize of
+      1: begin nr.Left := dx; nr.Top := dy; end;
+      2: nr.Top := dy;
+      3: begin nr.Right := dx; nr.Top := dy; end;
+      4: nr.Right := dx;
+      5: begin nr.Right := dx; nr.Bottom := dy; end;
+      6: nr.Bottom := dy;
+      7: begin nr.Left := dx; nr.Bottom := dy; end;
+      8: nr.Left := dx;
+    end;
+    if nr.Right - nr.Left < 40 then nr.Right := nr.Left + 40;
+    if nr.Bottom - nr.Top < 30 then nr.Bottom := nr.Top + 30;
+  end;
+
+  if FColocDrag then
+  begin
+    if nr.Left < 0 then Types.OffsetRect(nr, -nr.Left, 0);
+    if nr.Top < 0 then Types.OffsetRect(nr, 0, -nr.Top);
+    if nr.Right > DW then Types.OffsetRect(nr, DW - nr.Right, 0);
+    if nr.Bottom > DH then Types.OffsetRect(nr, 0, DH - nr.Bottom);
+  end
+  else
+  begin
+    if nr.Left < 0 then nr.Left := 0;
+    if nr.Top < 0 then nr.Top := 0;
+    if nr.Right > DW then nr.Right := DW;
+    if nr.Bottom > DH then nr.Bottom := DH;
+    if nr.Right - nr.Left < 40 then
+    begin
+      if FColocResize in [1,7,8] then nr.Left := nr.Right - 40 else nr.Right := nr.Left + 40;
+    end;
+    if nr.Bottom - nr.Top < 30 then
+    begin
+      if FColocResize in [1,2,3] then nr.Top := nr.Bottom - 30 else nr.Bottom := nr.Top + 30;
+    end;
+  end;
+  FColocRect := nr;
+
+  if FColocSpin[0] <> nil then
+  begin
+    FColocSpin[0].Value := FColocRect.Left;
+    FColocSpin[1].Value := FColocRect.Top;
+    FColocSpin[2].Value := FColocRect.Right - FColocRect.Left;
+    FColocSpin[3].Value := FColocRect.Bottom - FColocRect.Top;
+  end;
+  if FPropSpin[2] <> nil then
+  begin
+    FPropSpin[2].Value := FColocRect.Left; FPropSpin[3].Value := FColocRect.Top;
+    FPropSpin[4].Value := FColocRect.Right - FColocRect.Left; FPropSpin[5].Value := FColocRect.Bottom - FColocRect.Top;
+  end;
+  if FHoja <> nil then begin FHoja.FormRect := FColocRect; FHoja.Invalidate; end;
+  if Sender is TControl then TControl(Sender).Invalidate;
+end;
+
+procedure TFormPrincipal.ColocMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  FColocDrag := False;
+  FColocResize := 0;
+  if FColocSpin[0] <> nil then
+  begin
+    FColocSpin[0].Value := FColocRect.Left;
+    FColocSpin[1].Value := FColocRect.Top;
+    FColocSpin[2].Value := FColocRect.Right - FColocRect.Left;
+    FColocSpin[3].Value := FColocRect.Bottom - FColocRect.Top;
+  end;
+  if FPropSpin[2] <> nil then
+  begin
+    FPropSpin[2].Value := FColocRect.Left; FPropSpin[3].Value := FColocRect.Top;
+    FPropSpin[4].Value := FColocRect.Right - FColocRect.Left; FPropSpin[5].Value := FColocRect.Bottom - FColocRect.Top;
+  end;
+  if FHoja <> nil then begin FHoja.FormRect := FColocRect; FHoja.Invalidate; end;
+  if Sender is TControl then TControl(Sender).Invalidate;
+end;
+
+function SesionRuta(const Dir, Nombre: string): string;
+var
+  s: string;
+  i: Integer;
+begin
+  s := Nombre;
+  for i := 1 to Length(s) do
+    if not (s[i] in ['a'..'z','A'..'Z','0'..'9','_','-',' ']) then s[i] := '_';
+  Result := IncludeTrailingPathDelimiter(Dir) + 'sesion_' + s + '.ini';
+end;
+
+procedure TFormPrincipal.CargarListaSesiones;
+var
+  sr: TSearchRec;
+  dir, n: string;
+begin
+  if FDesSesion = nil then Exit;
+  FDesSesion.Items.Clear;
+  FDesSesion.Items.Add('(sesión actual)');
+  FDesSesion.Items.Add('(Normal por defecto)');
+  dir := IncludeTrailingPathDelimiter(DirDatos);
+  if FindFirst(dir + 'sesion_*.ini', faAnyFile, sr) = 0 then
+  begin
+    repeat
+      n := ChangeFileExt(sr.Name, '');
+      Delete(n, 1, Length('sesion_'));
+      FDesSesion.Items.Add(n);
+    until FindNext(sr) <> 0;
+    FindClose(sr);
+  end;
+  FDesSesion.ItemIndex := 0;
+end;
+
+procedure TFormPrincipal.GuardarSesionComo;
+var
+  nombre, ruta: string;
+  ini: TIniFile;
+begin
+  nombre := '';
+  if not InputQuery('Guardar sesión', 'Nombre de la sesión:', nombre) then Exit;
+  nombre := Trim(nombre);
+  if nombre = '' then Exit;
+  ruta := SesionRuta(DirDatos, nombre);
+  ini := TIniFile.Create(ruta);
+  try
+    ini.WriteInteger('Ventana', 'Tema', FTemaIdx);
+    ini.WriteInteger('Ventana', 'Modo', FModo);
+    ini.WriteInteger('Zonas', 'AnchoIzq1', FZonaIzq1Sup.Tamano);
+    ini.WriteInteger('Zonas', 'AnchoIzq2', FZonaIzq2Sup.Tamano);
+    ini.WriteInteger('Zonas', 'AnchoDer1', FZonaDer1Sup.Tamano);
+    ini.WriteInteger('Zonas', 'AnchoDer2', FZonaDer2Sup.Tamano);
+    ini.WriteInteger('Zonas', 'AltoAbajo', FZonaAbajoIzq.Tamano);
+    ini.WriteInteger('Zonas', 'AbW1', FAbW1);
+    ini.WriteInteger('Zonas', 'AbW2', FAbW2);
+    ini.WriteInteger('Zonas', 'SplitIzq1', FSplitIzq1);
+    ini.WriteInteger('Zonas', 'SplitIzq2', FSplitIzq2);
+    ini.WriteInteger('Zonas', 'SplitDer1', FSplitDer1);
+    ini.WriteInteger('Zonas', 'SplitDer2', FSplitDer2);
+    ini.WriteInteger('Form', 'ColocX', FColocRect.Left);
+    ini.WriteInteger('Form', 'ColocY', FColocRect.Top);
+    ini.WriteInteger('Form', 'ColocW', FColocRect.Right - FColocRect.Left);
+    ini.WriteInteger('Form', 'ColocH', FColocRect.Bottom - FColocRect.Top);
+    ini.WriteInteger('Proyecto', 'ModoBuild', FModoBuild);
+    ini.WriteString('Proyecto', 'Dir', FDirProyecto);
+    ini.WriteString('Proyecto', 'Exe', FExeSalida);
+  finally
+    ini.Free;
+  end;
+  CargarListaSesiones;
+  FDesSesion.ItemIndex := FDesSesion.Items.IndexOf(nombre);
+  if FDesSesion.ItemIndex < 0 then FDesSesion.ItemIndex := 0;
+end;
+
+procedure TFormPrincipal.CargarSesionNombre(const Nombre: string);
+var
+  ruta: string;
+  ini: TIniFile;
+begin
+  if (Nombre = '') or (Nombre = '(sesión actual)') then Exit;
+  if Nombre = '(Normal por defecto)' then
+  begin
+    FZonaIzq1Sup.Configurar('PANEL I', 'Panel izquierdo 1', ['Proyecto', 'Explorador']);
+    FZonaIzq1Inf.Configurar('PANEL I INF', 'Sección inferior', []);
+    FZonaIzq2Sup.Configurar('PANEL I2', 'Panel izquierdo 2', []);
+    FZonaIzq2Inf.Configurar('PANEL I2 INF', 'Sección inferior', []);
+    FZonaDer1Sup.Configurar('PANEL D', 'Panel derecho 1', ['Propiedades', 'Eventos']);
+    FZonaDer1Inf.Configurar('PANEL D INF', 'Sección inferior', []);
+    FZonaDer2Sup.Configurar('PANEL D2', 'Panel derecho 2', []);
+    FZonaDer2Inf.Configurar('PANEL D2 INF', 'Sección inferior', []);
+    FZonaAbajoIzq.Configurar('INFERIOR', 'Panel inferior', ['Notas', 'Todo', 'Colocación del Form']);
+    FZonaAbajoCen.Configurar('CONSOLA', 'Consola / mensajes', ['Consola']);
+    FZonaAbajoDer.Configurar('DIAGNÓSTICO', 'Diagnóstico / errores', ['Diagnóstico']);
+
+    FZonaIzq1Sup.Tamano := 220; FZonaIzq1Inf.Tamano := 220;
+    FZonaIzq2Sup.Tamano := 220; FZonaIzq2Inf.Tamano := 220;
+    FZonaDer1Sup.Tamano := 220; FZonaDer1Inf.Tamano := 220;
+    FZonaDer2Sup.Tamano := 220; FZonaDer2Inf.Tamano := 220;
+    FZonaAbajoIzq.Tamano := 170; FZonaAbajoCen.Tamano := 170; FZonaAbajoDer.Tamano := 170;
+    FAbW1 := 0; FAbW2 := 0; FSplitIzq1 := 0; FSplitIzq2 := 0; FSplitDer1 := 0; FSplitDer2 := 0;
+    FColocRect := Rect(120, 80, 620, 430);
+    if FColocSpin[0] <> nil then
+    begin
+      FColocSpin[0].Value := FColocRect.Left; FColocSpin[1].Value := FColocRect.Top;
+      FColocSpin[2].Value := FColocRect.Right - FColocRect.Left; FColocSpin[3].Value := FColocRect.Bottom - FColocRect.Top;
+    end;
+    if FPropSpin[2] <> nil then
+    begin
+      FPropSpin[2].Value := FColocRect.Left; FPropSpin[3].Value := FColocRect.Top;
+      FPropSpin[4].Value := FColocRect.Right - FColocRect.Left; FPropSpin[5].Value := FColocRect.Bottom - FColocRect.Top;
+    end;
+    if FHoja <> nil then begin FHoja.FormRect := FColocRect; FHoja.Titulo := FPropEdt[1].Text; FHoja.Invalidate; end;
+    FZonaIzq1Sup.Pestanas.Indice := 0; FZonaDer1Sup.Pestanas.Indice := 0;
+    FZonaAbajoIzq.Pestanas.Indice := 0; FZonaAbajoCen.Pestanas.Indice := 0; FZonaAbajoDer.Pestanas.Indice := 0;
+    FZonaAbajoIzq.Pestanas.OnCambio := DoAbajoTab;
+    FZonaAbajoCen.Pestanas.OnCambio := DoAbajoTab;
+    FZonaAbajoDer.Pestanas.OnCambio := DoAbajoTab;
+    ActualizarAbajo;
+    FijarTema(0);
+    AplicarModo(0);
+    Recalcular;
+    Exit;
+  end;
+  ruta := SesionRuta(DirDatos, Nombre);
+  if not FileExists(ruta) then Exit;
+  ini := TIniFile.Create(ruta);
+  try
+    FTemaIdx := ini.ReadInteger('Ventana', 'Tema', FTemaIdx);
+    FModo := ini.ReadInteger('Ventana', 'Modo', FModo);
+    FZonaIzq1Sup.Tamano := ini.ReadInteger('Zonas', 'AnchoIzq1', FZonaIzq1Sup.Tamano);
+    FZonaIzq1Inf.Tamano := FZonaIzq1Sup.Tamano;
+    FZonaIzq2Sup.Tamano := ini.ReadInteger('Zonas', 'AnchoIzq2', FZonaIzq2Sup.Tamano);
+    FZonaIzq2Inf.Tamano := FZonaIzq2Sup.Tamano;
+    FZonaDer1Sup.Tamano := ini.ReadInteger('Zonas', 'AnchoDer1', FZonaDer1Sup.Tamano);
+    FZonaDer1Inf.Tamano := FZonaDer1Sup.Tamano;
+    FZonaDer2Sup.Tamano := ini.ReadInteger('Zonas', 'AnchoDer2', FZonaDer2Sup.Tamano);
+    FZonaDer2Inf.Tamano := FZonaDer2Sup.Tamano;
+    FZonaAbajoIzq.Tamano := ini.ReadInteger('Zonas', 'AltoAbajo', FZonaAbajoIzq.Tamano);
+    FZonaAbajoCen.Tamano := FZonaAbajoIzq.Tamano; FZonaAbajoDer.Tamano := FZonaAbajoIzq.Tamano;
+    FAbW1 := ini.ReadInteger('Zonas', 'AbW1', FAbW1);
+    FAbW2 := ini.ReadInteger('Zonas', 'AbW2', FAbW2);
+    FSplitIzq1 := ini.ReadInteger('Zonas', 'SplitIzq1', FSplitIzq1);
+    FSplitIzq2 := ini.ReadInteger('Zonas', 'SplitIzq2', FSplitIzq2);
+    FSplitDer1 := ini.ReadInteger('Zonas', 'SplitDer1', FSplitDer1);
+    FSplitDer2 := ini.ReadInteger('Zonas', 'SplitDer2', FSplitDer2);
+    FColocRect.Left := ini.ReadInteger('Form', 'ColocX', FColocRect.Left);
+    FColocRect.Top := ini.ReadInteger('Form', 'ColocY', FColocRect.Top);
+    FColocRect.Right := FColocRect.Left + ini.ReadInteger('Form', 'ColocW', FColocRect.Right - FColocRect.Left);
+    FColocRect.Bottom := FColocRect.Top + ini.ReadInteger('Form', 'ColocH', FColocRect.Bottom - FColocRect.Top);
+    FModoBuild := ini.ReadInteger('Proyecto', 'ModoBuild', FModoBuild);
+    FDirProyecto := Trim(ini.ReadString('Proyecto', 'Dir', FDirProyecto));
+    FExeSalida := Trim(ini.ReadString('Proyecto', 'Exe', FExeSalida));
+    if FDesComp <> nil then FDesComp.ItemIndex := FModoBuild;
+  finally
+    ini.Free;
+  end;
+  if FColocSpin[0] <> nil then
+  begin
+    FColocSpin[0].Value := FColocRect.Left; FColocSpin[1].Value := FColocRect.Top;
+    FColocSpin[2].Value := FColocRect.Right - FColocRect.Left; FColocSpin[3].Value := FColocRect.Bottom - FColocRect.Top;
+  end;
+  if FPropSpin[2] <> nil then
+  begin
+    FPropSpin[2].Value := FColocRect.Left; FPropSpin[3].Value := FColocRect.Top;
+    FPropSpin[4].Value := FColocRect.Right - FColocRect.Left; FPropSpin[5].Value := FColocRect.Bottom - FColocRect.Top;
+  end;
+  if FHoja <> nil then begin FHoja.FormRect := FColocRect; FHoja.Invalidate; end;
+  FijarTema(FTemaIdx);
+  AplicarModo(FModo);
+  Recalcular;
+end;
+
+procedure TFormPrincipal.DoGuardarSesion(Sender: TObject);
+begin
+  GuardarSesionComo;
+end;
+
+procedure TFormPrincipal.DoSesionCambio(Sender: TObject);
+begin
+  if FDesSesion.ItemIndex > 0 then
+    CargarSesionNombre(FDesSesion.Items[FDesSesion.ItemIndex]);
+end;
+
+end.
