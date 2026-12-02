@@ -60,6 +60,8 @@ type
     FProc: TProcess;
     FSalidaUltima: string;
     FExeSalida, FDirProyecto: string;
+    FTraceExprEdit: TEdit;
+    FTraceVarList: TListBox;
     FCompilado: Boolean;
     FModoBuild: Integer;
     FArchivo: string;
@@ -198,6 +200,7 @@ type
     procedure DoCerrarDoc(Sender: TObject);
     procedure DoGutterClick(Sender: TObject; X, Y, Line: integer; mark: TSynEditMark);
     procedure EditorSpecialLine(Sender: TObject; Line: integer; var Special: boolean; var FG, BG: TColor);
+    procedure DoTraceAddVar(Sender: TObject);
     procedure DoIrProc(Sender: TObject);
     procedure DoIrComp(Sender: TObject);
     procedure DoLineasClick(Sender: TObject);
@@ -2860,6 +2863,23 @@ begin
   end;
 end;
 
+procedure TFormPrincipal.DoTraceAddVar(Sender: TObject);
+var
+  i: Integer;
+  v, cur: string;
+begin
+  if (FTraceExprEdit = nil) or (FTraceVarList = nil) then Exit;
+  cur := Trim(FTraceExprEdit.Text);
+  for i := 0 to FTraceVarList.Items.Count - 1 do
+    if FTraceVarList.Selected[i] then
+    begin
+      v := FTraceVarList.Items[i];
+      if cur = '' then cur := v
+      else if Pos(v, cur) = 0 then cur := cur + ', ' + v;
+    end;
+  FTraceExprEdit.Text := cur;
+end;
+
 procedure TFormPrincipal.DoGutterClick(Sender: TObject; X, Y, Line: integer; mark: TSynEditMark);
 var
   d: TDocumento;
@@ -2869,10 +2889,13 @@ var
   edtE, edtC: TEdit;
   spN: TSpinEdit;
   chkA, chkH, chkF, chkP: TCheckBox;
-  btnOk, btnDel, btnCan: TButton;
+  btnOk, btnDel, btnCan, btnAdd: TButton;
+  lbVars: TListBox;
   esNueva: Boolean;
-  i: Integer;
+  i, k: Integer;
   m: TSynEditMark;
+  varsDetect: TStringList;
+  sline, st, vname: string;
 begin
   d := DocumentoActual;
   if (d = nil) or (Line < 1) then Exit;
@@ -2892,40 +2915,123 @@ begin
   end;
 
   dlg := TForm.CreateNew(Self);
+  varsDetect := TStringList.Create;
+  FTraceExprEdit := nil; FTraceVarList := nil;
   try
+    if d.Editor <> nil then
+    begin
+      for i := 0 to d.Editor.Lines.Count - 1 do
+      begin
+        sline := Trim(d.Editor.Lines[i]);
+        st := LowerCase(sline);
+        if Pos('for ', st) = 1 then
+        begin
+          vname := Trim(Copy(sline, 5, MaxInt));
+          k := Pos(':', vname); if k > 0 then vname := Trim(Copy(vname, 1, k-1));
+          k := Pos(' ', vname); if k > 0 then vname := Trim(Copy(vname, 1, k-1));
+          if (vname <> '') and (varsDetect.IndexOf(vname) < 0) then varsDetect.Add(vname);
+        end
+        else if (Pos('var ', st) = 1) or (st = 'var') then
+        begin
+          vname := Trim(Copy(sline, 4, MaxInt));
+          k := Pos(':', vname); if k > 0 then vname := Trim(Copy(vname, 1, k-1));
+          while Pos(',', vname) > 0 do
+          begin
+            st := Trim(Copy(vname, 1, Pos(',', vname)-1));
+            if (st <> '') and (varsDetect.IndexOf(st) < 0) then varsDetect.Add(st);
+            vname := Trim(Copy(vname, Pos(',', vname)+1, MaxInt));
+          end;
+          vname := Trim(vname);
+          if (vname <> '') and (Pos(' ', vname) = 0) and (varsDetect.IndexOf(vname) < 0) then varsDetect.Add(vname);
+        end
+        else if (Pos(':', sline) > 0) and ((Pos('procedure ', st)=1) or (Pos('function ', st)=1)) then
+        begin
+          // parámetros simples: extraer entre ( )
+          k := Pos('(', sline);
+          if k > 0 then
+          begin
+            vname := Copy(sline, k+1, MaxInt);
+            k := Pos(')', vname); if k > 0 then vname := Copy(vname, 1, k-1);
+            // muy simple: split por ; y ,
+            while Pos(';', vname) > 0 do
+            begin
+              st := Trim(Copy(vname, 1, Pos(';', vname)-1));
+              // quitar tipo
+              k := Pos(':', st); if k > 0 then st := Trim(Copy(st, 1, k-1));
+              st := StringReplace(st, 'const ', '', [rfIgnoreCase]);
+              st := StringReplace(st, 'var ', '', [rfIgnoreCase]);
+              st := StringReplace(st, 'out ', '', [rfIgnoreCase]);
+              while Pos(',', st) > 0 do
+              begin
+                sline := Trim(Copy(st,1,Pos(',',st)-1));
+                if (sline<>'') and (varsDetect.IndexOf(sline)<0) then varsDetect.Add(sline);
+                st := Trim(Copy(st,Pos(',',st)+1,MaxInt));
+              end;
+              st := Trim(st);
+              if (st<>'') and (Pos(' ', st)=0) and (varsDetect.IndexOf(st)<0) then varsDetect.Add(st);
+              vname := Trim(Copy(vname, Pos(';', vname)+1, MaxInt));
+            end;
+            st := Trim(vname);
+            k := Pos(':', st); if k > 0 then st := Trim(Copy(st, 1, k-1));
+            st := StringReplace(st, 'const ', '', [rfIgnoreCase]);
+            st := StringReplace(st, 'var ', '', [rfIgnoreCase]);
+            st := StringReplace(st, 'out ', '', [rfIgnoreCase]);
+            while Pos(',', st) > 0 do
+            begin
+              sline := Trim(Copy(st,1,Pos(',',st)-1));
+              if (sline<>'') and (varsDetect.IndexOf(sline)<0) then varsDetect.Add(sline);
+              st := Trim(Copy(st,Pos(',',st)+1,MaxInt));
+            end;
+            st := Trim(st);
+            if (st<>'') and (Pos(' ', st)=0) and (varsDetect.IndexOf(st)<0) then varsDetect.Add(st);
+          end;
+        end;
+      end;
+    end;
+
     dlg.Caption := 'Traza en línea ' + IntToStr(Line);
     dlg.Position := poOwnerFormCenter;
     dlg.BorderStyle := bsDialog;
-    dlg.Width := 520;
-    dlg.Height := 300;
+    dlg.Width := 560;
+    dlg.Height := 430;
     dlg.Font.Name := 'Segoe UI';
     dlg.Font.Size := 9;
     dlg.Color := TemaActual.Panel;
 
-    lblE := TLabel.Create(dlg); lblE.Parent := dlg; lblE.Caption := 'Expresiones/valores (ej: i, total, ''msg'')'; lblE.SetBounds(12, 12, 420, 18);
+    lblE := TLabel.Create(dlg); lblE.Parent := dlg; lblE.Caption := 'Expresiones/valores (separadas por comas)'; lblE.SetBounds(12, 12, 520, 18);
     lblE.Font.Color := TemaActual.Texto; lblE.Transparent := True;
-    edtE := TEdit.Create(dlg); edtE.Parent := dlg; edtE.SetBounds(12, 32, 420, 24); edtE.Text := t.Expresion;
+    edtE := TEdit.Create(dlg); edtE.Parent := dlg; edtE.SetBounds(12, 32, 520, 24); edtE.Text := t.Expresion;
     edtE.Color := TemaActual.Editor; edtE.Font.Color := TemaActual.Texto;
 
-    lblC := TLabel.Create(dlg); lblC.Parent := dlg; lblC.Caption := 'Contador ID (opcional)'; lblC.SetBounds(12, 64, 200, 18);
+    lblC := TLabel.Create(dlg); lblC.Parent := dlg; lblC.Caption := 'Variables detectadas (selección múltiple)'; lblC.SetBounds(12, 64, 320, 18);
     lblC.Font.Color := TemaActual.Texto; lblC.Transparent := True;
-    edtC := TEdit.Create(dlg); edtC.Parent := dlg; edtC.SetBounds(12, 84, 200, 24); edtC.Text := t.ContadorId;
+    lbVars := TListBox.Create(dlg); lbVars.Parent := dlg; lbVars.SetBounds(12, 84, 420, 110);
+    lbVars.MultiSelect := True; lbVars.ExtendedSelect := True;
+    lbVars.Color := TemaActual.Editor; lbVars.Font.Color := TemaActual.Texto;
+    lbVars.Items.Assign(varsDetect);
+    btnAdd := TButton.Create(dlg); btnAdd.Parent := dlg; btnAdd.Caption := 'Añadir >'; btnAdd.SetBounds(440, 84, 92, 28);
+    FTraceExprEdit := edtE; FTraceVarList := lbVars;
+    btnAdd.OnClick := DoTraceAddVar;
+
+    lblC := TLabel.Create(dlg); lblC.Parent := dlg; lblC.Caption := 'Contador ID (opcional)'; lblC.SetBounds(12, 204, 200, 18);
+    lblC.Font.Color := TemaActual.Texto; lblC.Transparent := True;
+    edtC := TEdit.Create(dlg); edtC.Parent := dlg; edtC.SetBounds(12, 224, 200, 24); edtC.Text := t.ContadorId;
     edtC.Color := TemaActual.Editor; edtC.Font.Color := TemaActual.Texto;
 
-    lblN := TLabel.Create(dlg); lblN.Parent := dlg; lblN.Caption := 'Cada N pases (1=siempre)'; lblN.SetBounds(230, 64, 200, 18);
+    lblN := TLabel.Create(dlg); lblN.Parent := dlg; lblN.Caption := 'Cada N pases (1=siempre)'; lblN.SetBounds(230, 204, 200, 18);
     lblN.Font.Color := TemaActual.Texto; lblN.Transparent := True;
-    spN := TSpinEdit.Create(dlg); spN.Parent := dlg; spN.SetBounds(230, 84, 90, 24); spN.MinValue := 1; spN.MaxValue := 1000000; spN.Value := t.CadaN; if spN.Value < 1 then spN.Value := 1;
+    spN := TSpinEdit.Create(dlg); spN.Parent := dlg; spN.SetBounds(230, 224, 90, 24); spN.MinValue := 1; spN.MaxValue := 1000000; spN.Value := t.CadaN; if spN.Value < 1 then spN.Value := 1;
     spN.Color := TemaActual.Editor; spN.Font.Color := TemaActual.Texto;
 
-    chkA := TCheckBox.Create(dlg); chkA.Parent := dlg; chkA.Caption := 'Activa'; chkA.SetBounds(12, 120, 80, 20); chkA.Checked := t.Activa;
+    chkA := TCheckBox.Create(dlg); chkA.Parent := dlg; chkA.Caption := 'Activa'; chkA.SetBounds(12, 260, 80, 20); chkA.Checked := t.Activa;
     chkA.Font.Color := TemaActual.Texto;
-    chkH := TCheckBox.Create(dlg); chkH.Parent := dlg; chkH.Caption := 'Hora'; chkH.SetBounds(100, 120, 70, 20); chkH.Checked := t.IncluirHora; chkH.Font.Color := TemaActual.Texto;
-    chkF := TCheckBox.Create(dlg); chkF.Parent := dlg; chkF.Caption := 'Fecha'; chkF.SetBounds(170, 120, 70, 20); chkF.Checked := t.IncluirFecha; chkF.Font.Color := TemaActual.Texto;
-    chkP := TCheckBox.Create(dlg); chkP.Parent := dlg; chkP.Caption := 'Función/Proc'; chkP.SetBounds(240, 120, 120, 20); chkP.Checked := t.IncluirProc; chkP.Font.Color := TemaActual.Texto;
+    chkH := TCheckBox.Create(dlg); chkH.Parent := dlg; chkH.Caption := 'Hora'; chkH.SetBounds(100, 260, 70, 20); chkH.Checked := t.IncluirHora; chkH.Font.Color := TemaActual.Texto;
+    chkF := TCheckBox.Create(dlg); chkF.Parent := dlg; chkF.Caption := 'Fecha'; chkF.SetBounds(170, 260, 70, 20); chkF.Checked := t.IncluirFecha; chkF.Font.Color := TemaActual.Texto;
+    chkP := TCheckBox.Create(dlg); chkP.Parent := dlg; chkP.Caption := 'Función/Proc'; chkP.SetBounds(240, 260, 120, 20); chkP.Checked := t.IncluirProc; chkP.Font.Color := TemaActual.Texto;
 
-    btnOk := TButton.Create(dlg); btnOk.Parent := dlg; btnOk.Caption := 'Guardar'; btnOk.ModalResult := mrOk; btnOk.SetBounds(240, 220, 80, 28); btnOk.Default := True;
-    btnDel := TButton.Create(dlg); btnDel.Parent := dlg; btnDel.Caption := 'Eliminar'; btnDel.ModalResult := mrAbort; btnDel.SetBounds(326, 220, 80, 28);
-    btnCan := TButton.Create(dlg); btnCan.Parent := dlg; btnCan.Caption := 'Cancelar'; btnCan.ModalResult := mrCancel; btnCan.SetBounds(412, 220, 80, 28); btnCan.Cancel := True;
+    btnOk := TButton.Create(dlg); btnOk.Parent := dlg; btnOk.Caption := 'Guardar'; btnOk.ModalResult := mrOk; btnOk.SetBounds(280, 340, 80, 28); btnOk.Default := True;
+    btnDel := TButton.Create(dlg); btnDel.Parent := dlg; btnDel.Caption := 'Eliminar'; btnDel.ModalResult := mrAbort; btnDel.SetBounds(366, 340, 80, 28);
+    btnCan := TButton.Create(dlg); btnCan.Parent := dlg; btnCan.Caption := 'Cancelar'; btnCan.ModalResult := mrCancel; btnCan.SetBounds(452, 340, 80, 28); btnCan.Cancel := True;
 
     case dlg.ShowModal of
       mrOk:
@@ -2946,7 +3052,7 @@ begin
                 d.Editor.Marks.Delete(i);
             if t.Activa then
             begin
-              m := TSynEditMark.Create(d.Editor);
+              m := TSynEditBookMark.Create(d.Editor);
               m.Line := t.Linea;
               m.Visible := True;
               d.Editor.Marks.Add(m);
@@ -2976,6 +3082,9 @@ begin
       if esNueva then t.Free;
     end;
   finally
+    FTraceExprEdit := nil;
+    FTraceVarList := nil;
+    varsDetect.Free;
     dlg.Free;
   end;
 end;
