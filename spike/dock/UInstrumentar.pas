@@ -27,14 +27,16 @@ interface
 uses
   Classes, Contnrs, SysUtils, UTraza;
 
-function InstrumentarFuente(const Src: string; Trazas: TObjectList): string;
+function InstrumentarFuente(const Src: string; Trazas: TObjectList;
+  Sistema: TSistemaTrazas): string;
 
 implementation
 
-function InstrumentarFuente(const Src: string; Trazas: TObjectList): string;
+function InstrumentarFuente(const Src: string; Trazas: TObjectList;
+  Sistema: TSistemaTrazas): string;
 var
   original, salida, contadores, vars: TStringList;
-  i, j, q, k, n, mainBegin, procLine, usesLine, nvars: Integer;
+  i, j, q, k, mainBegin, procLine, usesLine, nvars, declPoint: Integer;
   t: TTrazapunto;
   line, indent, lowerTrim, procName, forVar, forStart, textoTraza: string;
   stmt, args, prefixExpr, cond, idContador, stmtsLinea: string;
@@ -228,7 +230,8 @@ var
 
 begin
   Result := Src;
-  if (Trazas = nil) or (Trazas.Count = 0) then Exit;
+  if (Trazas = nil) or (Trazas.Count = 0) or (Sistema = nil) then Exit;
+  if (not Sistema.Creado) or (not Sistema.Activo) then Exit;
 
   tieneActivas := False;
   for i := 0 to Trazas.Count - 1 do
@@ -247,19 +250,9 @@ begin
     original.Text := Src;
     if original.Count = 0 then Exit;
 
-    necesitaSysUtils := False;
-    necesitaExcepcion := False;
-    for i := 0 to Trazas.Count - 1 do
-    begin
-      t := TTrazapunto(Trazas[i]);
-      if not t.Activa then Continue;
-      if t.IncluirFechaHora then necesitaSysUtils := True;
-      if (t.Nivel = ntError) or (t.Nivel = ntCritico) then
-      begin
-        necesitaExcepcion := True;
-        necesitaSysUtils := True;
-      end;
-    end;
+    necesitaSysUtils := Sistema.IncluirFechaHora;
+    necesitaExcepcion := (Sistema.Nivel = ntError) or (Sistema.Nivel = ntCritico);
+    if necesitaExcepcion then necesitaSysUtils := True;
 
     if necesitaSysUtils then
     begin
@@ -286,6 +279,45 @@ begin
           end;
     end;
 
+    { Punto donde declarar variables y funciones auxiliares: justo despues
+      del uses (o de implementation/program), para que sean visibles dentro
+      de las rutinas donde se insertan las trazas. }
+    declPoint := -1;
+    for i := 0 to original.Count - 1 do
+      if Pos('program ', LowerCase(Trim(original[i]))) = 1 then
+      begin
+        declPoint := i;
+        Break;
+      end;
+    if declPoint < 0 then
+      for i := 0 to original.Count - 1 do
+        if LowerCase(Trim(original[i])) = 'implementation' then
+        begin
+          declPoint := i;
+          Break;
+        end;
+    if declPoint < 0 then
+      for i := 0 to original.Count - 1 do
+        if Pos('unit ', LowerCase(Trim(original[i]))) = 1 then
+        begin
+          declPoint := i;
+          Break;
+        end;
+    if declPoint < 0 then declPoint := 0;
+    for i := declPoint to original.Count - 1 do
+    begin
+      lowerTrim := LowerCase(Trim(original[i]));
+      if Pos('uses', lowerTrim) = 1 then
+      begin
+        j := i;
+        while (j < original.Count) and (Pos(';', original[j]) = 0) do Inc(j);
+        if j < original.Count then declPoint := j;
+        Break;
+      end;
+      if (Pos('procedure ', lowerTrim) = 1) or (Pos('function ', lowerTrim) = 1) or
+         (lowerTrim = 'begin') then Break;
+    end;
+
     mainBegin := -1;
     for i := original.Count - 1 downto 0 do
     begin
@@ -304,27 +336,26 @@ begin
           Break;
         end;
 
-    { Contadores del filtro "Valor": deben declararse antes del begin
-      principal, aunque las trazas se procesen despues. }
-    if mainBegin >= 0 then
-      for i := 0 to Trazas.Count - 1 do
+    { Contadores del filtro "Valor": se declaran en declPoint para que
+      esten visibles dentro de cualquier rutina. }
+    for i := 0 to Trazas.Count - 1 do
+    begin
+      t := TTrazapunto(Trazas[i]);
+      if not t.Activa then Continue;
+      if Sistema.Valor > 1 then
       begin
-        t := TTrazapunto(Trazas[i]);
-        if not t.Activa then Continue;
-        if t.Valor > 1 then
+        BuscarFor(t.Linea, forVar, forStart);
+        if forVar <> '' then
         begin
-          BuscarFor(t.Linea, forVar, forStart);
-          if forVar <> '' then
-          begin
-            idContador := '__dt_L' + IntToStr(t.Linea) + '_' + IntToStr(i);
-            if contadores.IndexOf(idContador) < 0 then contadores.Add(idContador);
-          end;
+          idContador := '__dt_L' + IntToStr(t.Linea) + '_' + IntToStr(i);
+          if contadores.IndexOf(idContador) < 0 then contadores.Add(idContador);
         end;
       end;
+    end;
 
     for i := 0 to original.Count - 1 do
     begin
-      if i = mainBegin then
+      if i = declPoint + 1 then
       begin
         if contadores.Count > 0 then
         begin
@@ -337,6 +368,12 @@ begin
           line := line + ': Integer;';
           salida.Add(line);
         end;
+        if necesitaExcepcion then
+          salida.Add('function __dt_ExceptionText: string; forward;');
+      end;
+
+      if i = mainBegin then
+      begin
         if necesitaExcepcion then
         begin
           salida.Add('function __dt_ExceptionText: string;');
@@ -359,31 +396,36 @@ begin
           t := TTrazapunto(Trazas[j]);
           if (not t.Activa) or (t.Linea <> i + 1) then Continue;
 
-          nivelStr := NombreNivel(t.Nivel);
+          nivelStr := NombreNivel(Sistema.Nivel);
           procName := '';
           procLine := BuscarProcLine(t.Linea);
-          if (procLine >= 0) and t.IncluirProc then
+          if (procLine >= 0) and Sistema.IncluirProc then
             procName := NombreProc(original[procLine]);
 
-          textoTraza := t.Texto;
+          textoTraza := Sistema.Texto;
 
           prefixExpr := QuotedStr('[' + nivelStr + '] ');
-          if t.IncluirFechaHora then
+          if Sistema.IncluirFechaHora then
             prefixExpr := prefixExpr + ' + FormatDateTime(' + QuotedStr('dd/mm/yyyy hh:nn:ss') + ', Now) + ' + QuotedStr(' - ' + IntToStr(t.Linea))
           else
             prefixExpr := prefixExpr + ' + ' + QuotedStr(IntToStr(t.Linea));
-          if (t.IncluirProc) and (procName <> '') then
+          if (Sistema.IncluirProc) and (procName <> '') then
             prefixExpr := prefixExpr + ' + ' + QuotedStr(' - ' + procName);
           if textoTraza <> '' then
             prefixExpr := prefixExpr + ' + ' + QuotedStr(' - ' + textoTraza);
 
-          SplitVars(t.Variable, vars);
+          SplitVars(Sistema.Variable, vars);
           args := prefixExpr;
           nvars := vars.Count;
           if nvars > 0 then
           begin
-            if (textoTraza <> '') and (textoTraza[Length(textoTraza)] <> ' ') then
-              args := args + ', ' + QuotedStr(' ');
+            if textoTraza <> '' then
+            begin
+              if textoTraza[Length(textoTraza)] = ':' then
+                args := args + ', ' + QuotedStr(' ')
+              else if textoTraza[Length(textoTraza)] <> ' ' then
+                args := args + ', ' + QuotedStr(': ');
+            end;
             if nvars = 1 then
               args := args + ', ' + vars[0]
             else
@@ -396,10 +438,10 @@ begin
 
           forVar := '';
           forStart := '';
-          if (t.Valor > 1) or (t.Nivel = ntError) or (t.Nivel = ntCritico) then
+          if (Sistema.Valor > 1) or (Sistema.Nivel = ntError) or (Sistema.Nivel = ntCritico) then
             BuscarFor(t.Linea, forVar, forStart);
 
-          if (t.Nivel = ntError) or (t.Nivel = ntCritico) then
+          if (Sistema.Nivel = ntError) or (Sistema.Nivel = ntCritico) then
           begin
             if forVar <> '' then
               args := args + ', ' + QuotedStr(' - For ' + forVar + '=') + ', ' + forVar;
@@ -407,10 +449,10 @@ begin
           end;
 
           cond := '';
-          if (t.Valor > 1) and (forVar <> '') and (mainBegin >= 0) then
+          if (Sistema.Valor > 1) and (forVar <> '') then
           begin
             idContador := '__dt_L' + IntToStr(t.Linea) + '_' + IntToStr(j);
-            cond := idContador + ' := ' + idContador + ' + 1; if ((' + idContador + ' - 1) mod ' + IntToStr(t.Valor) + ' = 0) then ';
+            cond := idContador + ' := ' + idContador + ' + 1; if ((' + idContador + ' - 1) mod ' + IntToStr(Sistema.Valor) + ' = 0) then ';
           end;
           stmt := cond + 'WriteLn(' + args + ');';
           stmtsLinea := stmtsLinea + stmt + ' ';

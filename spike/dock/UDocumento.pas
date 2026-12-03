@@ -34,7 +34,8 @@ type
     Vista: Integer;       { 0 = codigo, 1 = formulario }
     Editor: TSynEdit;
     Hoja: THojaDiseno;    { nil si el documento no tiene formulario }
-    Trazas: TObjectList;  { de TTrazapunto }
+    Trazas: TObjectList;  { de TTrazapunto: marcadores de linea }
+    Sistema: TSistemaTrazas; { configuracion unica de todas las trazas }
     Breakpoints: TObjectList; { de TBreakpoint }
     constructor Create(AOwner: TComponent; const ATexto, ANombre: string;
       AConForm: Boolean; const ARect: TRect);
@@ -44,6 +45,7 @@ type
     function TieneTraza(ALinea: Integer): Boolean;
     function TieneBreakpoint(ALinea: Integer): Boolean;
     procedure AlternarBreakpoint(ALinea: Integer);
+    procedure AgregarTraza(ALinea: Integer);
     procedure QuitarTrazas(ALinea: Integer);
   end;
 
@@ -59,6 +61,7 @@ begin
   Modificado := False;
   Vista := 0;
   Trazas := TObjectList.Create(True);
+  Sistema := TSistemaTrazas.Create;
   Breakpoints := TObjectList.Create(True);
 
   Editor := CrearEditor(AOwner);
@@ -77,6 +80,7 @@ end;
 destructor TDocumento.Destroy;
 begin
   Trazas.Free;
+  Sistema.Free;
   Breakpoints.Free;
   if Editor <> nil then
   begin
@@ -140,6 +144,13 @@ begin
       Exit;
     end;
   Breakpoints.Add(TBreakpoint.Create(ALinea));
+end;
+
+procedure TDocumento.AgregarTraza(ALinea: Integer);
+begin
+  if Trazas = nil then Exit;
+  if TrazaEnLinea(ALinea) = nil then
+    Trazas.Add(TTrazapunto.Create(ALinea));
 end;
 
 procedure TDocumento.QuitarTrazas(ALinea: Integer);
