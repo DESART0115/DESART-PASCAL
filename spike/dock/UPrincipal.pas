@@ -201,9 +201,12 @@ type
     procedure ParsearDiagnostico(const Salida: string);
     procedure LeerSalidaProceso;
     function  RutaFPC: string;
+    function  RutaGDB: string;
     function  TraducirError(const S: string): string;
     function  EjecutarProceso(const Exe: string; const Args: array of string;
       out Salida: string; out Codigo: Integer): Boolean;
+    function  EjecutarDepurador: Boolean;
+    function  LineaDeBreak(const Salida: string): Integer;
     function  InstrumentarFuente(const Src: string; Doc: TDocumento): string;
     function  CompilarProyecto: Boolean;
     procedure DoCambioDoc(Sender: TObject);
@@ -2523,6 +2526,24 @@ begin
     end;
 end;
 
+function TFormPrincipal.RutaGDB: string;
+const
+  Candidatos: array[0..2] of string = (
+    'gdb.exe',
+    'E:\lazarus\fpc\3.2.2\bin\x86_64-win64\gdb.exe',
+    'C:\Program Files\Debugging Tools for Windows\gdb.exe');
+var
+  i: Integer;
+begin
+  Result := 'gdb.exe';
+  for i := 1 to High(Candidatos) do
+    if FileExists(Candidatos[i]) then
+    begin
+      Result := Candidatos[i];
+      Exit;
+    end;
+end;
+
 function TFormPrincipal.TraducirError(const S: string): string;
 begin
   Result := S;
@@ -2588,6 +2609,107 @@ begin
     Result := True;
   finally
     P.Free;
+  end;
+end;
+
+function TFormPrincipal.LineaDeBreak(const Salida: string): Integer;
+var
+  sl: TStringList;
+  i: Integer;
+  s: string;
+  p, q, r: Integer;
+begin
+  Result := 0;
+  sl := TStringList.Create;
+  try
+    sl.Text := Salida;
+    for i := 0 to sl.Count - 1 do
+    begin
+      s := sl[i];
+      if Pos('hit Breakpoint', s) > 0 then
+      begin
+        p := Pos(' at ', s);
+        if p > 0 then
+        begin
+          s := Copy(s, p + 4, MaxInt);
+          q := Pos(')', s);
+          if q > 0 then s := Copy(s, 1, q - 1);
+          r := 0;
+          for q := Length(s) downto 1 do
+            if s[q] = ':' then
+            begin
+              r := q;
+              Break;
+            end;
+          if r > 0 then
+            Result := StrToIntDef(Copy(s, r + 1, MaxInt), 0);
+        end;
+      end;
+    end;
+  finally
+    sl.Free;
+  end;
+end;
+
+function TFormPrincipal.EjecutarDepurador: Boolean;
+var
+  gdb, exeGdb, src, rutaScript: string;
+  script: TStringList;
+  salida: string;
+  exitcode: Integer;
+  ok: Boolean;
+  hit: Integer;
+  args: array[0..2] of string;
+  i: Integer;
+begin
+  Result := False;
+  gdb := RutaGDB;
+  if not FileExists(gdb) then
+  begin
+    EscribirConsola('No se encontro el depurador (gdb): ' + gdb);
+    Exit;
+  end;
+  exeGdb := StringReplace(FExeSalida, '\', '/', [rfReplaceAll]);
+  src := StringReplace(FDirProyecto + 'proyecto.pas', '\', '/', [rfReplaceAll]);
+  script := TStringList.Create;
+  try
+    script.Add('set pagination off');
+    script.Add('file ' + exeGdb);
+    if (DocumentoActual <> nil) and (DocumentoActual.Breakpoints <> nil) then
+    begin
+      for i := 0 to DocumentoActual.Breakpoints.Count - 1 do
+      begin
+        if TBreakpoint(DocumentoActual.Breakpoints[i]).Activo then
+          script.Add('break ' + src + ':' + IntToStr(TBreakpoint(DocumentoActual.Breakpoints[i]).Linea));
+      end;
+    end;
+    script.Add('run');
+    script.Add('info registers rip');
+    script.Add('bt');
+    script.Add('quit');
+    rutaScript := FDirProyecto + 'depurador.gdb';
+    script.SaveToFile(rutaScript);
+    args[0] := '-batch';
+    args[1] := '-x';
+    args[2] := rutaScript;
+    ok := EjecutarProceso(gdb, args, salida, exitcode);
+    if salida <> '' then EscribirConsola(salida);
+    hit := LineaDeBreak(salida);
+    if ok and (exitcode = 0) then
+    begin
+      if hit > 0 then
+      begin
+        EscribirConsola('Breakpoint alcanzado en la linea ' + IntToStr(hit) + '.');
+        FEstado.Poner(4, 'Detalles: breakpoint linea ' + IntToStr(hit) + ' alcanzado');
+        Result := True;
+      end
+      else
+        EscribirConsola('Depurador finalizo sin parar en un breakpoint.');
+    end
+    else
+      EscribirConsola('Depurador fallo (código ' + IntToStr(exitcode) + ').');
+  finally
+    script.Free;
   end;
 end;
 
@@ -2674,7 +2796,7 @@ begin
   exitcode := -1;
   if FModoBuild = 0 then
     ok := EjecutarProceso(cmd,
-      ['-Mdelphi', '-gl', '-vw',
+      ['-Mdelphi', '-gl', '-g', '-vw',
        '-FE' + FDirProyecto, '-FU' + FDirProyecto,
        '-o' + FExeSalida, fuente],
       salida, exitcode)
@@ -2747,6 +2869,12 @@ begin
   if FDepurar then
     EscribirConsola('Modo depuracion activo (breakpoints detectados).');
   if not CompilarProyecto then Exit;
+  if FDepurar then
+  begin
+    EscribirConsola('Ejecutando con depurador: ' + RutaGDB);
+    if not EjecutarDepurador then Exit;
+    Exit;
+  end;
   EscribirConsola('Ejecutando: ' + FExeSalida);
   FProc := TProcess.Create(nil);
   FProc.Executable := FExeSalida;
