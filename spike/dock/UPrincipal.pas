@@ -74,6 +74,7 @@ type
     FCompilado: Boolean;
     FModoBuild: Integer;
   FDepurar: Boolean;
+    FMapaLineas: TStringList;
     FArchivo: string;
     FModificado: Boolean;
     FPanelColoc: TPanel;
@@ -296,6 +297,7 @@ end;
 
 destructor TFormPrincipal.Destroy;
 begin
+  if FMapaLineas <> nil then FreeAndNil(FMapaLineas);
   if FDocumentos <> nil then
     FreeAndNil(FDocumentos);
   inherited Destroy;
@@ -337,6 +339,7 @@ begin
   KeyPreview := True;
   Constraints.MinWidth := 760;
   Constraints.MinHeight := 520;
+  FMapaLineas := TStringList.Create;
 
   Construir;
   CrearMenu;
@@ -2528,13 +2531,21 @@ end;
 
 function TFormPrincipal.RutaGDB: string;
 const
-  Candidatos: array[0..2] of string = (
+  Candidatos: array[0..3] of string = (
     'gdb.exe',
     'E:\lazarus\fpc\3.2.2\bin\x86_64-win64\gdb.exe',
-    'C:\Program Files\Debugging Tools for Windows\gdb.exe');
+    'C:\Program Files\Debugging Tools for Windows\gdb.exe',
+    'C:\Users\Desart\AppData\Local\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin\gdb.exe');
 var
   i: Integer;
+  p: string;
 begin
+  p := FileSearch('gdb.exe', GetEnvironmentVariable('PATH'));
+  if p <> '' then
+  begin
+    Result := p;
+    Exit;
+  end;
   Result := 'gdb.exe';
   for i := 1 to High(Candidatos) do
     if FileExists(Candidatos[i]) then
@@ -2658,9 +2669,9 @@ var
   salida: string;
   exitcode: Integer;
   ok: Boolean;
-  hit: Integer;
+  hit, lineaOrig, lineaMap, idx: Integer;
   args: array[0..2] of string;
-  i: Integer;
+  i, j: Integer;
 begin
   Result := False;
   gdb := RutaGDB;
@@ -2680,11 +2691,21 @@ begin
       for i := 0 to DocumentoActual.Breakpoints.Count - 1 do
       begin
         if TBreakpoint(DocumentoActual.Breakpoints[i]).Activo then
-          script.Add('break ' + src + ':' + IntToStr(TBreakpoint(DocumentoActual.Breakpoints[i]).Linea));
+        begin
+          lineaOrig := TBreakpoint(DocumentoActual.Breakpoints[i]).Linea;
+          lineaMap := lineaOrig;
+          if FMapaLineas <> nil then
+          begin
+            idx := FMapaLineas.IndexOf(IntToStr(lineaOrig));
+            if idx >= 0 then lineaMap := PtrInt(FMapaLineas.Objects[idx]);
+          end;
+          script.Add('break ' + src + ':' + IntToStr(lineaMap));
+        end;
       end;
     end;
     script.Add('run');
-    script.Add('info registers rip');
+    script.Add('info locals');
+    script.Add('info args');
     script.Add('bt');
     script.Add('quit');
     rutaScript := FDirProyecto + 'depurador.gdb';
@@ -2695,6 +2716,20 @@ begin
     ok := EjecutarProceso(gdb, args, salida, exitcode);
     if salida <> '' then EscribirConsola(salida);
     hit := LineaDeBreak(salida);
+    if hit > 0 then
+    begin
+      lineaOrig := hit;
+      if FMapaLineas <> nil then
+      begin
+        for j := 0 to FMapaLineas.Count - 1 do
+          if PtrInt(FMapaLineas.Objects[j]) = hit then
+          begin
+            lineaOrig := StrToIntDef(FMapaLineas[j], hit);
+            Break;
+          end;
+      end;
+      hit := lineaOrig;
+    end;
     if ok and (exitcode = 0) then
     begin
       if hit > 0 then
@@ -2752,8 +2787,9 @@ end;
 
 function TFormPrincipal.InstrumentarFuente(const Src: string; Doc: TDocumento): string;
 begin
+  if FMapaLineas <> nil then FMapaLineas.Clear;
   if Doc = nil then Result := Src
-  else Result := UInstrumentar.InstrumentarFuente(Src, Doc.Trazas, Doc.Sistema);
+  else Result := UInstrumentar.InstrumentarFuente(Src, Doc.Trazas, Doc.Sistema, FMapaLineas);
 end;
 
 function TFormPrincipal.CompilarProyecto: Boolean;
@@ -2783,7 +2819,10 @@ begin
     end;
   end
   else
+  begin
+    if FMapaLineas <> nil then FMapaLineas.Clear;
     FEditor.Lines.SaveToFile(fuente);
+  end;
   LimpiarDiagnostico;
   if FConsola <> nil then FConsola.Lines.Clear;
   if FTrazas <> nil then FTrazas.Lines.Clear;

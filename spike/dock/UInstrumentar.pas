@@ -28,12 +28,12 @@ uses
   Classes, Contnrs, SysUtils, UTraza;
 
 function InstrumentarFuente(const Src: string; Trazas: TObjectList;
-  Sistema: TSistemaTrazas): string;
+  Sistema: TSistemaTrazas; MapaLineas: TStrings = nil): string;
 
 implementation
 
 function InstrumentarFuente(const Src: string; Trazas: TObjectList;
-  Sistema: TSistemaTrazas): string;
+  Sistema: TSistemaTrazas; MapaLineas: TStrings = nil): string;
 var
   original, salida, contadores, vars: TStringList;
   i, j, q, k, mainBegin, procLine, usesLine, nvars, declPoint: Integer;
@@ -229,6 +229,7 @@ var
   end;
 
 begin
+  if MapaLineas <> nil then MapaLineas.Clear;
   Result := Src;
   if (Trazas = nil) or (Trazas.Count = 0) or (Sistema = nil) then Exit;
   if (not Sistema.Creado) or (not Sistema.Activo) then Exit;
@@ -485,6 +486,7 @@ begin
           tienePuntoYComa := (baseLine <> '') and (baseLine[Length(baseLine)] = ';');
           if tienePuntoYComa then
             baseLine := TrimRight(Copy(baseLine, 1, Length(baseLine) - 1));
+          if MapaLineas <> nil then MapaLineas.AddObject(IntToStr(i + 1), TObject(PtrInt(salida.Count + 1)));
           if SiguienteEsElse(i) then
             salida.Add(indent + 'begin ' + stmtsLinea + TrimLeft(baseLine) + ' end')
           else
@@ -493,11 +495,13 @@ begin
         else
         begin
           salida.Add(indent + stmtsLinea);
+          if MapaLineas <> nil then MapaLineas.AddObject(IntToStr(i + 1), TObject(PtrInt(salida.Count + 1)));
           salida.Add(line);
         end;
       end
       else
       begin
+        if MapaLineas <> nil then MapaLineas.AddObject(IntToStr(i + 1), TObject(PtrInt(salida.Count + 1)));
         salida.Add(line);
         if (i = mainBegin) and (contadores.Count > 0) then
           for j := 0 to contadores.Count - 1 do
