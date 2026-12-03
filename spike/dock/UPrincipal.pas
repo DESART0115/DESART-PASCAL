@@ -50,7 +50,7 @@ type
     FPaletaTabs: TPestanas;
     FCompBtns: array[0..7] of TSpeedButton;
     FTitulo, FCtxLbl: TLabel;
-    FBtAyuda, FBtEjecutar, FBtCompilar, FBtDetener: TSpeedButton;
+    FBtAyuda, FBtEjecutar, FBtCompilar, FBtDetener, FBtExportar: TSpeedButton;
     FDesTema, FDesModo, FDesSesion, FDesComp: TDesplegable;
     FBtGuardarSesion: TSpeedButton;
 
@@ -187,6 +187,7 @@ type
     procedure DoCompilarModo(Sender: TObject);
     procedure DoDetener(Sender: TObject);
     procedure DoAyuda(Sender: TObject);
+    procedure DoExportarTrazas(Sender: TObject);
     procedure DoDiagDblClick(Sender: TObject);
     procedure DoNuevo(Sender: TObject);
     procedure DoAbrir(Sender: TObject);
@@ -253,6 +254,9 @@ type
     procedure AplicarArranque;
 
     function  DirDatos: string;
+    function  RutaConfigGlobal: string;
+    procedure CargarConfigGlobal;
+    function  RutaSistemaDoc(const ADoc: TDocumento): string;
     procedure CargarLayout;
     procedure GuardarLayout;
     procedure CargarListaSesiones;
@@ -357,6 +361,7 @@ var
   i: Integer;
   s: string;
 begin
+  CargarConfigGlobal;
   i := 1;
   while i <= ParamCount do
   begin
@@ -384,6 +389,24 @@ begin
         DeleteFile(IncludeTrailingPathDelimiter(DirDatos) + 'layout.ini');
       i := i + 1;
     end;
+  end;
+end;
+
+procedure TFormPrincipal.DoExportarTrazas(Sender: TObject);
+var
+  sl: TStringList;
+  ruta: string;
+begin
+  if FTrazas = nil then Exit;
+  sl := TStringList.Create;
+  try
+    sl.Text := FTrazas.Lines.Text;
+    ruta := IncludeTrailingPathDelimiter(DirDatos) + 'Trazas_Export_' +
+      FormatDateTime('yyyyMMdd_HHmm', Now) + '.txt';
+    sl.SaveToFile(ruta);
+    if FEstado <> nil then FEstado.Poner(4, 'Detalles: trazas exportadas a ' + ruta);
+  finally
+    sl.Free;
   end;
 end;
 
@@ -439,6 +462,11 @@ begin
   FBtEjecutar.OnClick := DoEjecutar;
   FBtCompilar.OnClick := DoCompilar;
   FBtDetener.OnClick  := DoDetener;
+  FBtExportar := TSpeedButton.Create(Self);
+  FBtExportar.Parent := FBarra;
+  FBtExportar.Caption := 'Exportar trazas';
+  FBtExportar.SetBounds(214, 5, 100, 26);
+  FBtExportar.OnClick := DoExportarTrazas;
 
   FDesTema := TDesplegable.Create(Self);
   FDesTema.Parent := FBarra;
@@ -1164,6 +1192,7 @@ begin
   FBtEjecutar.Font.Color := TemaActual.Texto; FBtEjecutar.Invalidate;
   FBtCompilar.Font.Color := TemaActual.Texto; FBtCompilar.Invalidate;
   FBtDetener.Font.Color := TemaActual.Texto;  FBtDetener.Invalidate;
+  if FBtExportar <> nil then begin FBtExportar.Font.Color := TemaActual.Texto; FBtExportar.Invalidate; end;
   FBtGuardarSesion.Font.Color := TemaActual.Texto; FBtGuardarSesion.Invalidate;
   if FBtAyuda <> nil then begin FBtAyuda.Font.Color := TemaActual.Texto; FBtAyuda.Invalidate; end;
   for i := 0 to 7 do
@@ -1277,6 +1306,7 @@ begin
   FBtEjecutar.SetBounds(106, 5, 30, 26);
   FBtCompilar.SetBounds(142, 5, 30, 26);
   FBtDetener.SetBounds(178, 5, 30, 26);
+  FBtExportar.SetBounds(214, 5, 100, 26);
 
   FBtGuardarSesion.SetBounds(220, 5, 30, 26);
   if FLblSesionBar <> nil then FLblSesionBar.SetBounds(256, 9, 44, 18);
@@ -1645,6 +1675,8 @@ var
   d: TDocumento;
 begin
   d := TDocumento.Create(Self, Texto, Nombre, ConForm, ARect);
+  d.SistemaRuta := RutaSistemaDoc(d);
+  d.CargarSistema;
   d.Editor.Parent := FArea;
   d.Editor.Visible := False;
   d.Editor.OnStatusChange := EditorStatus;
@@ -2187,6 +2219,8 @@ begin
   d.Archivo := Ruta;
   d.Nombre := ExtractFileName(Ruta);
   d.Modificado := False;
+  d.SistemaRuta := RutaSistemaDoc(d);
+  d.CargarSistema;
   FArchivo := Ruta;
   FModificado := False;
   RefrescarPestanasArchivos;
@@ -2259,6 +2293,8 @@ begin
   doc.Archivo := Ruta;
   doc.Nombre := ExtractFileName(Ruta);
   doc.Modificado := False;
+  doc.SistemaRuta := RutaSistemaDoc(doc);
+  doc.CargarSistema;
   if doc.Hoja <> nil then
     doc.Hoja.Titulo := ChangeFileExt(ExtractFileName(Ruta), '');
   ActivarDocumento(idx);
@@ -3227,8 +3263,9 @@ begin
       temp.IncluirFechaHora := chkFechaHora.Checked;
       temp.IncluirProc := chkProc.Checked;
       d.Sistema.Assign(temp);
+      d.GuardarSistema;
       RefrescarMarcasDocumento(d);
-      FEstado.Poner(4, 'Detalles: sistema de trazas guardado');
+      FEstado.Poner(4, 'Detalles: sistema de trazas guardado (' + d.SistemaRuta + ')');
       Result := True;
     end;
   finally
@@ -3953,6 +3990,37 @@ begin
   end;
   if not DirectoryExists(Result) then
     ForceDirectories(Result);
+end;
+
+function TFormPrincipal.RutaConfigGlobal: string;
+begin
+  Result := IncludeTrailingPathDelimiter(DirDatos) + 'Desart.ini';
+end;
+
+procedure TFormPrincipal.CargarConfigGlobal;
+var
+  ini: TIniFile;
+  ruta: string;
+begin
+  ruta := RutaConfigGlobal;
+  if not FileExists(ruta) then
+  begin
+    ini := TIniFile.Create(ruta);
+    try
+      ini.WriteInteger('Desart', 'Version', 1);
+      ini.WriteString('Desart', 'Nombre', 'Desart');
+    finally
+      ini.Free;
+    end;
+  end;
+end;
+
+function TFormPrincipal.RutaSistemaDoc(const ADoc: TDocumento): string;
+begin
+  if ADoc.Archivo <> '' then
+    Result := ADoc.RutaSistemaDe(ADoc.Archivo)
+  else
+    Result := IncludeTrailingPathDelimiter(FDirProyecto) + ADoc.Nombre + '.pt';
 end;
 
 procedure TFormPrincipal.CargarLayout;

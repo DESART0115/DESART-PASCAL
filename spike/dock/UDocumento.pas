@@ -21,7 +21,7 @@ unit UDocumento;
 interface
 
 uses
-  Classes, SysUtils, Types, Contnrs, SynEdit, SynEditMarks, UWidgets, UEditor, UTraza;
+  Classes, SysUtils, Types, Contnrs, IniFiles, SynEdit, SynEditMarks, UWidgets, UEditor, UTraza;
 
 type
   { Un archivo abierto en la IDE. Cada documento tiene su propio editor y,
@@ -36,6 +36,7 @@ type
     Hoja: THojaDiseno;    { nil si el documento no tiene formulario }
     Trazas: TObjectList;  { de TTrazapunto: marcadores de linea }
     Sistema: TSistemaTrazas; { configuracion unica de todas las trazas }
+    SistemaRuta: string; { ruta del fichero de configuracion de la traza (.pt) }
     Breakpoints: TObjectList; { de TBreakpoint }
     constructor Create(AOwner: TComponent; const ATexto, ANombre: string;
       AConForm: Boolean; const ARect: TRect);
@@ -47,6 +48,9 @@ type
     procedure AlternarBreakpoint(ALinea: Integer);
     procedure AgregarTraza(ALinea: Integer);
     procedure QuitarTrazas(ALinea: Integer);
+    procedure CargarSistema;
+    procedure GuardarSistema;
+    function RutaSistemaDe(const AP: string): string;
     procedure SincronizarTrazas;
   end;
 
@@ -63,6 +67,7 @@ begin
   Vista := 0;
   Trazas := TObjectList.Create(True);
   Sistema := TSistemaTrazas.Create;
+  SistemaRuta := '';
   Breakpoints := TObjectList.Create(True);
 
   Editor := CrearEditor(AOwner);
@@ -173,6 +178,80 @@ begin
         end;
       Trazas.Delete(i);
     end;
+end;
+
+{ Ruta del fichero de configuracion de la traza (.pt) asociado a un fuente. }
+function TDocumento.RutaSistemaDe(const AP: string): string;
+begin
+  if AP = '' then Exit('');
+  Result := IncludeTrailingPathDelimiter(ExtractFileDir(AP)) +
+    ChangeFileExt(ExtractFileName(AP), 'pt');
+end;
+
+{ Carga el sistema de trazas desde su fichero .pt (si existe). }
+procedure TDocumento.CargarSistema;
+var
+  ini: TIniFile;
+  ruta: string;
+begin
+  if Sistema = nil then Sistema := TSistemaTrazas.Create;
+  if SistemaRuta = '' then Exit;
+  ruta := SistemaRuta;
+  if not FileExists(ruta) then Exit;
+  ini := TIniFile.Create(ruta);
+  try
+    Sistema.Creado := ini.ReadInteger('Trazas', 'Creado', 0) = 1;
+    Sistema.Activo := ini.ReadInteger('Trazas', 'Activo', 1) = 1;
+    Sistema.Texto := ini.ReadString('Trazas', 'Texto', '');
+    Sistema.Variable := ini.ReadString('Trazas', 'Variable', '');
+    Sistema.Valor := ini.ReadInteger('Trazas', 'Valor', 1);
+    Sistema.Nivel := TNivelTraza(ini.ReadInteger('Trazas', 'Nivel', Ord(ntInfo)));
+    Sistema.IncluirFechaHora := ini.ReadInteger('Trazas', 'FechaHora', 1) = 1;
+    Sistema.IncluirProc := ini.ReadInteger('Trazas', 'Proc', 1) = 1;
+  finally
+    ini.Free;
+  end;
+end;
+
+{ Guarda el sistema de trazas en su fichero .pt y crea el fichero de
+  documentacion asociado (.doc) si todavia no existia. }
+procedure TDocumento.GuardarSistema;
+var
+  ini: TIniFile;
+  rutaDoc: string;
+  doc: TStringList;
+begin
+  if Sistema = nil then Sistema := TSistemaTrazas.Create;
+  if SistemaRuta = '' then Exit;
+  ForceDirectories(IncludeTrailingPathDelimiter(ExtractFileDir(SistemaRuta)));
+  ini := TIniFile.Create(SistemaRuta);
+  try
+    ini.WriteInteger('Trazas', 'Creado', Ord(Sistema.Creado));
+    ini.WriteInteger('Trazas', 'Activo', Ord(Sistema.Activo));
+    ini.WriteString('Trazas', 'Texto', Sistema.Texto);
+    ini.WriteString('Trazas', 'Variable', Sistema.Variable);
+    ini.WriteInteger('Trazas', 'Valor', Sistema.Valor);
+    ini.WriteInteger('Trazas', 'Nivel', Ord(Sistema.Nivel));
+    ini.WriteInteger('Trazas', 'FechaHora', Ord(Sistema.IncluirFechaHora));
+    ini.WriteInteger('Trazas', 'Proc', Ord(Sistema.IncluirProc));
+  finally
+    ini.Free;
+  end;
+  rutaDoc := SistemaRuta;
+  ChangeFileExt(rutaDoc, 'doc');
+  if not FileExists(rutaDoc) then
+  begin
+    doc := TStringList.Create;
+    try
+      doc.Text :=
+        'Documentacion del sistema de trazas - ' + Nombre + #13#10 +
+        'Configuracion: ' + SistemaRuta + #13#10 +
+        'Niveles: INFO, ADVERTENCIA, ERROR, CRITICO' + #13#10;
+      doc.SaveToFile(rutaDoc);
+    finally
+      doc.Free;
+    end;
+  end;
 end;
 
 { Las marcas del editor se mueven solas al insertar/borrar lineas, pero la
