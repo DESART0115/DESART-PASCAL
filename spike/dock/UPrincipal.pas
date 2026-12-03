@@ -1746,6 +1746,7 @@ begin
     SincronizarFormulario;
     ActualizarUnidad;
     ActualizarNavegacion;
+    RefrescarMarcasDocumento(d);
     if (FEstado <> nil) and (FEditor <> nil) then EditorStatus(FEditor, []);
   finally
     FCambiandoDoc := False;

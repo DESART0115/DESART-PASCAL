@@ -193,6 +193,11 @@ procedure TDocumento.CargarSistema;
 var
   ini: TIniFile;
   ruta: string;
+  ntr, nbr, i: Integer;
+  s: string;
+  p: Integer;
+  t: TTrazapunto;
+  b: TBreakpoint;
 begin
   if Sistema = nil then Sistema := TSistemaTrazas.Create;
   if SistemaRuta = '' then Exit;
@@ -208,6 +213,30 @@ begin
     Sistema.Nivel := TNivelTraza(ini.ReadInteger('Trazas', 'Nivel', Ord(ntInfo)));
     Sistema.IncluirFechaHora := ini.ReadInteger('Trazas', 'FechaHora', 1) = 1;
     Sistema.IncluirProc := ini.ReadInteger('Trazas', 'Proc', 1) = 1;
+    ntr := ini.ReadInteger('Marcas', 'TrazaCount', 0);
+    for i := 0 to ntr - 1 do
+    begin
+      s := ini.ReadString('Marcas', 'Traza' + IntToStr(i), '');
+      p := Pos('|', s);
+      if (p > 0) then
+      begin
+        t := TTrazapunto.Create(StrToInt(Trim(Copy(s, 1, p - 1))));
+        t.Activa := StrToBoolDef(Trim(Copy(s, p + 1, MaxInt)), True);
+        Trazas.Add(t);
+      end;
+    end;
+    nbr := ini.ReadInteger('Breaks', 'BreakCount', 0);
+    for i := 0 to nbr - 1 do
+    begin
+      s := ini.ReadString('Breaks', 'Break' + IntToStr(i), '');
+      p := Pos('|', s);
+      if (p > 0) then
+      begin
+        b := TBreakpoint.Create(StrToInt(Trim(Copy(s, 1, p - 1))));
+        b.Activo := StrToBoolDef(Trim(Copy(s, p + 1, MaxInt)), True);
+        Breakpoints.Add(b);
+      end;
+    end;
   finally
     ini.Free;
   end;
@@ -220,6 +249,7 @@ var
   ini: TIniFile;
   rutaDoc: string;
   doc: TStringList;
+  i: Integer;
 begin
   if Sistema = nil then Sistema := TSistemaTrazas.Create;
   if SistemaRuta = '' then Exit;
@@ -234,6 +264,14 @@ begin
     ini.WriteInteger('Trazas', 'Nivel', Ord(Sistema.Nivel));
     ini.WriteInteger('Trazas', 'FechaHora', Ord(Sistema.IncluirFechaHora));
     ini.WriteInteger('Trazas', 'Proc', Ord(Sistema.IncluirProc));
+    ini.WriteInteger('Marcas', 'TrazaCount', Trazas.Count);
+    for i := 0 to Trazas.Count - 1 do
+      ini.WriteString('Marcas', 'Traza' + IntToStr(i),
+        IntToStr(TTrazapunto(Trazas[i]).Linea) + '|' + BoolToStr(TTrazapunto(Trazas[i]).Activa));
+    ini.WriteInteger('Breaks', 'BreakCount', Breakpoints.Count);
+    for i := 0 to Breakpoints.Count - 1 do
+      ini.WriteString('Breaks', 'Break' + IntToStr(i),
+        IntToStr(TBreakpoint(Breakpoints[i]).Linea) + '|' + BoolToStr(TBreakpoint(Breakpoints[i]).Activo));
   finally
     ini.Free;
   end;
