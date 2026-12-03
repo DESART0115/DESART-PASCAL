@@ -2653,6 +2653,7 @@ begin
     try
       Text := InstrumentarFuente(FEditor.Lines.Text, DocumentoActual);
       SaveToFile(fuente);
+      SaveToFile(IncludeTrailingPathDelimiter(FDirProyecto) + 'proyecto_instrumentado.pas');
     finally
       Free;
     end;
