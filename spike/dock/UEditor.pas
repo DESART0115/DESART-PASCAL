@@ -21,15 +21,140 @@ unit UEditor;
 interface
 
 uses
-  Classes, SysUtils, Graphics, SynEdit, SynGutterLineNumber, SynHighlighterPas, UTema;
+  Classes, SysUtils, Graphics, SynEdit, SynEditMarks, SynGutterBase,
+  SynGutterLineNumber, SynHighlighterPas, UTema;
+
+type
+  TTipoMarca = (tmBreakpoint, tmTraza);
+
+  { Marca propia de Desart: punto de ruptura o traza. }
+  TMarcaDesart = class(TSynEditMark)
+  public
+    Tipo: TTipoMarca;
+  end;
+
+  { Columna del gutter que dibuja los puntos de ruptura y las trazas. }
+  TSynGutterTrazas = class(TSynGutterPartBase)
+  protected
+    function PreferedWidth: Integer; override;
+    procedure Paint(Canvas: TCanvas; AClip: TRect; FirstLine, LastLine: Integer); override;
+  end;
 
 function CrearEditor(AOwner: TComponent): TSynEdit;
 procedure AplicarTemaEditor(E: TSynEdit);
 procedure AlinearComentarios(E: TSynEdit);
+procedure AgregarMarca(E: TSynEdit; ALinea: Integer; ATipo: TTipoMarca);
+procedure LimpiarMarcas(E: TSynEdit);
 function TextoDemo: string;
 function TextoNuevo: string;
 
 implementation
+
+{ TSynGutterTrazas }
+
+function TSynGutterTrazas.PreferedWidth: Integer;
+begin
+  Result := 16;
+end;
+
+procedure TSynGutterTrazas.Paint(Canvas: TCanvas; AClip: TRect;
+  FirstLine, LastLine: Integer);
+var
+  i, j, idx, linea, y, alto, ancho, top: Integer;
+  E: TSynEdit;
+  m: TSynEditMark;
+  tipo: TTipoMarca;
+  hay: Boolean;
+  r: TRect;
+  s: string;
+begin
+  if not Visible then Exit;
+  E := TSynEdit(SynEdit);
+  if E = nil then Exit;
+
+  Canvas.Brush.Style := bsSolid;
+  Canvas.Brush.Color := E.Gutter.Color;
+  Canvas.FillRect(AClip);
+  alto := E.LineHeight;
+  ancho := AClip.Right - AClip.Left;
+  top := GutterArea.TextArea.TopLine - 1;
+
+  for i := FirstLine to LastLine do
+  begin
+    idx := top + i;
+    linea := idx + 1;
+    if (linea < 1) or (linea > E.Lines.Count) then Continue;
+    hay := False;
+    tipo := tmTraza;
+    for j := 0 to E.Marks.Count - 1 do
+    begin
+      m := E.Marks[j];
+      if m.Visible and (m is TMarcaDesart) and (m.Line = linea) then
+      begin
+        hay := True;
+        tipo := TMarcaDesart(m).Tipo;
+        Break;
+      end;
+    end;
+    if not hay then Continue;
+
+    y := AClip.Top + (i - FirstLine) * alto;
+    r := Rect(AClip.Left + 1, y + 1, AClip.Left + ancho - 1, y + alto - 1);
+    Canvas.Font.Name := 'Segoe UI';
+    Canvas.Font.Size := 8;
+    Canvas.Font.Style := [fsBold];
+    if tipo = tmBreakpoint then
+    begin
+      Canvas.Brush.Color := clRed;
+      Canvas.Pen.Color := clRed;
+      Canvas.Font.Color := clWhite;
+      s := '?';
+    end
+    else
+    begin
+      Canvas.Brush.Color := clNavy;
+      Canvas.Pen.Color := clNavy;
+      Canvas.Font.Color := clYellow;
+      s := 'T';
+    end;
+    Canvas.Brush.Style := bsSolid;
+    Canvas.Rectangle(r);
+    Canvas.Brush.Style := bsClear;
+    Canvas.TextOut(r.Left + (ancho - Canvas.TextWidth(s)) div 2,
+      y + (alto - Canvas.TextHeight(s)) div 2, s);
+  end;
+  Canvas.Brush.Style := bsSolid;
+end;
+
+procedure AgregarMarca(E: TSynEdit; ALinea: Integer; ATipo: TTipoMarca);
+var
+  m: TMarcaDesart;
+begin
+  if (E = nil) or (ALinea < 1) then Exit;
+  m := TMarcaDesart.Create(E);
+  m.Line := ALinea;
+  m.Visible := True;
+  m.Tipo := ATipo;
+  E.Marks.Add(m);
+  E.InvalidateGutter;
+end;
+
+procedure LimpiarMarcas(E: TSynEdit);
+var
+  i: Integer;
+  m: TSynEditMark;
+begin
+  if E = nil then Exit;
+  for i := E.Marks.Count - 1 downto 0 do
+  begin
+    m := E.Marks[i];
+    if m is TMarcaDesart then
+      m.Free;
+  end;
+  E.InvalidateGutter;
+end;
+
+
 
 function CrearEditor(AOwner: TComponent): TSynEdit;
 var
@@ -40,14 +165,23 @@ begin
   Result.Font.Size := 10;
   Result.TabWidth := 4;
   Result.Gutter.Visible := True;
-  Result.Gutter.MarksPart.Visible := True;
-  Result.Gutter.MarksPart.Width := 14;
   p := Result.Gutter.LineNumberPart;
   if Assigned(p) then
   begin
     p.DigitCount := 3;
     p.AutoSize := True;
     p.LeadingZeros := False;
+  end;
+  { El gutter propio dibuja ? (rojo) y T (azul marino) al lado del numero. }
+  if Result.Gutter.MarksPart <> nil then Result.Gutter.MarksPart.Visible := False;
+  if Result.Gutter.ChangesPart <> nil then Result.Gutter.ChangesPart.Visible := False;
+  if Result.Gutter.SeparatorPart <> nil then Result.Gutter.SeparatorPart.Visible := False;
+  if Result.Gutter.CodeFoldPart <> nil then Result.Gutter.CodeFoldPart.Visible := False;
+  with TSynGutterTrazas.Create(Result.Gutter.Parts) do
+  begin
+    Visible := True;
+    AutoSize := False;
+    Width := 16;
   end;
   Result.Highlighter := TSynPasSyn.Create(Result);
   AplicarTemaEditor(Result);

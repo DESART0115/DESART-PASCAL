@@ -21,23 +21,11 @@ unit UDocumento;
 interface
 
 uses
-  Classes, SysUtils, Types, Contnrs, SynEdit, UWidgets, UEditor;
+  Classes, SysUtils, Types, Contnrs, SynEdit, UWidgets, UEditor, UTraza;
 
 type
-  TTrazapunto = class
-  public
-    Linea: Integer;       { línea 1-based en el editor }
-    Activa: Boolean;
-    Expresion: string;    { expresiones/valores a mostrar, ej: i, nombre }
-    ContadorId: string;   { id del contador, ej: bucle1 }
-    CadaN: Integer;       { 0 o 1 = siempre; >1 = cada N pases }
-    IncluirHora: Boolean;
-    IncluirFecha: Boolean;
-    IncluirProc: Boolean; { incluir nombre de función/procedure }
-  end;
-
   { Un archivo abierto en la IDE. Cada documento tiene su propio editor y,
-    opcionalmente, su propio formulario de dise��o. }
+    opcionalmente, su propio formulario de diseno. }
   TDocumento = class
   public
     Archivo: string;      { ruta completa; vacia si no se ha guardado }
@@ -47,11 +35,16 @@ type
     Editor: TSynEdit;
     Hoja: THojaDiseno;    { nil si el documento no tiene formulario }
     Trazas: TObjectList;  { de TTrazapunto }
+    Breakpoints: TObjectList; { de TBreakpoint }
     constructor Create(AOwner: TComponent; const ATexto, ANombre: string;
       AConForm: Boolean; const ARect: TRect);
     destructor Destroy; override;
     function NombreMostrar: string;
     function TrazaEnLinea(ALinea: Integer): TTrazapunto;
+    function TieneTraza(ALinea: Integer): Boolean;
+    function TieneBreakpoint(ALinea: Integer): Boolean;
+    procedure AlternarBreakpoint(ALinea: Integer);
+    procedure QuitarTrazas(ALinea: Integer);
   end;
 
 implementation
@@ -62,10 +55,11 @@ begin
   inherited Create;
   Archivo := '';
   Nombre := ANombre;
-  if Nombre = '' then Nombre := 'Sin t��tulo';
+  if Nombre = '' then Nombre := 'Sin titulo';
   Modificado := False;
   Vista := 0;
   Trazas := TObjectList.Create(True);
+  Breakpoints := TObjectList.Create(True);
 
   Editor := CrearEditor(AOwner);
   Editor.Lines.Text := ATexto;
@@ -83,6 +77,7 @@ end;
 destructor TDocumento.Destroy;
 begin
   Trazas.Free;
+  Breakpoints.Free;
   if Editor <> nil then
   begin
     Editor.OnChange := nil;
@@ -96,7 +91,7 @@ end;
 function TDocumento.NombreMostrar: string;
 begin
   Result := Nombre;
-  if Result = '' then Result := 'Sin t��tulo';
+  if Result = '' then Result := 'Sin titulo';
   if Modificado then Result := Result + ' *';
 end;
 
@@ -112,6 +107,49 @@ begin
     t := TTrazapunto(Trazas[i]);
     if t.Linea = ALinea then begin Result := t; Exit; end;
   end;
+end;
+
+function TDocumento.TieneTraza(ALinea: Integer): Boolean;
+begin
+  Result := TrazaEnLinea(ALinea) <> nil;
+end;
+
+function TDocumento.TieneBreakpoint(ALinea: Integer): Boolean;
+var
+  i: Integer;
+begin
+  Result := False;
+  if Breakpoints = nil then Exit;
+  for i := 0 to Breakpoints.Count - 1 do
+    if TBreakpoint(Breakpoints[i]).Linea = ALinea then
+    begin
+      Result := True;
+      Exit;
+    end;
+end;
+
+procedure TDocumento.AlternarBreakpoint(ALinea: Integer);
+var
+  i: Integer;
+begin
+  if Breakpoints = nil then Exit;
+  for i := 0 to Breakpoints.Count - 1 do
+    if TBreakpoint(Breakpoints[i]).Linea = ALinea then
+    begin
+      Breakpoints.Delete(i);
+      Exit;
+    end;
+  Breakpoints.Add(TBreakpoint.Create(ALinea));
+end;
+
+procedure TDocumento.QuitarTrazas(ALinea: Integer);
+var
+  i: Integer;
+begin
+  if Trazas = nil then Exit;
+  for i := Trazas.Count - 1 downto 0 do
+    if TTrazapunto(Trazas[i]).Linea = ALinea then
+      Trazas.Delete(i);
 end;
 
 end.
