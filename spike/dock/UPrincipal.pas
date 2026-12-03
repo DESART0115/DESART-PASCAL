@@ -73,6 +73,7 @@ type
     FMenuLinea: Integer;
     FCompilado: Boolean;
     FModoBuild: Integer;
+  FDepurar: Boolean;
     FArchivo: string;
     FModificado: Boolean;
     FPanelColoc: TPanel;
@@ -2642,6 +2643,7 @@ begin
   Result := False;
   FCompilado := False;
   if FEditor = nil then Exit;
+  if FDepurar then FModoBuild := 0;
   if DocumentoActual <> nil then DocumentoActual.SincronizarTrazas;
   ForceDirectories(FDirProyecto);
   fuente := IncludeTrailingPathDelimiter(FDirProyecto) + 'proyecto.pas';
@@ -2724,12 +2726,26 @@ begin
 end;
 
 procedure TFormPrincipal.DoEjecutar(Sender: TObject);
+var
+  i: Integer;
 begin
   if FProc <> nil then
   begin
     EscribirConsola('Ya hay un proceso en ejecución.');
     Exit;
   end;
+  FDepurar := False;
+  if (DocumentoActual <> nil) and (DocumentoActual.Breakpoints <> nil) then
+  begin
+    for i := 0 to DocumentoActual.Breakpoints.Count - 1 do
+      if TBreakpoint(DocumentoActual.Breakpoints[i]).Activo then
+      begin
+        FDepurar := True;
+        Break;
+      end;
+  end;
+  if FDepurar then
+    EscribirConsola('Modo depuracion activo (breakpoints detectados).');
   if not CompilarProyecto then Exit;
   EscribirConsola('Ejecutando: ' + FExeSalida);
   FProc := TProcess.Create(nil);
