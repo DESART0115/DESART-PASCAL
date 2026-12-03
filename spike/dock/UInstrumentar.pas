@@ -253,6 +253,7 @@ begin
     necesitaSysUtils := Sistema.IncluirFechaHora;
     necesitaExcepcion := (Sistema.Nivel = ntError) or (Sistema.Nivel = ntCritico);
     if necesitaExcepcion then necesitaSysUtils := True;
+    if Sistema.Variable <> '' then necesitaSysUtils := True;
 
     if necesitaSysUtils then
     begin
@@ -370,6 +371,8 @@ begin
         end;
         if necesitaExcepcion then
           salida.Add('function __dt_ExceptionText: string; forward;');
+        if Sistema.Variable <> '' then
+          salida.Add('function __dt_Fmt(const V: Double): string; forward;');
       end;
 
       if i = mainBegin then
@@ -382,6 +385,14 @@ begin
           salida.Add('    Result := ExceptObject.ClassName + '': '' + Exception(ExceptObject).Message');
           salida.Add('  else');
           salida.Add('    Result := ''sin excepcion'';');
+          salida.Add('end;');
+        end;
+        if Sistema.Variable <> '' then
+        begin
+          salida.Add('function __dt_Fmt(const V: Double): string;');
+          salida.Add('begin');
+          salida.Add('  Result := Format(' + QuotedStr('%f') + ', [V]);');
+          salida.Add('  Result := StringReplace(Result, ' + QuotedStr(',') + ', ' + QuotedStr('.') + ', [rfReplaceAll]);');
           salida.Add('end;');
         end;
       end;
@@ -427,12 +438,12 @@ begin
                 args := args + ', ' + QuotedStr(': ');
             end;
             if nvars = 1 then
-              args := args + ', ' + vars[0]
+              args := args + ', ' + '__dt_Fmt(' + vars[0] + ')'
             else
               for q := 0 to nvars - 1 do
               begin
                 if q > 0 then args := args + ', ' + QuotedStr(' | ');
-                args := args + ', ' + QuotedStr(vars[q] + '=') + ', ' + vars[q];
+                args := args + ', ' + QuotedStr(vars[q] + '=') + ', ' + '__dt_Fmt(' + vars[q] + ')';
               end;
           end;
 
