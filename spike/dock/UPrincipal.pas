@@ -75,6 +75,7 @@ type
     FModoBuild: Integer;
   FDepurar: Boolean;
     FMapaLineas: TStringList;
+    FLineaDebug: Integer;
     FArchivo: string;
     FModificado: Boolean;
     FPanelColoc: TPanel;
@@ -340,6 +341,7 @@ begin
   Constraints.MinWidth := 760;
   Constraints.MinHeight := 520;
   FMapaLineas := TStringList.Create;
+  FLineaDebug := 0;
 
   Construir;
   CrearMenu;
@@ -1735,6 +1737,7 @@ begin
   else
     FDoc := 0;
 
+  FLineaDebug := 0;
   FCambiandoDoc := True;
   try
     if (FPestArchivos <> nil) and (FPestArchivos.Indice <> Index) then
@@ -2734,6 +2737,14 @@ begin
     begin
       if hit > 0 then
       begin
+        FLineaDebug := hit;
+        if FEditor <> nil then
+        begin
+          FEditor.CaretY := hit;
+          FEditor.CaretX := 1;
+          FEditor.EnsureCursorPosVisible;
+          FEditor.Invalidate;
+        end;
         EscribirConsola('Breakpoint alcanzado en la linea ' + IntToStr(hit) + '.');
         FEstado.Poner(4, 'Detalles: breakpoint linea ' + IntToStr(hit) + ' alcanzado');
         Result := True;
@@ -2895,6 +2906,8 @@ begin
     EscribirConsola('Ya hay un proceso en ejecución.');
     Exit;
   end;
+  FLineaDebug := 0;
+  if FEditor <> nil then FEditor.Invalidate;
   FDepurar := False;
   if (DocumentoActual <> nil) and (DocumentoActual.Breakpoints <> nil) then
   begin
@@ -3073,6 +3086,13 @@ var
 begin
   d := DocumentoActual;
   if d = nil then Exit;
+  if (Sender = FEditor) and (FLineaDebug > 0) and (Line = FLineaDebug) then
+  begin
+    Special := True;
+    FG := clBlack;
+    BG := TColor($0050C8FF);
+    Exit;
+  end;
   t := d.TrazaEnLinea(Line);
   // marcador en gutter; sin resaltar línea de código
   if (t <> nil) and t.Activa then
