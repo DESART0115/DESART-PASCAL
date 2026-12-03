@@ -2605,6 +2605,7 @@ begin
   Result := False;
   FCompilado := False;
   if FEditor = nil then Exit;
+  if DocumentoActual <> nil then DocumentoActual.SincronizarTrazas;
   ForceDirectories(FDirProyecto);
   fuente := IncludeTrailingPathDelimiter(FDirProyecto) + 'proyecto.pas';
   if (DocumentoActual <> nil) and (DocumentoActual.Trazas <> nil) and
@@ -3250,13 +3251,14 @@ var
   i: Integer;
 begin
   if (d = nil) or (d.Editor = nil) then Exit;
+  d.SincronizarTrazas;
   LimpiarMarcas(d.Editor);
   for i := 0 to d.Breakpoints.Count - 1 do
     if TBreakpoint(d.Breakpoints[i]).Activo then
       AgregarMarca(d.Editor, TBreakpoint(d.Breakpoints[i]).Linea, tmBreakpoint);
   for i := 0 to d.Trazas.Count - 1 do
     if TTrazapunto(d.Trazas[i]).Activa then
-      AgregarMarca(d.Editor, TTrazapunto(d.Trazas[i]).Linea, tmTraza);
+      AgregarMarca(d.Editor, TTrazapunto(d.Trazas[i]).Linea, tmTraza, d.Trazas[i]);
   d.Editor.InvalidateGutter;
 end;
 
@@ -3301,6 +3303,7 @@ var
 begin
   d := DocumentoActual;
   if (d = nil) or (FMenuLinea < 1) then Exit;
+  d.SincronizarTrazas;
   { Si aun no existe la configuracion unica, se crea primero. }
   if (not d.Sistema.Creado) then
     if not MostrarSistemaTrazas(FMenuLinea) then Exit;
@@ -3315,6 +3318,7 @@ var
 begin
   d := DocumentoActual;
   if (d = nil) or (FMenuLinea < 1) then Exit;
+  d.SincronizarTrazas;
   d.QuitarTrazas(FMenuLinea);
   RefrescarMarcasDocumento(d);
   FEstado.Poner(4, 'Detalles: traza quitada en linea ' + IntToStr(FMenuLinea));

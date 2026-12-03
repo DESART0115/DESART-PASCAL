@@ -31,6 +31,7 @@ type
   TMarcaDesart = class(TSynEditMark)
   public
     Tipo: TTipoMarca;
+    Dato: TObject;  { objeto asociado (por ejemplo, el TTrazapunto) }
   end;
 
   { Columna del gutter que dibuja los puntos de ruptura y las trazas. }
@@ -43,7 +44,8 @@ type
 function CrearEditor(AOwner: TComponent): TSynEdit;
 procedure AplicarTemaEditor(E: TSynEdit);
 procedure AlinearComentarios(E: TSynEdit);
-procedure AgregarMarca(E: TSynEdit; ALinea: Integer; ATipo: TTipoMarca);
+function AgregarMarca(E: TSynEdit; ALinea: Integer; ATipo: TTipoMarca;
+  ADato: TObject = nil): TMarcaDesart;
 procedure LimpiarMarcas(E: TSynEdit);
 function TextoDemo: string;
 function TextoNuevo: string;
@@ -126,17 +128,21 @@ begin
   Canvas.Brush.Style := bsSolid;
 end;
 
-procedure AgregarMarca(E: TSynEdit; ALinea: Integer; ATipo: TTipoMarca);
+function AgregarMarca(E: TSynEdit; ALinea: Integer; ATipo: TTipoMarca;
+  ADato: TObject = nil): TMarcaDesart;
 var
   m: TMarcaDesart;
 begin
+  Result := nil;
   if (E = nil) or (ALinea < 1) then Exit;
   m := TMarcaDesart.Create(E);
   m.Line := ALinea;
   m.Visible := True;
   m.Tipo := ATipo;
+  m.Dato := ADato;
   E.Marks.Add(m);
   E.InvalidateGutter;
+  Result := m;
 end;
 
 procedure LimpiarMarcas(E: TSynEdit);

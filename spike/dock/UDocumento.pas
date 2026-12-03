@@ -21,7 +21,7 @@ unit UDocumento;
 interface
 
 uses
-  Classes, SysUtils, Types, Contnrs, SynEdit, UWidgets, UEditor, UTraza;
+  Classes, SysUtils, Types, Contnrs, SynEdit, SynEditMarks, UWidgets, UEditor, UTraza;
 
 type
   { Un archivo abierto en la IDE. Cada documento tiene su propio editor y,
@@ -47,6 +47,7 @@ type
     procedure AlternarBreakpoint(ALinea: Integer);
     procedure AgregarTraza(ALinea: Integer);
     procedure QuitarTrazas(ALinea: Integer);
+    procedure SincronizarTrazas;
   end;
 
 implementation
@@ -155,12 +156,41 @@ end;
 
 procedure TDocumento.QuitarTrazas(ALinea: Integer);
 var
-  i: Integer;
+  i, k: Integer;
+  m: TSynEditMark;
 begin
   if Trazas = nil then Exit;
   for i := Trazas.Count - 1 downto 0 do
     if TTrazapunto(Trazas[i]).Linea = ALinea then
+    begin
+      { Evitar que una marca quede apuntando a un objeto ya liberado. }
+      if Editor <> nil then
+        for k := 0 to Editor.Marks.Count - 1 do
+        begin
+          m := Editor.Marks[k];
+          if (m is TMarcaDesart) and (TMarcaDesart(m).Dato = Trazas[i]) then
+            TMarcaDesart(m).Dato := nil;
+        end;
       Trazas.Delete(i);
+    end;
+end;
+
+{ Las marcas del editor se mueven solas al insertar/borrar lineas, pero la
+  lista Trazas guarda numeros fijos. Esto vuelve a leer la linea real de cada
+  marca (asociada por Dato) antes de instrumentar o editar. }
+procedure TDocumento.SincronizarTrazas;
+var
+  i: Integer;
+  m: TSynEditMark;
+begin
+  if (Editor = nil) or (Trazas = nil) then Exit;
+  for i := 0 to Editor.Marks.Count - 1 do
+  begin
+    m := Editor.Marks[i];
+    if (m is TMarcaDesart) and (TMarcaDesart(m).Tipo = tmTraza) and
+       (TMarcaDesart(m).Dato is TTrazapunto) then
+      TTrazapunto(TMarcaDesart(m).Dato).Linea := m.Line;
+  end;
 end;
 
 end.
