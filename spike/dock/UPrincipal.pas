@@ -1,4 +1,4 @@
-﻿{ Desart Pascal IDE
+{ Desart Pascal IDE
   Copyright (C) 2026 DESART0115
 
   This program is free software: you can redistribute it and/or modify
@@ -124,6 +124,9 @@ type
     FSpinLinea: TSpinEdit;
     FPropLbl: array[0..5] of TLabel;
     FPropEdt: array[0..1] of TEdit;
+    FPropLblTexto: TLabel;
+    FPropEdtTexto: TEdit;
+    FPropChkMarcado: TCheckBox;
     FPropSpin: array[2..5] of TSpinEdit;
     FEditor: TSynEdit;
     FHoja: THojaDiseno;
@@ -669,10 +672,13 @@ begin
   FPropLbl[5] := TLabel.Create(Self); FPropLbl[5].Parent := FBarraSub; FPropLbl[5].Caption := 'Alto';
   FPropEdt[0] := TEdit.Create(Self); FPropEdt[0].Parent := FBarraSub; FPropEdt[0].Text := 'Formulario1'; FPropEdt[0].OnChange := DoPropChange;
   FPropEdt[1] := TEdit.Create(Self); FPropEdt[1].Parent := FBarraSub; FPropEdt[1].Text := 'Formulario1'; FPropEdt[1].OnChange := DoPropChange;
-  FPropSpin[2] := TSpinEdit.Create(Self); FPropSpin[2].Parent := FBarraSub; FPropSpin[2].MinValue := -9999; FPropSpin[2].MaxValue := 9999; FPropSpin[2].Value := 0; FPropSpin[2].OnKeyDown := DoSpinEnter;
-  FPropSpin[3] := TSpinEdit.Create(Self); FPropSpin[3].Parent := FBarraSub; FPropSpin[3].MinValue := -9999; FPropSpin[3].MaxValue := 9999; FPropSpin[3].Value := 0; FPropSpin[3].OnKeyDown := DoSpinEnter;
-  FPropSpin[4] := TSpinEdit.Create(Self); FPropSpin[4].Parent := FBarraSub; FPropSpin[4].MinValue := 0; FPropSpin[4].MaxValue := 9999; FPropSpin[4].Value := 400; FPropSpin[4].OnKeyDown := DoSpinEnter;
-  FPropSpin[5] := TSpinEdit.Create(Self); FPropSpin[5].Parent := FBarraSub; FPropSpin[5].MinValue := 0; FPropSpin[5].MaxValue := 9999; FPropSpin[5].Value := 300; FPropSpin[5].OnKeyDown := DoSpinEnter;
+  FPropSpin[2] := TSpinEdit.Create(Self); FPropSpin[2].Parent := FBarraSub; FPropSpin[2].MinValue := -9999; FPropSpin[2].MaxValue := 9999; FPropSpin[2].Value := 0; FPropSpin[2].OnKeyDown := DoSpinEnter; FPropSpin[2].OnChange := DoPropChange;
+  FPropSpin[3] := TSpinEdit.Create(Self); FPropSpin[3].Parent := FBarraSub; FPropSpin[3].MinValue := -9999; FPropSpin[3].MaxValue := 9999; FPropSpin[3].Value := 0; FPropSpin[3].OnKeyDown := DoSpinEnter; FPropSpin[3].OnChange := DoPropChange;
+  FPropSpin[4] := TSpinEdit.Create(Self); FPropSpin[4].Parent := FBarraSub; FPropSpin[4].MinValue := 0; FPropSpin[4].MaxValue := 9999; FPropSpin[4].Value := 400; FPropSpin[4].OnKeyDown := DoSpinEnter; FPropSpin[4].OnChange := DoPropChange;
+  FPropSpin[5] := TSpinEdit.Create(Self); FPropSpin[5].Parent := FBarraSub; FPropSpin[5].MinValue := 0; FPropSpin[5].MaxValue := 9999; FPropSpin[5].Value := 300; FPropSpin[5].OnKeyDown := DoSpinEnter; FPropSpin[5].OnChange := DoPropChange;
+  FPropLblTexto := TLabel.Create(Self); FPropLblTexto.Parent := FBarraSub; FPropLblTexto.Caption := 'Texto';
+  FPropEdtTexto := TEdit.Create(Self); FPropEdtTexto.Parent := FBarraSub; FPropEdtTexto.Text := ''; FPropEdtTexto.OnChange := DoPropChange;
+  FPropChkMarcado := TCheckBox.Create(Self); FPropChkMarcado.Parent := FBarraSub; FPropChkMarcado.Caption := 'Marcado'; FPropChkMarcado.OnClick := DoPropChange;
   FChkFormCentrado := TCheckBox.Create(Self); FChkFormCentrado.Parent := FBarraDoc; FChkFormCentrado.Caption := 'Centrado'; FChkFormCentrado.Checked := True; FChkFormCentrado.OnClick := DoCentradoChange;
 
   FArea := TPanel.Create(Self);
@@ -1567,6 +1573,9 @@ begin
   FPropSpin[4].SetBounds(552, 3, 52, 24);
   FPropLbl[5].SetBounds(610, 7, 28, 18);
   FPropSpin[5].SetBounds(640, 3, 52, 24);
+  if FPropLblTexto <> nil then FPropLblTexto.SetBounds(700, 7, 34, 18);
+  if FPropEdtTexto <> nil then FPropEdtTexto.SetBounds(736, 4, 120, 22);
+  if FPropChkMarcado <> nil then FPropChkMarcado.SetBounds(864, 6, 70, 18);
   if FChkFormCentrado <> nil then FChkFormCentrado.SetBounds(310, 5, 80, 20);
 
   FBtnsSub[0].SetBounds(FCentro.Width - 8 - 26 - 26, 2, 26, AH_DOC - 4);
@@ -1911,6 +1920,9 @@ begin
   FPropSpin[3].Visible := Index = 1;
   FPropSpin[4].Visible := Index = 1;
   FPropSpin[5].Visible := Index = 1;
+  if FPropLblTexto <> nil then FPropLblTexto.Visible := Index = 1;
+  if FPropEdtTexto <> nil then FPropEdtTexto.Visible := Index = 1;
+  if FPropChkMarcado <> nil then FPropChkMarcado.Visible := Index = 1;
   if FChkFormCentrado <> nil then FChkFormCentrado.Visible := Index = 1;
 
   d := DocumentoActual;
@@ -2138,7 +2150,11 @@ begin
   else if s = 'Panel' then tipo := 'Panel'
   else if s = 'Imagen' then tipo := 'Image'
   else if s = 'Check' then tipo := 'CheckBox'
-  else if s = 'Radio' then tipo := 'RadioButton';
+  else if s = 'Radio' then tipo := 'RadioButton'
+  else if s = 'Combo' then tipo := 'ComboBox'
+  else if s = 'Calendario' then tipo := 'Calendar'
+  else if s = 'Bevel' then tipo := 'Bevel'
+  else if s = 'Memo' then tipo := 'Memo';
   if (tipo <> '') and (FHoja <> nil) then
   begin
     MostrarDocumento(1);
@@ -2194,17 +2210,17 @@ begin
   case FPaletaTabs.Indice of
     0:
       begin
-        S(0,'A','Etiqueta',$FFB070); S(1,'B','Botón',$70B0FF);
-        S(2,'E','Campo',$80D080);    S(3,'L','Lista',$D0A070);
-        S(4,'P','Panel',$C0C0C0);    S(5,'I','Imagen',$D080B0);
-        S(6,'C','Check',$A0D070);    S(7,'R','Radio',$70C0D0);
+        S(0,'A','Etiqueta',$FFB070); S(1,'P','Panel',$C0C0C0);
+        S(2,'E','Campo',$80D080);    S(3,'Cb','Combo',$D0B070);
+        S(4,'L','Lista',$D0A070);    S(5,'K','Check',$A0D070);
+        S(6,'R','Radio',$70C0D0);    S(7,'Bv','Bevel',$B0B0B0);
       end;
     1:
       begin
-        S(0,'M','Memo',$B0A0D0);     S(1,'Cb','Combo',$D0B070);
-        S(2,'G','Group',$A0C0A0);    S(3,'T','Tabs',$C0A070);
-        S(4,'Sp','Split',$90B0C0);   S(5,'Pr','Progress',$70C070);
-        S(6,'Sl','Slider',$C09090);  S(7,'Sn','Spin',$90C0C0);
+        S(0,'Ca','Calendario',$A0D0FF); S(1,'B','Botón',$70B0FF);
+        S(2,'M','Memo',$B0A0D0);        S(3,'G','Group',$A0C0A0);
+        S(4,'T','Tabs',$C0A070);        S(5,'I','Imagen',$D080B0);
+        S(6,'Pr','Progress',$70C070);   S(7,'Sp','Spin',$90C0C0);
       end;
     2:
       begin
@@ -5127,24 +5143,33 @@ begin
   end;
   if (FHoja <> nil) and (FHoja.SelComp = -1) and (FPropSpin[2] <> nil) then
   begin
+    FPropSpin[2].OnChange := nil; FPropSpin[3].OnChange := nil; FPropSpin[4].OnChange := nil; FPropSpin[5].OnChange := nil;
     FPropSpin[2].Value := FColocRect.Left; FPropSpin[3].Value := FColocRect.Top;
     FPropSpin[4].Value := FColocRect.Right - FColocRect.Left; FPropSpin[5].Value := FColocRect.Bottom - FColocRect.Top;
+    FPropSpin[2].OnChange := DoPropChange; FPropSpin[3].OnChange := DoPropChange; FPropSpin[4].OnChange := DoPropChange; FPropSpin[5].OnChange := DoPropChange;
   end;
   if FPanelColoc <> nil then FPanelColoc.Invalidate;
 end;
 
 procedure TFormPrincipal.DoHojaSelChange(Sender: TObject);
 var
-  c: TDesComp; old1, old0: TNotifyEvent;
+  c: TDesComp;
+  old0, old1, oldT, oldM: TNotifyEvent;
 begin
   if (FHoja = nil) or (FPropEdt[0] = nil) then Exit;
   old0 := FPropEdt[0].OnChange; FPropEdt[0].OnChange := nil;
   old1 := FPropEdt[1].OnChange; FPropEdt[1].OnChange := nil;
+  oldT := nil; oldM := nil;
+  if FPropEdtTexto <> nil then begin oldT := FPropEdtTexto.OnChange; FPropEdtTexto.OnChange := nil; end;
+  if FPropChkMarcado <> nil then begin oldM := FPropChkMarcado.OnClick; FPropChkMarcado.OnClick := nil; end;
+  if FPropSpin[2] <> nil then begin FPropSpin[2].OnChange := nil; FPropSpin[3].OnChange := nil; FPropSpin[4].OnChange := nil; FPropSpin[5].OnChange := nil; end;
   if FHoja.SelComp >= 0 then
   begin
     c := FHoja.Comps[FHoja.SelComp];
     FPropEdt[0].Text := c.Nombre;
     FPropEdt[1].Text := c.Caption;
+    if FPropEdtTexto <> nil then FPropEdtTexto.Text := c.Texto;
+    if FPropChkMarcado <> nil then FPropChkMarcado.Checked := c.Marcado;
     if FPropSpin[2] <> nil then
     begin
       FPropSpin[2].Value := c.R.Left; FPropSpin[3].Value := c.R.Top;
@@ -5155,6 +5180,8 @@ begin
   begin
     FPropEdt[0].Text := 'Formulario1';
     FPropEdt[1].Text := FHoja.Titulo;
+    if FPropEdtTexto <> nil then FPropEdtTexto.Text := '';
+    if FPropChkMarcado <> nil then FPropChkMarcado.Checked := False;
     if FPropSpin[2] <> nil then
     begin
       FPropSpin[2].Value := FColocRect.Left; FPropSpin[3].Value := FColocRect.Top;
@@ -5163,6 +5190,9 @@ begin
   end;
   FPropEdt[0].OnChange := old0;
   FPropEdt[1].OnChange := old1;
+  if FPropEdtTexto <> nil then FPropEdtTexto.OnChange := oldT;
+  if FPropChkMarcado <> nil then FPropChkMarcado.OnClick := oldM;
+  if FPropSpin[2] <> nil then begin FPropSpin[2].OnChange := DoPropChange; FPropSpin[3].OnChange := DoPropChange; FPropSpin[4].OnChange := DoPropChange; FPropSpin[5].OnChange := DoPropChange; end;
   FCtxLbl.Visible := (FDoc = 1) and (FHoja <> nil) and (FHoja.SelComp < 0);
 end;
 
@@ -5175,13 +5205,37 @@ begin
     c := FHoja.Comps[FHoja.SelComp];
     if Sender = FPropEdt[0] then c.Nombre := FPropEdt[0].Text;
     if Sender = FPropEdt[1] then c.Caption := FPropEdt[1].Text;
+    if (FPropEdtTexto <> nil) and (Sender = FPropEdtTexto) then c.Texto := FPropEdtTexto.Text;
+    if (FPropChkMarcado <> nil) and (Sender = FPropChkMarcado) then c.Marcado := FPropChkMarcado.Checked;
+    if (Sender = FPropSpin[2]) or (Sender = FPropSpin[3]) or (Sender = FPropSpin[4]) or (Sender = FPropSpin[5]) then
+      c.R := Rect(FPropSpin[2].Value, FPropSpin[3].Value,
+        FPropSpin[2].Value + FPropSpin[4].Value,
+        FPropSpin[3].Value + FPropSpin[5].Value);
     FHoja.Comps[FHoja.SelComp] := c;
     FHoja.Invalidate;
   end
-  else if (Sender = FPropEdt[1]) and (FPropEdt[1] <> nil) then
+  else
   begin
-    FHoja.Titulo := FPropEdt[1].Text;
-    FHoja.Invalidate;
+    if (Sender = FPropEdt[1]) and (FPropEdt[1] <> nil) then
+    begin
+      FHoja.Titulo := FPropEdt[1].Text;
+      FHoja.Invalidate;
+    end;
+    if (Sender = FPropSpin[2]) or (Sender = FPropSpin[3]) or (Sender = FPropSpin[4]) or (Sender = FPropSpin[5]) then
+    begin
+      FColocRect.Left := FPropSpin[2].Value;
+      FColocRect.Top := FPropSpin[3].Value;
+      FColocRect.Right := FColocRect.Left + FPropSpin[4].Value;
+      FColocRect.Bottom := FColocRect.Top + FPropSpin[5].Value;
+      FHoja.FormRect := FColocRect;
+      if FColocSpin[0] <> nil then
+      begin
+        FColocSpin[0].Value := FColocRect.Left; FColocSpin[1].Value := FColocRect.Top;
+        FColocSpin[2].Value := FColocRect.Right - FColocRect.Left; FColocSpin[3].Value := FColocRect.Bottom - FColocRect.Top;
+      end;
+      FHoja.Invalidate;
+      if FPanelColoc <> nil then FPanelColoc.Invalidate;
+    end;
   end;
 end;
 

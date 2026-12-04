@@ -141,8 +141,10 @@ type
   end;
 
   TDesComp = record
-    Tipo, Nombre, Caption: string;
+    Tipo, Nombre, Caption, Texto: string;
     R: TRect; { coords dentro del form, relativas al Ã¡rea cliente del form }
+    Marcado: Boolean;
+    Items: string; { items separados por | }
   end;
 
   { Hoja del disenador }
@@ -775,6 +777,9 @@ begin
   FComps[FCompCount].Tipo := Tipo;
   FComps[FCompCount].Nombre := Nombre;
   FComps[FCompCount].Caption := Caption;
+  FComps[FCompCount].Texto := Caption;
+  FComps[FCompCount].Marcado := False;
+  FComps[FCompCount].Items := '';
   FComps[FCompCount].R := R;
   Result := FCompCount;
   Inc(FCompCount);
@@ -1020,14 +1025,99 @@ begin
                fr.Left + Round(FComps[ci].R.Right*scale),
                fr.Top + 22 + Round(FComps[ci].R.Bottom*scale));
     Canvas.Brush.Style := bsSolid;
-    if FComps[ci].Tipo = 'Button' then Canvas.Brush.Color := TemaActual.PanelAlt
-    else if FComps[ci].Tipo = 'Edit' then Canvas.Brush.Color := clWhite
-    else Canvas.Brush.Color := TemaActual.Panel;
+    Canvas.Pen.Style := psSolid;
     Canvas.Pen.Color := TemaActual.Borde;
-    Canvas.Rectangle(cr);
-    Canvas.Brush.Style := bsClear;
-    Canvas.Font.Color := TemaActual.Texto;
-    Canvas.TextOut(cr.Left + 4, cr.Top + ( (cr.Bottom-cr.Top - Canvas.TextHeight('Ag')) div 2 ), FComps[ci].Caption);
+    if FComps[ci].Tipo = 'Bevel' then
+    begin
+      Canvas.Brush.Style := bsClear;
+      Canvas.Rectangle(cr);
+    end
+    else if FComps[ci].Tipo = 'Label' then
+    begin
+      Canvas.Brush.Style := bsClear;
+      Canvas.Font.Color := TemaActual.Texto;
+      Canvas.TextOut(cr.Left, cr.Top, FComps[ci].Caption);
+    end
+    else if FComps[ci].Tipo = 'Edit' then
+    begin
+      Canvas.Brush.Color := clWhite;
+      Canvas.Rectangle(cr);
+      Canvas.Brush.Style := bsClear;
+      Canvas.Font.Color := clBlack;
+      Canvas.TextOut(cr.Left + 4, cr.Top + ((cr.Bottom-cr.Top - Canvas.TextHeight('Ag')) div 2), FComps[ci].Texto);
+    end
+    else if (FComps[ci].Tipo = 'CheckBox') or (FComps[ci].Tipo = 'RadioButton') then
+    begin
+      Canvas.Brush.Style := bsClear;
+      Canvas.Font.Color := TemaActual.Texto;
+      Canvas.Pen.Color := TemaActual.Borde;
+      if FComps[ci].Tipo = 'CheckBox' then
+        Canvas.Rectangle(Rect(cr.Left, cr.Top + 1, cr.Left + 13, cr.Top + 14))
+      else
+        Canvas.Ellipse(cr.Left, cr.Top + 1, cr.Left + 13, cr.Top + 14);
+      if FComps[ci].Marcado then
+      begin
+        Canvas.Pen.Color := TemaActual.Acento;
+        if FComps[ci].Tipo = 'CheckBox' then
+        begin
+          Canvas.MoveTo(cr.Left + 2, cr.Top + 7); Canvas.LineTo(cr.Left + 5, cr.Top + 11);
+          Canvas.LineTo(cr.Left + 11, cr.Top + 3);
+        end
+        else
+        begin
+          Canvas.Brush.Style := bsSolid;
+          Canvas.Brush.Color := TemaActual.Acento;
+          Canvas.Ellipse(cr.Left + 3, cr.Top + 4, cr.Left + 10, cr.Top + 11);
+          Canvas.Brush.Style := bsClear;
+        end;
+      end;
+      Canvas.Pen.Color := TemaActual.Borde;
+      Canvas.TextOut(cr.Left + 18, cr.Top, FComps[ci].Caption);
+    end
+    else if FComps[ci].Tipo = 'ComboBox' then
+    begin
+      Canvas.Brush.Color := clWhite;
+      Canvas.Rectangle(cr);
+      Canvas.Rectangle(Rect(cr.Right - 18, cr.Top, cr.Right, cr.Bottom));
+      Canvas.Brush.Style := bsClear;
+      Canvas.Font.Color := clBlack;
+      Canvas.TextOut(cr.Left + 4, cr.Top + ((cr.Bottom-cr.Top - Canvas.TextHeight('Ag')) div 2), FComps[ci].Texto);
+      Canvas.MoveTo(cr.Right - 13, cr.Top + (cr.Bottom-cr.Top) div 2 - 1);
+      Canvas.LineTo(cr.Right - 9, cr.Top + (cr.Bottom-cr.Top) div 2 + 3);
+      Canvas.LineTo(cr.Right - 5, cr.Top + (cr.Bottom-cr.Top) div 2 - 1);
+    end
+    else if FComps[ci].Tipo = 'ListBox' then
+    begin
+      Canvas.Brush.Color := clWhite;
+      Canvas.Rectangle(cr);
+      Canvas.Brush.Style := bsClear;
+      Canvas.Font.Color := clBlack;
+      Canvas.TextOut(cr.Left + 4, cr.Top + 3, FComps[ci].Caption);
+    end
+    else if FComps[ci].Tipo = 'Calendar' then
+    begin
+      Canvas.Brush.Color := clWhite;
+      Canvas.Rectangle(cr);
+      Canvas.Brush.Color := TemaActual.PanelAlt;
+      Canvas.Rectangle(Rect(cr.Left, cr.Top, cr.Right, cr.Top + 22));
+      Canvas.Brush.Style := bsClear;
+      Canvas.Font.Color := TemaActual.Texto;
+      Canvas.TextOut(cr.Left + 6, cr.Top + 3, 'Calendario');
+      Canvas.Pen.Color := TemaActual.Borde;
+      Canvas.MoveTo(cr.Left, cr.Top + 44); Canvas.LineTo(cr.Right, cr.Top + 44);
+      Canvas.Font.Color := TemaActual.TextoSuave;
+      Canvas.TextOut(cr.Left + 6, cr.Top + 26, 'Lu Ma Mi Ju Vi Sa Do');
+    end
+    else
+    begin
+      if FComps[ci].Tipo = 'Panel' then Canvas.Brush.Color := TemaActual.PanelAlt
+      else if FComps[ci].Tipo = 'Button' then Canvas.Brush.Color := TemaActual.PanelAlt
+      else Canvas.Brush.Color := TemaActual.Panel;
+      Canvas.Rectangle(cr);
+      Canvas.Brush.Style := bsClear;
+      Canvas.Font.Color := TemaActual.Texto;
+      Canvas.TextOut(cr.Left + 4, cr.Top + ((cr.Bottom-cr.Top - Canvas.TextHeight('Ag')) div 2), FComps[ci].Caption);
+    end;
     Canvas.Brush.Style := bsSolid;
     if ci = FSelComp then
     begin
@@ -1116,7 +1206,10 @@ begin
         else if FCompNuevo = 'CheckBox' then begin cw := 97; ch := 17; end
         else if FCompNuevo = 'RadioButton' then begin cw := 113; ch := 17; end
         else if FCompNuevo = 'ListBox' then begin cw := 121; ch := 97; end
+        else if FCompNuevo = 'ComboBox' then begin cw := 121; ch := 23; end
         else if FCompNuevo = 'Panel' then begin cw := 185; ch := 41; end
+        else if FCompNuevo = 'Bevel' then begin cw := 120; ch := 24; end
+        else if FCompNuevo = 'Calendar' then begin cw := 180; ch := 160; end
         else if FCompNuevo = 'Image' then begin cw := 105; ch := 105; end;
         if px + cw > fw then px := fw - cw;
         if py + ch > fh - 22 then py := fh - 22 - ch;

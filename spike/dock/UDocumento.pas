@@ -193,11 +193,12 @@ procedure TDocumento.CargarSistema;
 var
   ini: TIniFile;
   ruta: string;
-  ntr, nbr, i: Integer;
+  ntr, nbr, i, ncomp, ciComp: Integer;
   s: string;
   p: Integer;
   t: TTrazapunto;
   b: TBreakpoint;
+  cc: TDesComp;
 begin
   if Sistema = nil then Sistema := TSistemaTrazas.Create;
   if SistemaRuta = '' then Exit;
@@ -245,6 +246,26 @@ begin
         ini.ReadInteger('Form', 'Right', Hoja.FormRect.Right),
         ini.ReadInteger('Form', 'Bottom', Hoja.FormRect.Bottom));
       Hoja.Titulo := ini.ReadString('Form', 'Titulo', Hoja.Titulo);
+      ncomp := ini.ReadInteger('Form', 'CompCount', 0);
+      for i := 0 to ncomp - 1 do
+      begin
+        s := ini.ReadString('Comp' + IntToStr(i), 'Tipo', '');
+        if s = '' then Continue;
+        ciComp := Hoja.AgregarComponente(
+          s,
+          ini.ReadString('Comp' + IntToStr(i), 'Nombre', s + IntToStr(i+1)),
+          ini.ReadString('Comp' + IntToStr(i), 'Caption', s),
+          Rect(
+            ini.ReadInteger('Comp' + IntToStr(i), 'Left', 8),
+            ini.ReadInteger('Comp' + IntToStr(i), 'Top', 8),
+            ini.ReadInteger('Comp' + IntToStr(i), 'Right', 80),
+            ini.ReadInteger('Comp' + IntToStr(i), 'Bottom', 30)));
+        cc := Hoja.Comps[ciComp];
+        cc.Texto := ini.ReadString('Comp' + IntToStr(i), 'Texto', cc.Caption);
+        cc.Marcado := ini.ReadBool('Comp' + IntToStr(i), 'Marcado', False);
+        cc.Items := ini.ReadString('Comp' + IntToStr(i), 'Items', '');
+        Hoja.Comps[ciComp] := cc;
+      end;
     end;
   finally
     ini.Free;
@@ -288,6 +309,20 @@ begin
       ini.WriteInteger('Form', 'Right', Hoja.FormRect.Right);
       ini.WriteInteger('Form', 'Bottom', Hoja.FormRect.Bottom);
       ini.WriteString('Form', 'Titulo', Hoja.Titulo);
+      ini.WriteInteger('Form', 'CompCount', Hoja.CompCount);
+      for i := 0 to Hoja.CompCount - 1 do
+      begin
+        ini.WriteString('Comp' + IntToStr(i), 'Tipo', Hoja.Comps[i].Tipo);
+        ini.WriteString('Comp' + IntToStr(i), 'Nombre', Hoja.Comps[i].Nombre);
+        ini.WriteString('Comp' + IntToStr(i), 'Caption', Hoja.Comps[i].Caption);
+        ini.WriteString('Comp' + IntToStr(i), 'Texto', Hoja.Comps[i].Texto);
+        ini.WriteInteger('Comp' + IntToStr(i), 'Left', Hoja.Comps[i].R.Left);
+        ini.WriteInteger('Comp' + IntToStr(i), 'Top', Hoja.Comps[i].R.Top);
+        ini.WriteInteger('Comp' + IntToStr(i), 'Right', Hoja.Comps[i].R.Right);
+        ini.WriteInteger('Comp' + IntToStr(i), 'Bottom', Hoja.Comps[i].R.Bottom);
+        ini.WriteBool('Comp' + IntToStr(i), 'Marcado', Hoja.Comps[i].Marcado);
+        ini.WriteString('Comp' + IntToStr(i), 'Items', Hoja.Comps[i].Items);
+      end;
     end;
   finally
     ini.Free;
