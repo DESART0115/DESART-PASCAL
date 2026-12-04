@@ -926,7 +926,7 @@ begin
     nv := 0;
     for k := 0 to ci - 1 do
       if EsNoVisualComp(FComps[k].Tipo) then Inc(nv);
-    Result := Rect(fr.Left + 4 + nv * 34, fr.Bottom + 6, fr.Left + 4 + nv * 34 + 28, fr.Bottom + 34);
+    Result := Rect(fr.Left + 4 + nv * 54, fr.Bottom + 6, fr.Left + 4 + nv * 54 + 50, fr.Bottom + 42);
   end
   else
     Result := Rect(fr.Left + Round(FComps[ci].R.Left * scale),
@@ -1103,6 +1103,20 @@ begin
     Inc(hx, 8);
   end;
 
+  { Bandeja de no visuales }
+  hx := 0;
+  for ci := 0 to FCompCount - 1 do
+    if EsNoVisualComp(FComps[ci].Tipo) then Inc(hx);
+  if hx > 0 then
+  begin
+    Canvas.Brush.Color := TemaActual.PanelAlt;
+    Canvas.Pen.Color := TemaActual.Borde;
+    Canvas.Rectangle(Rect(fr.Left, fr.Bottom + 4, fr.Left + 8 + hx * 54, fr.Bottom + 44));
+    Canvas.Brush.Style := bsClear;
+    Canvas.Font.Color := TemaActual.TextoSuave;
+    Canvas.TextOut(fr.Left + 4 + hx * 54 + 4, fr.Bottom + 18, '');
+  end;
+
   { Componentes }
   for ci := 0 to FCompCount - 1 do
   begin
@@ -1193,13 +1207,13 @@ begin
     end
     else if EsNoVisualComp(FComps[ci].Tipo) then
     begin
-      Canvas.Brush.Color := $00F2F2F2;
-      Canvas.Pen.Color := $00888888;
+      Canvas.Brush.Color := $00E8EEF5;
+      Canvas.Pen.Color := $00909090;
       Canvas.Rectangle(cr);
       Canvas.Brush.Style := bsClear;
-      Canvas.Font.Color := $00404040;
+      Canvas.Font.Color := $00303030;
       Canvas.TextOut(cr.Left + 3, cr.Top + 2, Copy(FComps[ci].Tipo, 1, 4));
-      Canvas.Font.Color := TemaActual.TextoSuave;
+      Canvas.Font.Color := $00606060;
       Canvas.TextOut(cr.Left + 2, cr.Top + 14, Copy(FComps[ci].Nombre, 1, 5));
     end
     else if FComps[ci].Tipo = 'Button' then

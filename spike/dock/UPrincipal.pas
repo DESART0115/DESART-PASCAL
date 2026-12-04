@@ -205,6 +205,7 @@ type
     procedure DoHojaSelChange(Sender: TObject);
     procedure RefrescarInspectorLateral;
     procedure DoInspectorEdit(Sender: TObject);
+    procedure DoInspectorButton(Sender: TObject; ACol, ARow: Integer);
     procedure DoPropChange(Sender: TObject);
     procedure DoTodoAgregar(Sender: TObject);
     procedure DoTodoQuitar(Sender: TObject);
@@ -816,6 +817,8 @@ begin
   FInspector.Strings.Clear;
   FInspector.OnValidate := nil;
   FInspector.OnEditingDone := DoInspectorEdit;
+  FInspector.OnButtonClick := DoInspectorButton;
+  FInspector.AutoEdit := True;
 
   FEventosLista := TListBox.Create(Self);
   FEventosLista.Parent := FZonaDer1Sup.Contenido;
@@ -6062,9 +6065,124 @@ begin
         Add('(sin seleccion)', '');
     finally
       FInspector.Strings.EndUpdate;
+      if FInspector.ItemProps['Color'] <> nil then
+        FInspector.ItemProps['Color'].EditStyle := esEllipsis;
+      if FInspector.ItemProps['Enabled'] <> nil then
+      begin
+        FInspector.ItemProps['Enabled'].EditStyle := esPickList;
+        FInspector.ItemProps['Enabled'].PickList.Clear;
+        FInspector.ItemProps['Enabled'].PickList.Add('True');
+        FInspector.ItemProps['Enabled'].PickList.Add('False');
+      end;
+      if FInspector.ItemProps['Visible'] <> nil then
+      begin
+        FInspector.ItemProps['Visible'].EditStyle := esPickList;
+        FInspector.ItemProps['Visible'].PickList.Clear;
+        FInspector.ItemProps['Visible'].PickList.Add('True');
+        FInspector.ItemProps['Visible'].PickList.Add('False');
+      end;
+      if FInspector.ItemProps['Checked'] <> nil then
+      begin
+        FInspector.ItemProps['Checked'].EditStyle := esPickList;
+        FInspector.ItemProps['Checked'].PickList.Clear;
+        FInspector.ItemProps['Checked'].PickList.Add('True');
+        FInspector.ItemProps['Checked'].PickList.Add('False');
+      end;
+      if FInspector.ItemProps['AutoPopup'] <> nil then
+      begin
+        FInspector.ItemProps['AutoPopup'].EditStyle := esPickList;
+        FInspector.ItemProps['AutoPopup'].PickList.Clear;
+        FInspector.ItemProps['AutoPopup'].PickList.Add('True');
+        FInspector.ItemProps['AutoPopup'].PickList.Add('False');
+      end;
     end;
   finally
     FActualizandoInspector := False;
+  end;
+
+  { eventos por tipo (5 primeros) }
+  if FEventosLista <> nil then
+  begin
+    FEventosLista.Items.BeginUpdate;
+    try
+      FEventosLista.Items.Clear;
+      if (FHoja <> nil) and (FHoja.SelComp >= 0) and (FHoja.SelComp < FHoja.CompCount) then
+      begin
+        t := FHoja.Comps[FHoja.SelComp].Tipo;
+        if t = 'MainMenu' then
+          FEventosLista.Items.Add('OnChange')
+        else if t = 'PopupMenu' then
+        begin
+          FEventosLista.Items.Add('OnPopup');
+          FEventosLista.Items.Add('OnClose');
+          FEventosLista.Items.Add('OnChange');
+        end
+        else if t = 'Button' then
+        begin
+          FEventosLista.Items.Add('OnClick');
+          FEventosLista.Items.Add('OnEnter');
+          FEventosLista.Items.Add('OnExit');
+          FEventosLista.Items.Add('OnKeyDown');
+          FEventosLista.Items.Add('OnKeyPress');
+          FEventosLista.Items.Add('OnKeyUp');
+          FEventosLista.Items.Add('OnMouseDown');
+          FEventosLista.Items.Add('OnMouseUp');
+        end
+        else if t = 'Label' then
+        begin
+          FEventosLista.Items.Add('OnClick');
+          FEventosLista.Items.Add('OnDblClick');
+          FEventosLista.Items.Add('OnMouseDown');
+          FEventosLista.Items.Add('OnMouseMove');
+          FEventosLista.Items.Add('OnMouseUp');
+        end
+        else if t = 'Edit' then
+        begin
+          FEventosLista.Items.Add('OnChange');
+          FEventosLista.Items.Add('OnClick');
+          FEventosLista.Items.Add('OnDblClick');
+          FEventosLista.Items.Add('OnEnter');
+          FEventosLista.Items.Add('OnExit');
+          FEventosLista.Items.Add('OnKeyDown');
+          FEventosLista.Items.Add('OnKeyPress');
+          FEventosLista.Items.Add('OnKeyUp');
+        end
+        else
+        begin
+          FEventosLista.Items.Add('OnClick');
+          FEventosLista.Items.Add('OnChange');
+          FEventosLista.Items.Add('OnCreate');
+        end;
+      end
+      else
+        FEventosLista.Items.Add('(sin seleccion)');
+    finally
+      FEventosLista.Items.EndUpdate;
+    end;
+  end;
+end;
+
+procedure TFormPrincipal.DoInspectorButton(Sender: TObject; ACol, ARow: Integer);
+var
+  key: string;
+  dlg: TColorDialog;
+  n: Integer;
+begin
+  if (FInspector = nil) or (ARow < 0) or (ARow >= FInspector.RowCount) then Exit;
+  key := FInspector.Keys[ARow];
+  if key = 'Color' then
+  begin
+    dlg := TColorDialog.Create(Self);
+    try
+      if TryStrToInt(FInspector.Values['Color'], n) then dlg.Color := TColor(n);
+      if dlg.Execute then
+      begin
+        FInspector.Values['Color'] := IntToStr(Integer(dlg.Color));
+        DoInspectorEdit(Sender);
+      end;
+    finally
+      dlg.Free;
+    end;
   end;
 end;
 
