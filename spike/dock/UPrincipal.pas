@@ -2748,7 +2748,7 @@ begin
     EscribirConsola('No se encontro el depurador (gdb): ' + gdb);
     Exit;
   end;
-  src := FDirProyecto + 'proyecto.pas';
+  src := IncludeTrailingPathDelimiter(FDirProyecto) + 'proyecto.pas';
   FDepurador := TDepuradorGDB.Create;
   if not FDepurador.Iniciar(gdb, FExeSalida, FDirProyecto) then
   begin
