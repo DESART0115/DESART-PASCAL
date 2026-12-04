@@ -36,7 +36,7 @@ const
   { menu: proyecto }
   mCompilar = 21;  mEjecutar = 22;  mCompilarEjecutar = 23;  mOpciones = 24;
   { menu: ejecutar }
-  mDetener = 31;  mPaso = 32;  mEntrar = 33;
+  mDetener = 31;  mPaso = 32;  mEntrar = 33;  mEvaluar = 34;
   { menu: herramientas }
   mConfig = 41;  mEditorTemas = 42;
   { menu: ayuda }
@@ -215,6 +215,7 @@ type
     procedure IniciarPaso(const Cmd: string);
     procedure DoPasoDebug;
     procedure DoEntrarDebug;
+    procedure DoEvaluarExpresion;
     procedure FinPasoAuto;
     function  RutaFPC: string;
     function  RutaGDB: string;
@@ -1016,6 +1017,8 @@ begin
   Separador(m);
   MenuItem(m, '&Entrar (paso a paso)', mEntrar, 'F7');
   MenuItem(m, '&Saltar', mPaso, 'F8');
+  Separador(m);
+  MenuItem(m, 'E&valuar expresion...', mEvaluar, 'Ctrl+F4');
 
   m := MenuRaiz('&Herramientas');
   MenuItem(m, '&Configuracion...', mConfig);
@@ -1075,6 +1078,7 @@ begin
     mOpciones: MostrarOpcionesProyecto;
     mEntrar: if FDepurador <> nil then DoEntrarDebug else Accion('Entrar con el depurador');
     mPaso: if FDepurador <> nil then DoPasoDebug else Accion('Saltar con el depurador');
+    mEvaluar: DoEvaluarExpresion;
     mConfig: Accion('Configuracion');
     mEditorTemas: Accion('Editor de temas');
     mDocs: Accion('Documentacion');
@@ -3332,6 +3336,23 @@ begin
   IniciarPaso('step');
 end;
 
+procedure TFormPrincipal.DoEvaluarExpresion;
+var
+  expr: string;
+begin
+  if (FDepurador = nil) or (not FDepurando) then
+  begin
+    EscribirConsola('No hay sesion de depuracion activa.');
+    Exit;
+  end;
+  expr := '';
+  if not InputQuery('Evaluar expresion', 'Expresion:', expr) then Exit;
+  expr := Trim(expr);
+  if expr = '' then Exit;
+  EscribirConsola('[DEPURADOR] print ' + expr);
+  FDepurador.Comando('print ' + expr);
+end;
+
 procedure TFormPrincipal.FinPasoAuto;
 var
   ub: string;
@@ -3404,7 +3425,7 @@ begin
       'Ayuda: abre esta ventana (F1).' + LineEnding +
       'Ejecutar (F9): compila si hace falta y ejecuta el archivo activo.' + LineEnding +
       'Depuracion (F9 con breakpoints): compila con -gl -g y ejecuta bajo gdb.' + LineEnding +
-    'F9: continuar bajo el depurador. F7: entrar. F8: saltar. Ctrl+F2: detener.' + LineEnding +
+    'F9: continuar bajo el depurador. F7: entrar. F8: saltar. Ctrl+F2: detener. Ctrl+F4: evaluar.' + LineEnding +
     'Al parar se muestran las variables locales de la rutina y la pila.' + LineEnding +
     'Compilar (Ctrl+F9): compila el archivo activo con el constructor seleccionado.' + LineEnding +
       'Detener: termina el proceso en ejecución.' + LineEnding +
