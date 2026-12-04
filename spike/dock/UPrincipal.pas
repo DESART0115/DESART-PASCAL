@@ -2253,9 +2253,11 @@ begin
   d.Nombre := ExtractFileName(Ruta);
   d.Modificado := False;
   d.SistemaRuta := RutaSistemaDoc(d);
-  d.CargarSistema;
+  d.GuardarSistema;
   FArchivo := Ruta;
   FModificado := False;
+  FDirProyecto := IncludeTrailingPathDelimiter(ExtractFileDir(Ruta));
+  FExeSalida := IncludeTrailingPathDelimiter(FDirProyecto) + ChangeFileExt(ExtractFileName(Ruta), '.exe');
   RefrescarPestanasArchivos;
   ActualizarUnidad;
   if FEstado <> nil then
@@ -2408,7 +2410,11 @@ begin
     if not dlg.Execute then Exit;
     idx := AbrirRuta(dlg.FileName);
     if (idx >= 0) and (FEstado <> nil) then
+    begin
+      FDirProyecto := IncludeTrailingPathDelimiter(ExtractFileDir(dlg.FileName));
+      FExeSalida := IncludeTrailingPathDelimiter(FDirProyecto) + ChangeFileExt(ExtractFileName(dlg.FileName), '.exe');
       FEstado.Poner(4, 'Detalles: abierto ' + ExtractFileName(dlg.FileName));
+    end;
   finally
     dlg.Free;
   end;
@@ -3171,6 +3177,15 @@ begin
   if FEditor = nil then Exit;
   if FDepurar then FModoBuild := 0;
   if DocumentoActual <> nil then DocumentoActual.SincronizarTrazas;
+  if (DocumentoActual <> nil) and (DocumentoActual.Archivo <> '') and DocumentoActual.Modificado then
+  begin
+    try
+      GuardarEn(DocumentoActual.Archivo);
+    except
+      on E: Exception do
+        EscribirConsola('Aviso: no se pudo guardar antes de compilar: ' + E.Message);
+    end;
+  end;
   ForceDirectories(FDirProyecto);
   fuente := IncludeTrailingPathDelimiter(FDirProyecto) + 'proyecto.pas';
   if (DocumentoActual <> nil) and (DocumentoActual.Trazas <> nil) and

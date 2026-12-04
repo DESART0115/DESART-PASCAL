@@ -237,6 +237,15 @@ begin
         Breakpoints.Add(b);
       end;
     end;
+    if Hoja <> nil then
+    begin
+      Hoja.FormRect := Rect(
+        ini.ReadInteger('Form', 'Left', Hoja.FormRect.Left),
+        ini.ReadInteger('Form', 'Top', Hoja.FormRect.Top),
+        ini.ReadInteger('Form', 'Right', Hoja.FormRect.Right),
+        ini.ReadInteger('Form', 'Bottom', Hoja.FormRect.Bottom));
+      Hoja.Titulo := ini.ReadString('Form', 'Titulo', Hoja.Titulo);
+    end;
   finally
     ini.Free;
   end;
@@ -272,6 +281,14 @@ begin
     for i := 0 to Breakpoints.Count - 1 do
       ini.WriteString('Breaks', 'Break' + IntToStr(i),
         IntToStr(TBreakpoint(Breakpoints[i]).Linea) + '|' + BoolToStr(TBreakpoint(Breakpoints[i]).Activo));
+    if Hoja <> nil then
+    begin
+      ini.WriteInteger('Form', 'Left', Hoja.FormRect.Left);
+      ini.WriteInteger('Form', 'Top', Hoja.FormRect.Top);
+      ini.WriteInteger('Form', 'Right', Hoja.FormRect.Right);
+      ini.WriteInteger('Form', 'Bottom', Hoja.FormRect.Bottom);
+      ini.WriteString('Form', 'Titulo', Hoja.Titulo);
+    end;
   finally
     ini.Free;
   end;
