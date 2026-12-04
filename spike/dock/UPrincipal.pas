@@ -6077,79 +6077,79 @@ begin
         Add('(sin seleccion)', '');
     finally
       FInspector.Strings.EndUpdate;
-      if FInspector.ItemProps['Color'] <> nil then
+      if FInspector.Strings.IndexOfName('Color') >= 0 then
         FInspector.ItemProps['Color'].EditStyle := esEllipsis;
-      if FInspector.ItemProps['Enabled'] <> nil then
+      if FInspector.Strings.IndexOfName('Enabled') >= 0 then
       begin
         FInspector.ItemProps['Enabled'].EditStyle := esPickList;
         FInspector.ItemProps['Enabled'].PickList.Clear;
         FInspector.ItemProps['Enabled'].PickList.Add('True');
         FInspector.ItemProps['Enabled'].PickList.Add('False');
       end;
-      if FInspector.ItemProps['Visible'] <> nil then
+      if FInspector.Strings.IndexOfName('Visible') >= 0 then
       begin
         FInspector.ItemProps['Visible'].EditStyle := esPickList;
         FInspector.ItemProps['Visible'].PickList.Clear;
         FInspector.ItemProps['Visible'].PickList.Add('True');
         FInspector.ItemProps['Visible'].PickList.Add('False');
       end;
-      if FInspector.ItemProps['Checked'] <> nil then
+      if FInspector.Strings.IndexOfName('Checked') >= 0 then
       begin
         FInspector.ItemProps['Checked'].EditStyle := esPickList;
         FInspector.ItemProps['Checked'].PickList.Clear;
         FInspector.ItemProps['Checked'].PickList.Add('True');
         FInspector.ItemProps['Checked'].PickList.Add('False');
       end;
-      if FInspector.ItemProps['AutoPopup'] <> nil then
+      if FInspector.Strings.IndexOfName('AutoPopup') >= 0 then
       begin
         FInspector.ItemProps['AutoPopup'].EditStyle := esPickList;
         FInspector.ItemProps['AutoPopup'].PickList.Clear;
         FInspector.ItemProps['AutoPopup'].PickList.Add('True');
         FInspector.ItemProps['AutoPopup'].PickList.Add('False');
       end;
-      if FInspector.ItemProps['AutoSize'] <> nil then
+      if FInspector.Strings.IndexOfName('AutoSize') >= 0 then
       begin
         FInspector.ItemProps['AutoSize'].EditStyle := esPickList;
         FInspector.ItemProps['AutoSize'].PickList.Clear;
         FInspector.ItemProps['AutoSize'].PickList.Add('True');
         FInspector.ItemProps['AutoSize'].PickList.Add('False');
       end;
-      if FInspector.ItemProps['WordWrap'] <> nil then
+      if FInspector.Strings.IndexOfName('WordWrap') >= 0 then
       begin
         FInspector.ItemProps['WordWrap'].EditStyle := esPickList;
         FInspector.ItemProps['WordWrap'].PickList.Clear;
         FInspector.ItemProps['WordWrap'].PickList.Add('True');
         FInspector.ItemProps['WordWrap'].PickList.Add('False');
       end;
-      if FInspector.ItemProps['ReadOnly'] <> nil then
+      if FInspector.Strings.IndexOfName('ReadOnly') >= 0 then
       begin
         FInspector.ItemProps['ReadOnly'].EditStyle := esPickList;
         FInspector.ItemProps['ReadOnly'].PickList.Clear;
         FInspector.ItemProps['ReadOnly'].PickList.Add('True');
         FInspector.ItemProps['ReadOnly'].PickList.Add('False');
       end;
-      if FInspector.ItemProps['Transparent'] <> nil then
+      if FInspector.Strings.IndexOfName('Transparent') >= 0 then
       begin
         FInspector.ItemProps['Transparent'].EditStyle := esPickList;
         FInspector.ItemProps['Transparent'].PickList.Clear;
         FInspector.ItemProps['Transparent'].PickList.Add('True');
         FInspector.ItemProps['Transparent'].PickList.Add('False');
       end;
-      if FInspector.ItemProps['Default'] <> nil then
+      if FInspector.Strings.IndexOfName('Default') >= 0 then
       begin
         FInspector.ItemProps['Default'].EditStyle := esPickList;
         FInspector.ItemProps['Default'].PickList.Clear;
         FInspector.ItemProps['Default'].PickList.Add('True');
         FInspector.ItemProps['Default'].PickList.Add('False');
       end;
-      if FInspector.ItemProps['Cancel'] <> nil then
+      if FInspector.Strings.IndexOfName('Cancel') >= 0 then
       begin
         FInspector.ItemProps['Cancel'].EditStyle := esPickList;
         FInspector.ItemProps['Cancel'].PickList.Clear;
         FInspector.ItemProps['Cancel'].PickList.Add('True');
         FInspector.ItemProps['Cancel'].PickList.Add('False');
       end;
-      if FInspector.ItemProps['Alignment'] <> nil then
+      if FInspector.Strings.IndexOfName('Alignment') >= 0 then
       begin
         FInspector.ItemProps['Alignment'].EditStyle := esPickList;
         FInspector.ItemProps['Alignment'].PickList.Clear;
