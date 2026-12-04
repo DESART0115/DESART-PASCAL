@@ -23,7 +23,7 @@ interface
 uses
   Classes, SysUtils, Types, Contnrs, LCLType, Graphics, Controls, Forms, ExtCtrls, StdCtrls,
   Buttons, Menus, IniFiles, Spin, Dialogs, Process, SynEdit, SynGutterLineNumber, SynEditTypes, SynEditMarks, LCLProc,
-  ValEdit, Grids, CheckLst,
+  ValEdit, Grids, CheckLst, TypInfo,
   UTema, UWidgets, UDock, UEditor, UDocumento, UTraza, UInstrumentar, UDepurador;
 
 type
@@ -5969,10 +5969,97 @@ begin
 end;
 
 procedure TFormPrincipal.RefrescarInspectorLateral;
+
   procedure Add(const K, V: string); begin FInspector.Strings.Values[K] := V; end;
+
+  function PropToStr(Obj: TObject; P: PPropInfo): string;
+  var
+    v: Int64;
+    c: TColor;
+  begin
+    Result := '';
+    case P^.PropType^.Kind of
+      tkInteger, tkInt64, tkQWord:
+        begin
+          v := GetOrdProp(Obj, P);
+          if P^.PropType^.Name = 'TColor' then
+            Result := ColorToString(TColor(v))
+          else if P^.PropType^.Name = 'TCursor' then
+            Result := CursorToString(TCursor(v))
+          else
+            Result := IntToStr(v);
+        end;
+      tkEnumeration:
+        Result := GetEnumName(P^.PropType, GetOrdProp(Obj, P));
+      tkSet:
+        Result := GetSetProp(Obj, P, True);
+      tkFloat:
+        Result := FloatToStr(GetFloatProp(Obj, P));
+      tkSString, tkLString, tkAString, tkUString, tkWString:
+        Result := GetStrProp(Obj, P);
+      tkClass:
+        begin
+          if GetObjectProp(Obj, P) = nil then Result := '(ninguno)'
+          else if GetObjectProp(Obj, P) is TComponent then
+            Result := TComponent(GetObjectProp(Obj, P)).Name
+          else
+            Result := '(' + GetObjectProp(Obj, P).ClassName + ')';
+        end;
+      tkMethod:
+        begin
+          if GetMethodProp(Obj, P).Code = nil then Result := ''
+          else Result := '(asignado)';
+        end;
+    else
+      Result := GetPropValue(Obj, P^.Name, True);
+    end;
+  end;
+
+  procedure AddProp(Obj: TObject; const PropName: string);
+  var P: PPropInfo;
+  begin
+    P := GetPropInfo(Obj, PropName);
+    if P = nil then Exit;
+    Add(PropName, PropToStr(Obj, P));
+  end;
+
+  procedure SetPick(const K: string; const Vals: array of string);
+  var ip: TItemProp; ii: Integer;
+  begin
+    if FInspector.Strings.IndexOfName(K) < 0 then Exit;
+    ip := FInspector.ItemProps[K];
+    if ip = nil then Exit;
+    ip.EditStyle := esPickList;
+    ip.PickList.Clear;
+    ip.ReadOnly := False;
+    for ii := Low(Vals) to High(Vals) do ip.PickList.Add(Vals[ii]);
+  end;
+
+  procedure SetEllipsis(const K: string);
+  var ip: TItemProp;
+  begin
+    if FInspector.Strings.IndexOfName(K) < 0 then Exit;
+    ip := FInspector.ItemProps[K];
+    if ip <> nil then begin ip.EditStyle := esEllipsis; ip.ReadOnly := False; end;
+  end;
+
+  procedure SetReadOnlyKey(const K: string);
+  var ip: TItemProp;
+  begin
+    if FInspector.Strings.IndexOfName(K) < 0 then Exit;
+    ip := FInspector.ItemProps[K];
+    if ip <> nil then ip.ReadOnly := True;
+  end;
+
+  procedure AddHeader(const Titulo: string);
+  begin
+    Add('[' + Titulo + ']', '----');
+  end;
+
 var
   c: TDesComp;
   t: string;
+  obj: TObject;
 begin
   if FInspector = nil then Exit;
   FActualizandoInspector := True;
@@ -5984,35 +6071,77 @@ begin
       begin
         c := FHoja.Comps[FHoja.SelComp];
         t := c.Tipo;
-        Add('Name', c.Nombre);
-        Add('Type', c.Tipo);
-        { propiedades por tipo (5 primeros Standard + generico) }
-        if (t = 'MainMenu') then
+        obj := c.Control;
+
+        if (t = 'Button') and (obj is TButton) then
         begin
-          Add('Items', c.Items);
-          Add('Hint', c.Hint);
-        end
-        else if (t = 'PopupMenu') then
-        begin
-          Add('Items', c.Items);
-          Add('AutoPopup', BoolToStr(c.Enabled, True));
-          Add('Hint', c.Hint);
-        end
-        else if (t = 'Button') then
-        begin
-          Add('Caption', c.Caption);
-          Add('Action', c.ActionName);
-          Add('Left', IntToStr(c.R.Left)); Add('Top', IntToStr(c.R.Top));
-          Add('Width', IntToStr(c.R.Right - c.R.Left)); Add('Height', IntToStr(c.R.Bottom - c.R.Top));
-          Add('Default', BoolToStr(c.DefaultC, True));
-          Add('Cancel', BoolToStr(c.CancelC, True));
-          Add('ModalResult', IntToStr(c.ModalResult));
-          Add('Enabled', BoolToStr(c.Enabled, True)); Add('Visible', BoolToStr(c.Visible, True));
-          Add('TabOrder', IntToStr(c.TabOrder)); Add('Hint', c.Hint);
-          Add('Color', IntToStr(Integer(c.Color)));
+          { ---- TButton: propiedades reales por RTTI, agrupadas ---- }
+          AddHeader('Accion');
+          AddProp(obj, 'Action');
+
+          AddHeader('Apariencia');
+          AddProp(obj, 'Caption');
+          AddProp(obj, 'Color');
+          AddProp(obj, 'Font');
+          AddProp(obj, 'ParentFont');
+
+          AddHeader('Comportamiento');
+          AddProp(obj, 'Cancel');
+          AddProp(obj, 'Default');
+          AddProp(obj, 'Enabled');
+          AddProp(obj, 'ModalResult');
+          AddProp(obj, 'TabOrder');
+          AddProp(obj, 'TabStop');
+          AddProp(obj, 'Visible');
+
+          AddHeader('Diseno');
+          AddProp(obj, 'Align');
+          AddProp(obj, 'AlignWithMargins');
+          AddProp(obj, 'Anchors');
+          AddProp(obj, 'AutoSize');
+          AddProp(obj, 'BorderSpacing');
+          AddProp(obj, 'Constraints');
+          AddProp(obj, 'Height');
+          AddProp(obj, 'Left');
+          AddProp(obj, 'Top');
+          AddProp(obj, 'Width');
+
+          AddHeader('Ayuda');
+          AddProp(obj, 'Cursor');
+          AddProp(obj, 'HelpContext');
+          AddProp(obj, 'HelpKeyword');
+          AddProp(obj, 'HelpType');
+          AddProp(obj, 'Hint');
+          AddProp(obj, 'ParentShowHint');
+          AddProp(obj, 'ShowHint');
+
+          AddHeader('Arrastrar y soltar');
+          AddProp(obj, 'DragCursor');
+          AddProp(obj, 'DragKind');
+          AddProp(obj, 'DragMode');
+
+          AddHeader('Varios');
+          AddProp(obj, 'BiDiMode');
+          AddProp(obj, 'Name');
+          Add('Tipo', c.Tipo);
+          AddProp(obj, 'ParentBiDiMode');
+          AddProp(obj, 'PopupMenu');
+          AddProp(obj, 'ShowAccelChar');
+          AddProp(obj, 'Tag');
+
+          AddHeader('Metodos');
+          Add('Click', '(sin parametros)');
+          Add('Hide', '(sin parametros)');
+          Add('SetFocus', '(sin parametros)');
+          Add('Show', '(sin parametros)');
+          Add('BringToFront', '(sin parametros)');
+          Add('SendToBack', '(sin parametros)');
+          Add('Invalidate', '(sin parametros)');
+          Add('Repaint', '(sin parametros)');
         end
         else if (t = 'Label') then
         begin
+          Add('Name', c.Nombre); Add('Type', c.Tipo);
           Add('Caption', c.Caption);
           Add('Alignment', c.Alignment);
           Add('AutoSize', BoolToStr(c.AutoSizeC, True));
@@ -6025,6 +6154,7 @@ begin
         end
         else if (t = 'Edit') then
         begin
+          Add('Name', c.Nombre); Add('Type', c.Tipo);
           Add('Text', c.Texto);
           Add('TextHint', c.TextHint);
           Add('Alignment', c.Alignment);
@@ -6036,26 +6166,19 @@ begin
           Add('TabOrder', IntToStr(c.TabOrder)); Add('Hint', c.Hint);
           Add('Color', IntToStr(Integer(c.Color)));
         end
-        else if (t = 'CheckBox') then
+        else if (t = 'MainMenu') then
         begin
-          Add('Caption', c.Caption);
-          Add('Checked', BoolToStr(c.Marcado, True));
-          Add('Left', IntToStr(c.R.Left)); Add('Top', IntToStr(c.R.Top));
-          Add('Width', IntToStr(c.R.Right - c.R.Left)); Add('Height', IntToStr(c.R.Bottom - c.R.Top));
-          Add('Enabled', BoolToStr(c.Enabled, True)); Add('Visible', BoolToStr(c.Visible, True));
-          Add('TabOrder', IntToStr(c.TabOrder)); Add('Hint', c.Hint);
+          Add('Name', c.Nombre); Add('Type', c.Tipo);
+          Add('Items', c.Items); Add('Hint', c.Hint);
         end
-        else if (t = 'ComboBox') then
+        else if (t = 'PopupMenu') then
         begin
-          Add('Text', c.Texto);
-          Add('Items', c.Items);
-          Add('Left', IntToStr(c.R.Left)); Add('Top', IntToStr(c.R.Top));
-          Add('Width', IntToStr(c.R.Right - c.R.Left)); Add('Height', IntToStr(c.R.Bottom - c.R.Top));
-          Add('Enabled', BoolToStr(c.Enabled, True)); Add('Visible', BoolToStr(c.Visible, True));
-          Add('TabOrder', IntToStr(c.TabOrder)); Add('Hint', c.Hint);
+          Add('Name', c.Nombre); Add('Type', c.Tipo);
+          Add('Items', c.Items); Add('AutoPopup', BoolToStr(c.Enabled, True)); Add('Hint', c.Hint);
         end
         else
         begin
+          Add('Name', c.Nombre); Add('Type', c.Tipo);
           Add('Caption', c.Caption); Add('Text', c.Texto);
           Add('Left', IntToStr(c.R.Left)); Add('Top', IntToStr(c.R.Top));
           Add('Width', IntToStr(c.R.Right - c.R.Left)); Add('Height', IntToStr(c.R.Bottom - c.R.Top));
@@ -6077,92 +6200,76 @@ begin
         Add('(sin seleccion)', '');
     finally
       FInspector.Strings.EndUpdate;
-      if FInspector.Strings.IndexOfName('Color') >= 0 then
-        FInspector.ItemProps['Color'].EditStyle := esEllipsis;
-      if FInspector.Strings.IndexOfName('Enabled') >= 0 then
-      begin
-        FInspector.ItemProps['Enabled'].EditStyle := esPickList;
-        FInspector.ItemProps['Enabled'].PickList.Clear;
-        FInspector.ItemProps['Enabled'].PickList.Add('True');
-        FInspector.ItemProps['Enabled'].PickList.Add('False');
-      end;
-      if FInspector.Strings.IndexOfName('Visible') >= 0 then
-      begin
-        FInspector.ItemProps['Visible'].EditStyle := esPickList;
-        FInspector.ItemProps['Visible'].PickList.Clear;
-        FInspector.ItemProps['Visible'].PickList.Add('True');
-        FInspector.ItemProps['Visible'].PickList.Add('False');
-      end;
-      if FInspector.Strings.IndexOfName('Checked') >= 0 then
-      begin
-        FInspector.ItemProps['Checked'].EditStyle := esPickList;
-        FInspector.ItemProps['Checked'].PickList.Clear;
-        FInspector.ItemProps['Checked'].PickList.Add('True');
-        FInspector.ItemProps['Checked'].PickList.Add('False');
-      end;
-      if FInspector.Strings.IndexOfName('AutoPopup') >= 0 then
-      begin
-        FInspector.ItemProps['AutoPopup'].EditStyle := esPickList;
-        FInspector.ItemProps['AutoPopup'].PickList.Clear;
-        FInspector.ItemProps['AutoPopup'].PickList.Add('True');
-        FInspector.ItemProps['AutoPopup'].PickList.Add('False');
-      end;
-      if FInspector.Strings.IndexOfName('AutoSize') >= 0 then
-      begin
-        FInspector.ItemProps['AutoSize'].EditStyle := esPickList;
-        FInspector.ItemProps['AutoSize'].PickList.Clear;
-        FInspector.ItemProps['AutoSize'].PickList.Add('True');
-        FInspector.ItemProps['AutoSize'].PickList.Add('False');
-      end;
-      if FInspector.Strings.IndexOfName('WordWrap') >= 0 then
-      begin
-        FInspector.ItemProps['WordWrap'].EditStyle := esPickList;
-        FInspector.ItemProps['WordWrap'].PickList.Clear;
-        FInspector.ItemProps['WordWrap'].PickList.Add('True');
-        FInspector.ItemProps['WordWrap'].PickList.Add('False');
-      end;
-      if FInspector.Strings.IndexOfName('ReadOnly') >= 0 then
-      begin
-        FInspector.ItemProps['ReadOnly'].EditStyle := esPickList;
-        FInspector.ItemProps['ReadOnly'].PickList.Clear;
-        FInspector.ItemProps['ReadOnly'].PickList.Add('True');
-        FInspector.ItemProps['ReadOnly'].PickList.Add('False');
-      end;
-      if FInspector.Strings.IndexOfName('Transparent') >= 0 then
-      begin
-        FInspector.ItemProps['Transparent'].EditStyle := esPickList;
-        FInspector.ItemProps['Transparent'].PickList.Clear;
-        FInspector.ItemProps['Transparent'].PickList.Add('True');
-        FInspector.ItemProps['Transparent'].PickList.Add('False');
-      end;
-      if FInspector.Strings.IndexOfName('Default') >= 0 then
-      begin
-        FInspector.ItemProps['Default'].EditStyle := esPickList;
-        FInspector.ItemProps['Default'].PickList.Clear;
-        FInspector.ItemProps['Default'].PickList.Add('True');
-        FInspector.ItemProps['Default'].PickList.Add('False');
-      end;
-      if FInspector.Strings.IndexOfName('Cancel') >= 0 then
-      begin
-        FInspector.ItemProps['Cancel'].EditStyle := esPickList;
-        FInspector.ItemProps['Cancel'].PickList.Clear;
-        FInspector.ItemProps['Cancel'].PickList.Add('True');
-        FInspector.ItemProps['Cancel'].PickList.Add('False');
-      end;
-      if FInspector.Strings.IndexOfName('Alignment') >= 0 then
-      begin
-        FInspector.ItemProps['Alignment'].EditStyle := esPickList;
-        FInspector.ItemProps['Alignment'].PickList.Clear;
-        FInspector.ItemProps['Alignment'].PickList.Add('taLeftJustify');
-        FInspector.ItemProps['Alignment'].PickList.Add('taRightJustify');
-        FInspector.ItemProps['Alignment'].PickList.Add('taCenter');
-      end;
     end;
+
+    { editores por tipo de propiedad (TButton y comunes) }
+    if FInspector.Strings.IndexOfName('Color') >= 0 then
+      SetEllipsis('Color');
+    SetPick('Enabled', ['True','False']);
+    SetPick('Visible', ['True','False']);
+    SetPick('Checked', ['True','False']);
+    SetPick('AutoPopup', ['True','False']);
+    SetPick('AutoSize', ['True','False']);
+    SetPick('WordWrap', ['True','False']);
+    SetPick('ReadOnly', ['True','False']);
+    SetPick('Transparent', ['True','False']);
+    SetPick('Default', ['True','False']);
+    SetPick('Cancel', ['True','False']);
+    SetPick('TabStop', ['True','False']);
+    SetPick('ParentFont', ['True','False']);
+    SetPick('ParentShowHint', ['True','False']);
+    SetPick('ShowHint', ['True','False']);
+    SetPick('ShowAccelChar', ['True','False']);
+    SetPick('ParentBiDiMode', ['True','False']);
+    SetPick('AlignWithMargins', ['True','False']);
+    SetPick('AutoSize', ['True','False']);
+    SetPick('Alignment', ['taLeftJustify','taRightJustify','taCenter']);
+    SetPick('Align', ['alNone','alTop','alBottom','alLeft','alRight','alClient','alCustom']);
+    SetPick('DragKind', ['dkDrag','dkDock']);
+    SetPick('DragMode', ['dmManual','dmAutomatic']);
+    SetPick('HelpType', ['htContext','htKeyword']);
+    SetPick('BiDiMode', ['bdLeftToRight','bdRightToLeft','bdRightToLeftNoAlign','bdRightToLeftReadingOnly']);
+    if FInspector.Strings.IndexOfName('Cursor') >= 0 then
+    begin
+      SetPick('Cursor', ['crDefault','crArrow','crCross','crIBeam','crSize','crSizeNESW','crSizeNS','crSizeNWSE','crSizeWE','crHandPoint','crHourGlass','crDrag','crNo','crAppStart','crHelp','crMultiDrag']);
+    end;
+    if FInspector.Strings.IndexOfName('ModalResult') >= 0 then
+      SetPick('ModalResult', ['mrNone','mrOk','mrCancel','mrAbort','mrRetry','mrIgnore','mrYes','mrNo','mrAll','mrNoToAll','mrYesToAll','mrClose']);
+    if FInspector.Strings.IndexOfName('Font') >= 0 then
+      SetEllipsis('Font');
+    if FInspector.Strings.IndexOfName('Action') >= 0 then
+      SetEllipsis('Action');
+    if FInspector.Strings.IndexOfName('PopupMenu') >= 0 then
+      SetEllipsis('PopupMenu');
+    if FInspector.Strings.IndexOfName('BorderSpacing') >= 0 then
+      SetEllipsis('BorderSpacing');
+    if FInspector.Strings.IndexOfName('Constraints') >= 0 then
+      SetEllipsis('Constraints');
+    if FInspector.Strings.IndexOfName('Anchors') >= 0 then
+      SetEllipsis('Anchors');
+    { headers no editables }
+    SetReadOnlyKey('[Accion]');
+    SetReadOnlyKey('[Apariencia]');
+    SetReadOnlyKey('[Comportamiento]');
+    SetReadOnlyKey('[Diseno]');
+    SetReadOnlyKey('[Ayuda]');
+    SetReadOnlyKey('[Arrastrar y soltar]');
+    SetReadOnlyKey('[Varios]');
+    SetReadOnlyKey('[Metodos]');
+    SetReadOnlyKey('Click');
+    SetReadOnlyKey('Hide');
+    SetReadOnlyKey('SetFocus');
+    SetReadOnlyKey('Show');
+    SetReadOnlyKey('BringToFront');
+    SetReadOnlyKey('SendToBack');
+    SetReadOnlyKey('Invalidate');
+    SetReadOnlyKey('Repaint');
+
   finally
     FActualizandoInspector := False;
   end;
 
-  { eventos por tipo (5 primeros) }
+  { eventos por tipo }
   if FEventosLista <> nil then
   begin
     FEventosLista.Items.BeginUpdate;
@@ -6181,14 +6288,29 @@ begin
         end
         else if t = 'Button' then
         begin
+          FEventosLista.Items.Add('Action');
+          FEventosLista.Items.Add('OnChangeBounds');
           FEventosLista.Items.Add('OnClick');
+          FEventosLista.Items.Add('OnContextPopup');
+          FEventosLista.Items.Add('OnDragDrop');
+          FEventosLista.Items.Add('OnDragOver');
+          FEventosLista.Items.Add('OnEndDrag');
           FEventosLista.Items.Add('OnEnter');
           FEventosLista.Items.Add('OnExit');
           FEventosLista.Items.Add('OnKeyDown');
           FEventosLista.Items.Add('OnKeyPress');
           FEventosLista.Items.Add('OnKeyUp');
           FEventosLista.Items.Add('OnMouseDown');
+          FEventosLista.Items.Add('OnMouseEnter');
+          FEventosLista.Items.Add('OnMouseLeave');
+          FEventosLista.Items.Add('OnMouseMove');
           FEventosLista.Items.Add('OnMouseUp');
+          FEventosLista.Items.Add('OnMouseWheel');
+          FEventosLista.Items.Add('OnMouseWheelDown');
+          FEventosLista.Items.Add('OnMouseWheelUp');
+          FEventosLista.Items.Add('OnResize');
+          FEventosLista.Items.Add('OnStartDrag');
+          FEventosLista.Items.Add('OnUTF8KeyPress');
         end
         else if t = 'Label' then
         begin
@@ -6228,10 +6350,61 @@ procedure TFormPrincipal.DoInspectorButton(Sender: TObject; ACol, ARow: Integer)
 var
   key: string;
   dlg: TColorDialog;
+  fd: TFontDialog;
   n: Integer;
+  c: TDesComp;
+  obj: TObject;
+  P: PPropInfo;
 begin
   if (FInspector = nil) or (ARow < 0) or (ARow >= FInspector.RowCount) then Exit;
   key := FInspector.Keys[ARow];
+  if key = '' then Exit;
+
+  { caso Button con RTTI }
+  if (FHoja <> nil) and (FHoja.SelComp >= 0) and (FHoja.SelComp < FHoja.CompCount) then
+  begin
+    c := FHoja.Comps[FHoja.SelComp];
+    obj := c.Control;
+    if (c.Tipo = 'Button') and (obj <> nil) then
+    begin
+      P := GetPropInfo(obj, key);
+      if P <> nil then
+      begin
+        if P^.PropType^.Name = 'TColor' then
+        begin
+          dlg := TColorDialog.Create(Self);
+          try
+            dlg.Color := TColor(GetOrdProp(obj, P));
+            if dlg.Execute then
+            begin
+              SetOrdProp(obj, P, Integer(dlg.Color));
+              RefrescarInspectorLateral;
+            end;
+          finally
+            dlg.Free;
+          end;
+          Exit;
+        end
+        else if (P^.PropType^.Kind = tkClass) and (GetObjectProp(obj, P) is TFont) then
+        begin
+          fd := TFontDialog.Create(Self);
+          try
+            fd.Font.Assign(TFont(GetObjectProp(obj, P)));
+            if fd.Execute then
+            begin
+              TFont(GetObjectProp(obj, P)).Assign(fd.Font);
+              RefrescarInspectorLateral;
+            end;
+          finally
+            fd.Free;
+          end;
+          Exit;
+        end;
+      end;
+    end;
+  end;
+
+  { fallback generico }
   if key = 'Color' then
   begin
     dlg := TColorDialog.Create(Self);
@@ -6251,12 +6424,16 @@ end;
 procedure TFormPrincipal.DoInspectorEdit(Sender: TObject);
 var
   c: TDesComp;
-  v: string;
+  v, key: string;
   n: Integer;
+  row: Integer;
+  P: PPropInfo;
+  obj: TObject;
   function Has(const K: string): Boolean; begin Result := FInspector.Strings.IndexOfName(K) >= 0; end;
   function SVal(const K: string): string; begin Result := FInspector.Values[K]; end;
 begin
   if FActualizandoInspector or (FHoja = nil) or (FInspector = nil) then Exit;
+
   if FHoja.SelComp < 0 then
   begin
     if Has('Caption') then begin v := SVal('Caption'); if v <> '' then begin FHoja.Titulo := v; if FPropEdt[1] <> nil then FPropEdt[1].Text := v; end; end;
@@ -6268,7 +6445,68 @@ begin
     FHoja.Invalidate;
     Exit;
   end;
+
   c := FHoja.Comps[FHoja.SelComp];
+  obj := c.Control;
+
+  { Button: aplicar por RTTI al objeto real }
+  if (c.Tipo = 'Button') and (obj <> nil) then
+  begin
+    row := FInspector.Row;
+    if (row >= 0) and (row < FInspector.RowCount) then
+    begin
+      key := FInspector.Keys[row];
+      v := FInspector.Cells[1, row];
+      if (key <> '') and (key[1] <> '[') and (key <> 'Tipo') then
+      begin
+        P := GetPropInfo(obj, key);
+        if P <> nil then
+        begin
+          try
+            case P^.PropType^.Kind of
+              tkInteger, tkInt64, tkQWord:
+                begin
+                  if P^.PropType^.Name = 'TColor' then
+                    SetOrdProp(obj, P, Integer(StringToColor(v)))
+                  else if P^.PropType^.Name = 'TCursor' then
+                    SetOrdProp(obj, P, Integer(StringToCursor(v)))
+                  else if TryStrToInt(v, n) then
+                    SetOrdProp(obj, P, n);
+                end;
+              tkEnumeration:
+                SetEnumProp(obj, P, v);
+              tkSet:
+                SetSetProp(obj, P, v);
+              tkFloat:
+                SetFloatProp(obj, P, StrToFloatDef(v, 0));
+              tkSString, tkLString, tkAString, tkUString, tkWString:
+                SetStrProp(obj, P, v);
+            end;
+          except
+          end;
+        end;
+      end;
+    end;
+    { sincronizar record desde control real }
+    c.Nombre := TButton(obj).Name;
+    c.Caption := TButton(obj).Caption;
+    c.R := Rect(TButton(obj).Left, TButton(obj).Top, TButton(obj).Left + TButton(obj).Width, TButton(obj).Top + TButton(obj).Height);
+    c.Enabled := TButton(obj).Enabled;
+    c.Visible := TButton(obj).Visible;
+    c.Hint := TButton(obj).Hint;
+    c.TabOrder := TButton(obj).TabOrder;
+    c.Color := TButton(obj).Color;
+    c.DefaultC := TButton(obj).Default;
+    c.CancelC := TButton(obj).Cancel;
+    c.ModalResult := Integer(TButton(obj).ModalResult);
+    FHoja.Comps[FHoja.SelComp] := c;
+    FHoja.Invalidate;
+    ActualizarNavegacion;
+    RefrescarInspectorLateral;
+    Exit;
+  end;
+
+  { resto de componentes (modo anterior) }
   if Has('Name') then c.Nombre := SVal('Name');
   if Has('Caption') then c.Caption := SVal('Caption');
   if Has('Text') then c.Texto := SVal('Text');

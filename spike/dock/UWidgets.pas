@@ -865,7 +865,11 @@ begin
   begin
     { objeto LCL real (sin Parent): existe para propiedades/RTTI; visual lo dibuja el disenador }
     FComps[FCompCount].Control.SetBounds(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top);
-    FComps[FCompCount].Control.Name := '';
+    try
+      FComps[FCompCount].Control.Name := Nombre;
+    except
+      FComps[FCompCount].Control.Name := '';
+    end;
   end;
   Result := FCompCount;
   Inc(FCompCount);
