@@ -1337,6 +1337,7 @@ begin
   if FBtExportar <> nil then begin FBtExportar.Font.Color := TemaActual.Texto; FBtExportar.Invalidate; end;
   FBtGuardarSesion.Font.Color := TemaActual.Texto; FBtGuardarSesion.Invalidate;
   if FBtAyuda <> nil then begin FBtAyuda.Font.Color := TemaActual.Texto; FBtAyuda.Invalidate; end;
+  if FBtExportar <> nil then begin FBtExportar.Font.Color := TemaActual.Texto; FBtExportar.Invalidate; end;
   for i := 0 to 7 do
   begin
     FCompBtns[i].Flat := True;
