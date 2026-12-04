@@ -2,7 +2,7 @@
   Copyright (C) 2026 DESART0115
 
   This program is free software: you can redistribute it and/or modify
-  it under the terms of the GNU General Public License as published by
+  it under the termas of the GNU General Public License as published by
   the Free Software Foundation, either version 3 of the License, or
   (at your option) any later version.
 
@@ -515,9 +515,9 @@ begin
 
   FBtAyuda := NuevoSpeed(FBarra, '?', 'Ayuda (F1)', 'Segoe UI Symbol', 11);
   FBtAyuda.OnClick := DoAyuda;
-  FBtEjecutar := NuevoSpeed(FBarra, 'ÔûÂ', 'Ejecutar (F9)', 'Segoe UI Symbol', 11);
-  FBtCompilar := NuevoSpeed(FBarra, 'ÔÜÖ', 'Compilar (Ctrl+F9)', 'Segoe UI Symbol', 11);
-  FBtDetener  := NuevoSpeed(FBarra, 'Ôûá', 'Detener', 'Segoe UI Symbol', 11);
+  FBtEjecutar := NuevoSpeed(FBarra, '', 'Ejecutar (F9)', 'Segoe UI Symbol', 11);
+  FBtCompilar := NuevoSpeed(FBarra, 'U', 'Compilar (Ctrl+F9)', 'Segoe UI Symbol', 11);
+  FBtDetener  := NuevoSpeed(FBarra, 'a', 'Detener', 'Segoe UI Symbol', 11);
   FBtEjecutar.OnClick := DoEjecutar;
   FBtCompilar.OnClick := DoCompilar;
   FBtDetener.OnClick  := DoDetener;
@@ -553,19 +553,19 @@ begin
 
   FDesSesion := TDesplegable.Create(Self);
   FDesSesion.Parent := FBarra;
-  FDesSesion.Caption := 'Sesi├│n';
+  FDesSesion.Caption := 'Sesion';
   FDesSesion.OnCambio := DoSesionCambio;
-  FDesSesion.Hint := 'Sesi├│n de trabajo guardada';
+  FDesSesion.Hint := 'Sesion de trabajo guardada';
   FDesSesion.ShowHint := True;
-  FLblSesionBar := TLabel.Create(Self); FLblSesionBar.Parent := FBarra; FLblSesionBar.Caption := 'Sesi├│n'; FLblSesionBar.AutoSize := False; FLblSesionBar.Transparent := True;
-  FBtGuardarSesion := NuevoSpeed(FBarra, '­ƒÆ¥', 'Guardar sesi├│n', 'Segoe UI Symbol', 10);
+  FLblSesionBar := TLabel.Create(Self); FLblSesionBar.Parent := FBarra; FLblSesionBar.Caption := 'Sesion'; FLblSesionBar.AutoSize := False; FLblSesionBar.Transparent := True;
+  FBtGuardarSesion := NuevoSpeed(FBarra, '', 'Guardar sesion', 'Segoe UI Symbol', 10);
   FBtGuardarSesion.OnClick := DoGuardarSesion;
 
   FDesComp := TDesplegable.Create(Self);
   FDesComp.Parent := FBarra;
   FDesComp.Caption := 'Compilar';
   FDesComp.OnCambio := DoCompilarModo;
-  FDesComp.Hint := 'Debug: -Mdelphi -gl -vw' + LineEnding + '  Info de depuraci├│n, sin optimizaci├│n, avisos.' + LineEnding + 'Release: -Mdelphi -CX -XX -Xs' + LineEnding + '  Smartlink, strip, sin s├¡mbolos de depuraci├│n.';
+  FDesComp.Hint := 'Debug: -Mdelphi -gl -vw' + LineEnding + '  Info de depuracion, sin optimizacion, avisos.' + LineEnding + 'Release: -Mdelphi -CX -XX -Xs' + LineEnding + '  Smartlink, strip, sin simbolos de depuracion.';
   FDesComp.ShowHint := True;
   FDesComp.Items.Add('Debug');
   FDesComp.Items.Add('Release');
@@ -582,10 +582,10 @@ begin
 
   FPaletaTabs := TPestanas.Create(Self);
   FPaletaTabs.Parent := FPaleta;
-  FPaletaTabs.Paginas.Add('Est├índar');
+  FPaletaTabs.Paginas.Add('Estindar');
   FPaletaTabs.Paginas.Add('Adicional');
   FPaletaTabs.Paginas.Add('Datos');
-  FPaletaTabs.Paginas.Add('Di├ílogos');
+  FPaletaTabs.Paginas.Add('Diilogos');
   FPaletaTabs.OnCambio := DoPaletaTab;
 
   FCompBtns[0] := TSpeedButton.Create(Self); FCompBtns[0].Parent := FPaleta; FCompBtns[0].OnClick := DoPaleta;
@@ -634,13 +634,13 @@ begin
 
   FPestDoc := TPestanas.Create(Self);
   FPestDoc.Parent := FBarraDoc;
-  FPestDoc.Paginas.Add('C├│digo');
+  FPestDoc.Paginas.Add('Codigo');
   FPestDoc.Paginas.Add('Formulario');
   FPestDoc.OnCambio := DoCambioDoc;
 
   FLblHerr := TLabel.Create(Self);
   FLblHerr.Parent := FBarraDoc;
-  FLblHerr.Caption := 'Herramientas b├ísicas';
+  FLblHerr.Caption := 'Herramientas bisicas';
   FLblHerr.AutoSize := False;
 
   FLblZoom := TLabel.Create(Self); FLblZoom.Parent := FBarraDoc; FLblZoom.Caption := 'Zoom'; FLblZoom.AutoSize := False; FLblZoom.Visible := False;
@@ -648,13 +648,13 @@ begin
 
   FChkLineas := TCheckBox.Create(Self);
   FChkLineas.Parent := FBarraDoc;
-  FChkLineas.Caption := 'Ver l├¡neas';
+  FChkLineas.Caption := 'Ver lineas';
   FChkLineas.Checked := True;
   FChkLineas.OnClick := DoLineasClick;
 
   FLblIrLinea := TLabel.Create(Self);
   FLblIrLinea.Parent := FBarraDoc;
-  FLblIrLinea.Caption := 'Ir a l├¡nea';
+  FLblIrLinea.Caption := 'Ir a linea';
   FLblIrLinea.AutoSize := False;
 
   FSpinLinea := TSpinEdit.Create(Self);
@@ -665,7 +665,7 @@ begin
   FSpinLinea.OnKeyDown := DoSpinEnter;
 
   FBtnsDoc[0] := NuevoSpeed(FBarraDoc, '+', 'Nuevo archivo', 'Segoe UI Symbol', 10);
-  FBtnsDoc[1] := NuevoSpeed(FBarraDoc, 'Ô£ò', 'Cerrar archivo', 'Segoe UI Symbol', 10);
+  FBtnsDoc[1] := NuevoSpeed(FBarraDoc, '', 'Cerrar archivo', 'Segoe UI Symbol', 10);
   FBtnsDoc[0].OnClick := DoNuevo;
   FBtnsDoc[1].OnClick := DoCerrarDoc;
 
@@ -720,10 +720,10 @@ begin
   FBarraDer.BevelOuter := bvNone;
   FBarraDer.ParentBackground := False;
 
-  FBtnsDer[0] := NuevoSpeed(FBarraDer, 'ÔÜæ', 'Acci├│n 1', 'Segoe UI Symbol', 10);
-  FBtnsDer[1] := NuevoSpeed(FBarraDer, 'ÔÜÆ', 'Acci├│n 2', 'Segoe UI Symbol', 10);
-  FBtnsDer[2] := NuevoSpeed(FBarraDer, 'ÔùÄ', 'Acci├│n 3', 'Segoe UI Symbol', 10);
-  FBtnsDer[3] := NuevoSpeed(FBarraDer, 'Ôûú', 'Acci├│n 4', 'Segoe UI Symbol', 10);
+  FBtnsDer[0] := NuevoSpeed(FBarraDer, 'U', 'Accion 1', 'Segoe UI Symbol', 10);
+  FBtnsDer[1] := NuevoSpeed(FBarraDer, 'U', 'Accion 2', 'Segoe UI Symbol', 10);
+  FBtnsDer[2] := NuevoSpeed(FBarraDer, '', 'Accion 3', 'Segoe UI Symbol', 10);
+  FBtnsDer[3] := NuevoSpeed(FBarraDer, 'u', 'Accion 4', 'Segoe UI Symbol', 10);
 
   FEditor := nil;
   FHoja := nil;
@@ -732,9 +732,9 @@ begin
 
   FEstado := TBarraEstado.Create(Self);
   FEstado.Parent := FCentro;
-  FEstado.Agregar(90, 'L├¡nea 1');
+  FEstado.Agregar(90, 'Linea 1');
   FEstado.Agregar(90, 'Columna 1');
-  FEstado.Agregar(120, '1 de 1 l├¡neas');
+  FEstado.Agregar(120, '1 de 1 lineas');
   FEstado.Agregar(0, 'Unidad: -');
   FEstado.Agregar(140, 'Detalles: -');
   FEstado.Agregar(90, FormatDateTime('dd/mm/yyyy', Now));
@@ -747,7 +747,7 @@ begin
 
   FZonaIzq1Inf := TZonaDock.Create(Self);
   FZonaIzq1Inf.Parent := Self; FZonaIzq1Inf.Lado := ldIzquierda; FZonaIzq1Inf.Tamano := 220;
-  FZonaIzq1Inf.Configurar('PANEL I INF', 'Secci├│n inferior', []);
+  FZonaIzq1Inf.Configurar('PANEL I INF', 'Seccion inferior', []);
 
   FZonaIzq2Sup := TZonaDock.Create(Self);
   FZonaIzq2Sup.Parent := Self; FZonaIzq2Sup.Lado := ldIzquierda; FZonaIzq2Sup.Tamano := 220;
@@ -755,7 +755,7 @@ begin
 
   FZonaIzq2Inf := TZonaDock.Create(Self);
   FZonaIzq2Inf.Parent := Self; FZonaIzq2Inf.Lado := ldIzquierda; FZonaIzq2Inf.Tamano := 220;
-  FZonaIzq2Inf.Configurar('PANEL I2 INF', 'Secci├│n inferior', []);
+  FZonaIzq2Inf.Configurar('PANEL I2 INF', 'Seccion inferior', []);
 
   FZonaDer2Sup := TZonaDock.Create(Self);
   FZonaDer2Sup.Parent := Self; FZonaDer2Sup.Lado := ldDerecha; FZonaDer2Sup.Tamano := 220;
@@ -763,7 +763,7 @@ begin
 
   FZonaDer2Inf := TZonaDock.Create(Self);
   FZonaDer2Inf.Parent := Self; FZonaDer2Inf.Lado := ldDerecha; FZonaDer2Inf.Tamano := 220;
-  FZonaDer2Inf.Configurar('PANEL D2 INF', 'Secci├│n inferior', []);
+  FZonaDer2Inf.Configurar('PANEL D2 INF', 'Seccion inferior', []);
 
   FZonaDer1Sup := TZonaDock.Create(Self);
   FZonaDer1Sup.Parent := Self; FZonaDer1Sup.Lado := ldDerecha; FZonaDer1Sup.Tamano := 220;
@@ -771,11 +771,11 @@ begin
 
   FZonaDer1Inf := TZonaDock.Create(Self);
   FZonaDer1Inf.Parent := Self; FZonaDer1Inf.Lado := ldDerecha; FZonaDer1Inf.Tamano := 220;
-  FZonaDer1Inf.Configurar('PANEL D INF', 'Secci├│n inferior', []);
+  FZonaDer1Inf.Configurar('PANEL D INF', 'Seccion inferior', []);
 
   FZonaAbajoIzq := TZonaDock.Create(Self);
   FZonaAbajoIzq.Parent := Self; FZonaAbajoIzq.Lado := ldAbajo; FZonaAbajoIzq.Tamano := 170;
-  FZonaAbajoIzq.Configurar('INFERIOR', 'Panel inferior', ['Notas', 'Todo', 'Colocaci├│n del Form']);
+  FZonaAbajoIzq.Configurar('INFERIOR', 'Panel inferior', ['Notas', 'Todo', 'Colocacion del Form']);
 
   FZonaAbajoCen := TZonaDock.Create(Self);
   FZonaAbajoCen.Parent := Self; FZonaAbajoCen.Lado := ldAbajo; FZonaAbajoCen.Tamano := 170;
@@ -783,7 +783,7 @@ begin
 
   FZonaAbajoDer := TZonaDock.Create(Self);
   FZonaAbajoDer.Parent := Self; FZonaAbajoDer.Lado := ldAbajo; FZonaAbajoDer.Tamano := 170;
-  FZonaAbajoDer.Configurar('DIAGN├ôSTICO', 'Diagn├│stico / errores', ['Diagn├│stico']);
+  FZonaAbajoDer.Configurar('DIAGNSTICO', 'Diagnostico / errores', ['Diagnostico']);
 
   FZonaIzq1Sup.OnMover := DoMoverClick; FZonaIzq1Inf.OnMover := DoMoverClick;
   FZonaIzq2Sup.OnMover := DoMoverClick; FZonaIzq2Inf.OnMover := DoMoverClick;
@@ -1016,7 +1016,7 @@ begin
   FAbrirArchivos := TStringList.Create;
   FActivo := -1;
   FCambiandoDoc := False;
-  NuevoDocumento(True, TextoDemo, 'Sin t├¡tulo', FColocRect);
+  NuevoDocumento(True, TextoDemo, 'Sin titulo', FColocRect);
 
   ActualizarNavegacion;
 end;
@@ -1786,7 +1786,7 @@ procedure TFormPrincipal.RefrescarPestanasVista;
 begin
   if FPestDoc = nil then Exit;
   FPestDoc.Paginas.Clear;
-  FPestDoc.Paginas.Add('C├│digo');
+  FPestDoc.Paginas.Add('Codigo');
   if FHoja <> nil then FPestDoc.Paginas.Add('Formulario');
   if FPestDoc.Indice >= FPestDoc.Paginas.Count then FPestDoc.Indice := 0;
   FPestDoc.Invalidate;
@@ -1912,7 +1912,7 @@ begin
 
   if d.Modificado then
   begin
-    resp := MessageDlg('┬┐Guardar los cambios de "' + d.Nombre + '"?',
+    resp := MessageDlg('Guardar los cambios de "' + d.Nombre + '"?',
       mtConfirmation, [mbYes, mbNo, mbCancel], 0);
     if resp = mrCancel then Exit;
     if resp = mrYes then
@@ -1942,7 +1942,7 @@ begin
   if FDocumentos.Count = 0 then
   begin
     RefrescarPestanasArchivos;
-    NuevoDocumento(True, TextoNuevo, 'Sin t├¡tulo', Rect(120, 80, 620, 430));
+    NuevoDocumento(True, TextoNuevo, 'Sin titulo', Rect(120, 80, 620, 430));
     Exit;
   end;
 
@@ -1981,7 +1981,7 @@ begin
 
   if Index = 0 then
   begin
-    FLblHerr.Caption := 'Herramientas b├ísicas de c├│digo';
+    FLblHerr.Caption := 'Herramientas bisicas de codigo';
     FLblHerr.Visible := True;
     if FLblZoom <> nil then FLblZoom.Visible := False;
     if FZoomSpin <> nil then FZoomSpin.Visible := False;
@@ -1993,7 +1993,7 @@ begin
   end
   else
   begin
-    FLblHerr.Caption := 'Herramientas b├ísicas de formulario';
+    FLblHerr.Caption := 'Herramientas bisicas de formulario';
     FLblHerr.Visible := False;
     if FLblZoom <> nil then FLblZoom.Visible := True;
     if FZoomSpin <> nil then
@@ -2134,7 +2134,7 @@ begin
     end;
     Exit;
   end;
-  { Propiedades num├®ricas: por ahora solo aceptan el valor al pulsar Enter }
+  { Propiedades numricas: por ahora solo aceptan el valor al pulsar Enter }
   if (FEditor <> nil) and FEditor.CanFocus and Showing then
     FEditor.SetFocus;
 end;
@@ -2215,9 +2215,9 @@ var
 begin
   if (FEditor = nil) or (FEstado = nil) then Exit;
   if (Sender is TSynEdit) and (TSynEdit(Sender) <> FEditor) then Exit;
-  FEstado.Poner(0, Format('L├¡nea %d', [FEditor.CaretY]));
+  FEstado.Poner(0, Format('Linea %d', [FEditor.CaretY]));
   FEstado.Poner(1, Format('Columna %d', [FEditor.CaretX]));
-  FEstado.Poner(2, Format('%d de %d l├¡neas', [FEditor.CaretY, FEditor.Lines.Count]));
+  FEstado.Poner(2, Format('%d de %d lineas', [FEditor.CaretY, FEditor.Lines.Count]));
   if (FSpinLinea <> nil) and (FSpinLinea.MaxValue <> FEditor.Lines.Count) then
     FSpinLinea.MaxValue := FEditor.Lines.Count;
 
@@ -2232,7 +2232,7 @@ begin
       Break;
     end;
   end;
-  if FArchivo = '' then nom := 'Sin t├¡tulo' else nom := ExtractFileName(FArchivo);
+  if FArchivo = '' then nom := 'Sin titulo' else nom := ExtractFileName(FArchivo);
   if s = '' then
     FEstado.Poner(3, 'Unidad: ' + nom)
   else
@@ -2275,7 +2275,7 @@ begin
   if s = '' then Exit;
   tipo := '';
   if s = 'Etiqueta' then tipo := 'Label'
-  else if s = 'Bot├│n' then tipo := 'Button'
+  else if s = 'Botn' then tipo := 'Button'
   else if s = 'Campo' then tipo := 'Edit'
   else if s = 'Lista' then tipo := 'ListBox'
   else if s = 'Panel' then tipo := 'Panel'
@@ -2348,7 +2348,7 @@ begin
       end;
     1:
       begin
-        S(0,'Ca','Calendario',$A0D0FF); S(1,'B','Bot├│n',$70B0FF);
+        S(0,'Ca','Calendario',$A0D0FF); S(1,'B','Botn',$70B0FF);
         S(2,'M','Memo',$B0A0D0);        S(3,'G','Group',$A0C0A0);
         S(4,'T','Tabs',$C0A070);        S(5,'I','Imagen',$D080B0);
         S(6,'Pr','Progress',$70C070);   S(7,'Sp','Spin',$90C0C0);
@@ -2907,7 +2907,7 @@ begin
       ActivarDocumento(activo);
     end
     else
-      NuevoDocumento(True, TextoNuevo, 'Sin t├¡tulo', Rect(120, 80, 620, 430));
+      NuevoDocumento(True, TextoNuevo, 'Sin titulo', Rect(120, 80, 620, 430));
   finally
     abiertos.Free;
     ini.Free;
@@ -3380,9 +3380,9 @@ begin
   Result := StringReplace(Result, 'Identifier not found', 'Identificador no encontrado', [rfReplaceAll, rfIgnoreCase]);
   Result := StringReplace(Result, 'Syntax error', 'Error de sintaxis', [rfReplaceAll, rfIgnoreCase]);
   Result := StringReplace(Result, 'Unexpected end of file', 'Fin de archivo inesperado', [rfReplaceAll, rfIgnoreCase]);
-  Result := StringReplace(Result, 'Illegal expression', 'Expresi├│n no v├ílida', [rfReplaceAll, rfIgnoreCase]);
+  Result := StringReplace(Result, 'Illegal expression', 'Expresin no vilida', [rfReplaceAll, rfIgnoreCase]);
   Result := StringReplace(Result, 'Incompatible types', 'Tipos incompatibles', [rfReplaceAll, rfIgnoreCase]);
-  Result := StringReplace(Result, 'Wrong number of parameters', 'N├║mero de par├ímetros incorrecto', [rfReplaceAll, rfIgnoreCase]);
+  Result := StringReplace(Result, 'Wrong number of parameters', 'Nmero de parimetros incorrecto', [rfReplaceAll, rfIgnoreCase]);
   Result := StringReplace(Result, 'Cannot find unit', 'No se encuentra la unidad', [rfReplaceAll, rfIgnoreCase]);
   Result := StringReplace(Result, 'Cannot open file', 'No se puede abrir el archivo', [rfReplaceAll, rfIgnoreCase]);
   Result := StringReplace(Result, 'Expected', 'Se esperaba', [rfReplaceAll, rfIgnoreCase]);
@@ -3595,7 +3595,7 @@ begin
          (Pos('Hint:', resto) = 1) then
       begin
         if num > 0 then
-          FDiag.Items.AddObject(Format('L├¡nea %d: %s', [num, TraducirError(resto)]), TObject(PtrInt(num)))
+          FDiag.Items.AddObject(Format('Linea %d: %s', [num, TraducirError(resto)]), TObject(PtrInt(num)))
         else
           FDiag.Items.AddObject(TraducirError(resto), nil);
       end;
@@ -3682,19 +3682,19 @@ begin
     if FileExists(FExeSalida) then
     begin
       FCompilado := True;
-      EscribirConsola('Compilaci├│n correcta.');
-      FEstado.Poner(4, 'Detalles: compilaci├│n correcta');
+      EscribirConsola('Compilacin correcta.');
+      FEstado.Poner(4, 'Detalles: compilacin correcta');
     end
     else
     begin
-      EscribirConsola('Compilaci├│n correcta, pero no se gener├│ ejecutable (┬┐es una unit?).');
+      EscribirConsola('Compilacin correcta, pero no se gener ejecutable (es una unit?).');
       FEstado.Poner(4, 'Detalles: compilado sin ejecutable');
     end;
   end
   else
   begin
-    EscribirConsola('Compilaci├│n fallida (c├│digo ' + IntToStr(exitcode) + ').');
-    FEstado.Poner(4, 'Detalles: compilaci├│n fallida');
+    EscribirConsola('Compilacin fallida (codigo ' + IntToStr(exitcode) + ').');
+    FEstado.Poner(4, 'Detalles: compilacin fallida');
   end;
   Result := FCompilado;
 end;
@@ -3721,13 +3721,13 @@ var
 begin
   if FProc <> nil then
   begin
-    EscribirConsola('Ya hay un proceso en ejecuci├│n.');
+    EscribirConsola('Ya hay un proceso en ejecucin.');
     Exit;
   end;
   if FDepurador <> nil then
   begin
     FDepurador.Continuar;
-    EscribirConsola('Continuando ejecuci├│n...');
+    EscribirConsola('Continuando ejecucin...');
     Exit;
   end;
   FLineaDebug := 0;
@@ -3799,14 +3799,14 @@ begin
     end;
     EscribirConsola('');
     if FDepurando then
-      EscribirConsola('Depuraci├│n terminada (c├│digo ' + IntToStr(FProc.ExitCode) + ').')
+      EscribirConsola('Depuracion terminada (codigo ' + IntToStr(FProc.ExitCode) + ').')
     else
-      EscribirConsola('Proceso terminado (c├│digo ' + IntToStr(FProc.ExitCode) + ').');
+      EscribirConsola('Proceso terminado (codigo ' + IntToStr(FProc.ExitCode) + ').');
     FDepurando := False;
     if FProc.ExitCode <> 0 then
     begin
       ParsearDiagnostico(FSalidaUltima);
-      FEstado.Poner(4, 'Detalles: error en ejecuci├│n (c├│digo ' + IntToStr(FProc.ExitCode) + ')');
+      FEstado.Poner(4, 'Detalles: error en ejecucin (codigo ' + IntToStr(FProc.ExitCode) + ')');
     end;
     FreeAndNil(FProc);
   end;
@@ -3833,8 +3833,8 @@ begin
     FPasoAuto := False;
     FSenalPendiente := False;
     FreeAndNil(FDepurador);
-    EscribirConsola('Depuraci├│n finalizada.');
-    if FEstado <> nil then FEstado.Poner(4, 'Detalles: depuraci├│n finalizada');
+    EscribirConsola('Depuracion finalizada.');
+    if FEstado <> nil then FEstado.Poner(4, 'Detalles: depuracion finalizada');
   end;
 end;
 
@@ -3976,41 +3976,41 @@ begin
     'F9: continuar bajo el depurador. F7: entrar. F8: saltar. Ctrl+F2: detener. Ctrl+F4: evaluar.' + LineEnding +
     'Al parar se muestran las variables locales de la rutina y la pila.' + LineEnding +
     'Compilar (Ctrl+F9): compila el archivo activo con el constructor seleccionado.' + LineEnding +
-      'Detener: termina el proceso en ejecuci├│n.' + LineEnding +
-      'Sesi├│n: guarda/carga la disposici├│n y estado de trabajo.' + LineEnding +
-      'Constructor: selecciona el modo de compilaci├│n.' + LineEnding +
+      'Detener: termina el proceso en ejecucin.' + LineEnding +
+      'Sesion: guarda/carga la disposicin y estado de trabajo.' + LineEnding +
+      'Constructor: selecciona el modo de compilacin.' + LineEnding +
       'Estilo: cambia el tema visual.' + LineEnding +
       'Modo de trabajo: Normal, Plegado o Enfoque.' + LineEnding +
       LineEnding +
       '== Constructor (Build) ==' + LineEnding +
       'Debug:' + LineEnding +
       '  -Mdelphi  : modo Delphi, compatibilidad con sintaxis Delphi.' + LineEnding +
-      '  -gl       : informaci├│n de depuraci├│n para trazas y l├¡neas.' + LineEnding +
+      '  -gl       : informacin de depuracion para trazas y lineas.' + LineEnding +
       '  -vw       : muestra avisos.' + LineEnding +
-      '  Uso: desarrollo, depuraci├│n y diagn├│stico.' + LineEnding +
+      '  Uso: desarrollo, depuracion y diagnostico.' + LineEnding +
       'Release:' + LineEnding +
       '  -Mdelphi  : modo Delphi.' + LineEnding +
-      '  -CX       : smartlinking, reduce tama├▒o eliminando c├│digo no usado.' + LineEnding +
+      '  -CX       : smartlinking, reduce tamao eliminando codigo no usado.' + LineEnding +
       '  -XX       : enlazado inteligente adicional.' + LineEnding +
-      '  -Xs       : elimina tabla de s├¡mbolos para binario m├ís peque├▒o.' + LineEnding +
-      '  Uso: distribuci├│n final.' + LineEnding +
-      'Salida: el ejecutable se genera junto al archivo fuente o seg├║n opciones de proyecto.' + LineEnding +
-      'Errores: se muestran en Diagn├│stico; doble clic navega a la l├¡nea.' + LineEnding +
+      '  -Xs       : elimina tabla de simbolos para binario mis pequeo.' + LineEnding +
+      '  Uso: distribucin final.' + LineEnding +
+      'Salida: el ejecutable se genera junto al archivo fuente o segn opciones de proyecto.' + LineEnding +
+      'Errores: se muestran en Diagnostico; doble clic navega a la linea.' + LineEnding +
       LineEnding +
       '== Panel central ==' + LineEnding +
-      'Pesta├▒as de archivo: cambian el documento activo. + crea archivo, Ô£ò cierra el activo.' + LineEnding +
-      'C├│digo/Formulario: alterna entre editor y dise├▒ador visual.' + LineEnding +
-      'En C├│digo: herramientas de navegaci├│n, numeraci├│n de l├¡neas e ir a l├¡nea.' + LineEnding +
+      'Pestanas de archivo: cambian el documento activo. + crea archivo,  cierra el activo.' + LineEnding +
+      'Codigo/Formulario: alterna entre editor y diseador visual.' + LineEnding +
+      'En Codigo: herramientas de navegacin, numeracin de lineas e ir a linea.' + LineEnding +
       'En Formulario: propiedades del control, Zoom y Centrado de la vista.' + LineEnding +
-      '< > : navegaci├│n anterior/siguiente en el contexto del subpanel.' + LineEnding +
+      '< > : navegacin anterior/siguiente en el contexto del subpanel.' + LineEnding +
       LineEnding +
       '== Paneles dock ==' + LineEnding +
       'Los paneles laterales e inferior se pueden mover, plegar y anclar.' + LineEnding +
-      'Usa el men├║ de pesta├▒a para mover un panel a otra zona.' + LineEnding +
+      'Usa el menu de pestaa para mover un panel a otra zona.' + LineEnding +
       LineEnding +
-      '== Depuraci├│n y trazas ==' + LineEnding +
-      'Al ejecutar, si el proceso termina con error se analiza la salida y se reporta en Diagn├│stico.' + LineEnding +
-      'Los mensajes se traducen al espa├▒ol cuando es posible.' + LineEnding +
+      '== Depuracion y trazas ==' + LineEnding +
+      'Al ejecutar, si el proceso termina con error se analiza la salida y se reporta en Diagnostico.' + LineEnding +
+      'Los mensajes se traducen al espaol cuando es posible.' + LineEnding +
       'Trazas: clic derecho en la numeracion (gutter) abre el menu de la linea.' + LineEnding +
       '  - Punto de ruptura: marca roja con ? en el gutter (visual por ahora).' + LineEnding +
       '  - Traza: marca navy con T junto al numero de linea.' + LineEnding +
@@ -4051,7 +4051,7 @@ begin
     Exit;
   end;
   t := d.TrazaEnLinea(Line);
-  // marcador en gutter; sin resaltar l├¡nea de c├│digo
+  // marcador en gutter; sin resaltar linea de codigo
   if (t <> nil) and t.Activa then
   begin
     Special := False;
@@ -4561,8 +4561,8 @@ begin
     FDepurando := False;
     FPasoAuto := False;
     FSenalPendiente := False;
-    EscribirConsola('Depuraci├│n detenida.');
-    if FEstado <> nil then FEstado.Poner(4, 'Detalles: depuraci├│n detenida');
+    EscribirConsola('Depuracion detenida.');
+    if FEstado <> nil then FEstado.Poner(4, 'Detalles: depuracion detenida');
     Exit;
   end;
   if FProc <> nil then
@@ -4579,7 +4579,7 @@ begin
     EscribirConsola('Deteniendo proceso...');
   end
   else
-    EscribirConsola('No hay proceso en ejecuci├│n.');
+    EscribirConsola('No hay proceso en ejecucin.');
 end;
 
 procedure TFormPrincipal.DoDiagDblClick(Sender: TObject);
@@ -4730,7 +4730,7 @@ begin
     sl.Add('');
     sl.Add('end.');
     sl.Add('');
-    sl.Add('{ Dise├▒o (referencia Desart):');
+    sl.Add('{ Diseno (referencia Desart):');
     sl.Add('  Form: ' + nomForm + '  ' +
       IntToStr(d.Hoja.FormRect.Left) + ',' + IntToStr(d.Hoja.FormRect.Top) + ',' +
       IntToStr(d.Hoja.FormRect.Right - d.Hoja.FormRect.Left) + 'x' +
@@ -5111,7 +5111,7 @@ var
     if Z.Pestanas.Paginas.Count > 0 then
       Result := Base + ' (' + IntToStr(Z.Pestanas.Paginas.Count) + ')'
     else
-      Result := Base + ' (vac├¡a)';
+      Result := Base + ' (vacia)';
   end;
 
 begin
@@ -5120,7 +5120,7 @@ begin
 
   f := TForm.CreateNew(Self);
   try
-    f.Caption := 'Mover pesta├▒a';
+    f.Caption := 'Mover pestaa';
     f.BorderStyle := bsDialog;
     f.Position := poOwnerFormCenter;
     f.SetBounds(0, 0, 760, 360);
@@ -5130,7 +5130,7 @@ begin
     f.Font.Color := TemaActual.Texto;
 
     lbl := TLabel.Create(f); lbl.Parent := f;
-    lbl.Caption := 'Pesta├▒a a mover:'; lbl.SetBounds(320, 16, 120, 20); lbl.Font.Color := TemaActual.Texto;
+    lbl.Caption := 'Pestaa a mover:'; lbl.SetBounds(320, 16, 120, 20); lbl.Font.Color := TemaActual.Texto;
 
     FMoveCombo := TDesplegable.Create(f);
     FMoveCombo.Parent := f;
@@ -5139,7 +5139,7 @@ begin
       FMoveCombo.Items.Add(FZonaMover.Pestanas.Paginas[i]);
     FMoveCombo.ItemIndex := FZonaMover.Pestanas.Indice;
 
-    lbl := TLabel.Create(f); lbl.Parent := f; lbl.Caption := 'Ocupada = resaltada / Vac├¡a = fondo normal';
+    lbl := TLabel.Create(f); lbl.Parent := f; lbl.Caption := 'Ocupada = resaltada / Vaca = fondo normal';
     lbl.SetBounds(250, 70, 280, 18); lbl.Font.Color := TemaActual.TextoSuave;
 
     lbl := TLabel.Create(f); lbl.Parent := f; lbl.Caption := 'Panel I'; lbl.SetBounds(20, 95, 120, 18); lbl.Font.Color := TemaActual.TextoSuave;
@@ -5183,7 +5183,7 @@ var
     if Z.Pestanas.Paginas.Count > 0 then
       Result := Base + ' (' + IntToStr(Z.Pestanas.Paginas.Count) + ')'
     else
-      Result := Base + ' (vac├¡a)';
+      Result := Base + ' (vacia)';
   end;
 
 begin
@@ -5329,7 +5329,7 @@ begin
 
   if hayModificados then
   begin
-    resp := MessageDlg('Hay archivos con cambios sin guardar.'#13#10'┬┐Desea guardarlos antes de salir?',
+    resp := MessageDlg('Hay archivos con cambios sin guardar.'#13#10'Desea guardarlos antes de salir?',
       mtConfirmation, [mbYes, mbNo, mbCancel], 0);
     if resp = mrCancel then
     begin
@@ -5704,11 +5704,11 @@ procedure TFormPrincipal.ActualizarAbajo;
 
     if nombre = 'Notas' then begin FNotas.Parent := Z.Contenido; FNotas.Visible := True; end
     else if nombre = 'Todo' then begin FTodoPanel.Parent := Z.Contenido; FTodoPanel.Visible := True; end
-    else if (nombre = 'Colocaci├│n del Form') or (nombre = 'Colocacion del Form') then begin FPanelColoc.Parent := Z.Contenido; FPanelColoc.Visible := True; FPanelColoc.Invalidate; end
+    else if (nombre = 'Colocacion del Form') or (nombre = 'Colocacion del Form') then begin FPanelColoc.Parent := Z.Contenido; FPanelColoc.Visible := True; FPanelColoc.Invalidate; end
     else if nombre = 'Consola' then begin FConsola.Parent := Z.Contenido; FConsola.Visible := True; end
     else if nombre = 'Trazas' then begin FTrazas.Parent := Z.Contenido; FTrazas.Visible := True; end
     else if nombre = 'Mensajes' then begin FMensajes.Parent := Z.Contenido; FMensajes.Visible := True; end
-    else if (nombre = 'Diagn├│stico') or (nombre = 'Diagnostico') then begin FDiag.Parent := Z.Contenido; FDiag.Visible := True; end;
+    else if (nombre = 'Diagnostico') or (nombre = 'Diagnostico') then begin FDiag.Parent := Z.Contenido; FDiag.Visible := True; end;
   end;
 begin
   ActualizarZona(FZonaAbajoIzq);
@@ -6333,7 +6333,7 @@ var
 begin
   if FDesSesion = nil then Exit;
   FDesSesion.Items.Clear;
-  FDesSesion.Items.Add('(sesi├│n actual)');
+  FDesSesion.Items.Add('(sesion actual)');
   FDesSesion.Items.Add('(Normal por defecto)');
   dir := IncludeTrailingPathDelimiter(DirDatos);
   if FindFirst(dir + 'sesion_*.ini', faAnyFile, sr) = 0 then
@@ -6354,7 +6354,7 @@ var
   ini: TIniFile;
 begin
   nombre := '';
-  if not InputQuery('Guardar sesi├│n', 'Nombre de la sesi├│n:', nombre) then Exit;
+  if not InputQuery('Guardar sesion', 'Nombre de la sesion:', nombre) then Exit;
   nombre := Trim(nombre);
   if nombre = '' then Exit;
   ruta := SesionRuta(DirDatos, nombre);
@@ -6395,20 +6395,20 @@ var
   ruta: string;
   ini: TIniFile;
 begin
-  if (Nombre = '') or (Nombre = '(sesi├│n actual)') then Exit;
+  if (Nombre = '') or (Nombre = '(sesion actual)') then Exit;
   if Nombre = '(Normal por defecto)' then
   begin
     FZonaIzq1Sup.Configurar('PANEL I', 'Panel izquierdo 1', ['Proyecto', 'Explorador']);
-    FZonaIzq1Inf.Configurar('PANEL I INF', 'Secci├│n inferior', []);
+    FZonaIzq1Inf.Configurar('PANEL I INF', 'Seccion inferior', []);
     FZonaIzq2Sup.Configurar('PANEL I2', 'Panel izquierdo 2', []);
-    FZonaIzq2Inf.Configurar('PANEL I2 INF', 'Secci├│n inferior', []);
+    FZonaIzq2Inf.Configurar('PANEL I2 INF', 'Seccion inferior', []);
     FZonaDer1Sup.Configurar('PANEL D', 'Panel derecho 1', ['Propiedades', 'Eventos']);
-    FZonaDer1Inf.Configurar('PANEL D INF', 'Secci├│n inferior', []);
+    FZonaDer1Inf.Configurar('PANEL D INF', 'Seccion inferior', []);
     FZonaDer2Sup.Configurar('PANEL D2', 'Panel derecho 2', []);
-    FZonaDer2Inf.Configurar('PANEL D2 INF', 'Secci├│n inferior', []);
-    FZonaAbajoIzq.Configurar('INFERIOR', 'Panel inferior', ['Notas', 'Todo', 'Colocaci├│n del Form']);
+    FZonaDer2Inf.Configurar('PANEL D2 INF', 'Seccion inferior', []);
+    FZonaAbajoIzq.Configurar('INFERIOR', 'Panel inferior', ['Notas', 'Todo', 'Colocacion del Form']);
     FZonaAbajoCen.Configurar('CONSOLA', 'Consola / mensajes', ['Consola', 'Trazas', 'Mensajes']);
-    FZonaAbajoDer.Configurar('DIAGN├ôSTICO', 'Diagn├│stico / errores', ['Diagn├│stico']);
+    FZonaAbajoDer.Configurar('DIAGNSTICO', 'Diagnostico / errores', ['Diagnostico']);
 
     FZonaIzq1Sup.Tamano := 220; FZonaIzq1Inf.Tamano := 220;
     FZonaIzq2Sup.Tamano := 220; FZonaIzq2Inf.Tamano := 220;
