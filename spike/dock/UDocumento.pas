@@ -282,6 +282,7 @@ begin
         cc.ActionName := ini.ReadString('Comp' + IntToStr(i), 'ActionName', '');
         Hoja.Comps[ciComp] := cc;
       end;
+      Hoja.SincronizarTodos;
     end;
   finally
     ini.Free;

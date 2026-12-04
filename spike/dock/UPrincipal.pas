@@ -6296,6 +6296,27 @@ begin
   if Has('TabOrder') and TryStrToInt(SVal('TabOrder'), n) then c.TabOrder := n;
   if Has('Color') and TryStrToInt(SVal('Color'), n) then c.Color := TColor(n);
   FHoja.Comps[FHoja.SelComp] := c;
+  if c.Control <> nil then
+  begin
+    c.Control.SetBounds(c.R.Left, c.R.Top, c.R.Right - c.R.Left, c.R.Bottom - c.R.Top);
+    c.Control.Visible := c.Visible;
+    if c.Control is TButton then TButton(c.Control).Caption := c.Caption
+    else if c.Control is TLabel then
+    begin
+      TLabel(c.Control).Caption := c.Caption;
+      TLabel(c.Control).AutoSize := False;
+      TLabel(c.Control).Transparent := c.TransparentC;
+      TLabel(c.Control).WordWrap := c.WordWrapC;
+    end
+    else if c.Control is TEdit then
+    begin
+      TEdit(c.Control).Text := c.Texto;
+      TEdit(c.Control).ReadOnly := c.ReadOnlyC;
+      TEdit(c.Control).TextHint := c.TextHint;
+      TEdit(c.Control).MaxLength := c.MaxLength;
+    end;
+    c.Control.Enabled := False;
+  end;
   FHoja.Invalidate;
   ActualizarNavegacion;
   RefrescarInspectorLateral;

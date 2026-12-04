@@ -21,7 +21,7 @@ unit UWidgets;
 interface
 
 uses
-  Classes, SysUtils, Types, Forms, Graphics, Controls, LCLType, LCLIntf, StdCtrls, UTema;
+  Classes, SysUtils, Types, Forms, Graphics, Controls, LCLType, LCLIntf, StdCtrls, ExtCtrls, Menus, UTema;
 
 type
   TBotonTema = class(TCustomControl)
@@ -162,6 +162,7 @@ type
     MaxLength: Integer;
     ModalResult: Integer;
     ActionName: string;
+    Control: TControl; { control LCL real (runtime) }
   end;
 
   { Hoja del disenador }
@@ -189,6 +190,7 @@ type
     FHScroll, FVScroll: TScrollBar;
     FPanning: Boolean;
     FPanStart, FPanScroll: TPoint;
+    FFormPanel: TPanel;
     procedure SetZoom(const Value: Double);
     procedure DoScroll(Sender: TObject);
     procedure ActualizarScrollbars(const fr: TRect; scale: Double);
@@ -210,6 +212,8 @@ type
     procedure EliminarComponente(Index: Integer);
     procedure EliminarSeleccionado;
     function DuplicarSeleccionado: Integer;
+    procedure SincronizarControl(Index: Integer);
+    procedure SincronizarTodos;
     property Titulo: string read FTitulo write FTitulo;
     property Pista: string read FPista write FPista;
     property FormRect: TRect read FFormRect write FFormRect;
@@ -759,6 +763,13 @@ begin
   FVScroll.Align := alRight;
   FVScroll.Visible := False;
   FVScroll.OnChange := DoScroll;
+
+  FFormPanel := TPanel.Create(Self);
+  FFormPanel.Parent := Self;
+  FFormPanel.BevelOuter := bvNone;
+  FFormPanel.Color := clWhite;
+  FFormPanel.Enabled := False;
+  FFormPanel.Visible := True;
 end;
 
 procedure THojaDiseno.DoScroll(Sender: TObject);
@@ -829,6 +840,39 @@ begin
   FComps[FCompCount].MaxLength := 0;
   FComps[FCompCount].ModalResult := 0;
   FComps[FCompCount].ActionName := '';
+  FComps[FCompCount].Control := nil;
+  { crear control LCL real }
+  if (Tipo = 'Button') then
+  begin
+    FComps[FCompCount].Control := TButton.Create(Self);
+    TButton(FComps[FCompCount].Control).Caption := Caption;
+  end
+  else if (Tipo = 'Label') then
+  begin
+    FComps[FCompCount].Control := TLabel.Create(Self);
+    TLabel(FComps[FCompCount].Control).Caption := Caption;
+    TLabel(FComps[FCompCount].Control).AutoSize := False;
+  end
+  else if (Tipo = 'Edit') then
+  begin
+    FComps[FCompCount].Control := TEdit.Create(Self);
+    TEdit(FComps[FCompCount].Control).Text := Caption;
+  end
+  else if (Tipo = 'MainMenu') then
+  begin
+    FComps[FCompCount].Control := nil; { no visual }
+  end
+  else if (Tipo = 'PopupMenu') then
+  begin
+    FComps[FCompCount].Control := nil; { no visual }
+  end;
+  if (FComps[FCompCount].Control <> nil) and (FFormPanel <> nil) then
+  begin
+    FComps[FCompCount].Control.Parent := FFormPanel;
+    FComps[FCompCount].Control.SetBounds(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top);
+    FComps[FCompCount].Control.Enabled := False; { modo diseno }
+    FComps[FCompCount].Control.Name := '';
+  end;
   Result := FCompCount;
   Inc(FCompCount);
 end;
@@ -838,6 +882,11 @@ var
   i: Integer;
 begin
   if (Index < 0) or (Index >= FCompCount) then Exit;
+  if FComps[Index].Control <> nil then
+  begin
+    FComps[Index].Control.Free;
+    FComps[Index].Control := nil;
+  end;
   for i := Index to FCompCount - 2 do
     FComps[i] := FComps[i + 1];
   Dec(FCompCount);
@@ -857,20 +906,54 @@ function THojaDiseno.DuplicarSeleccionado: Integer;
 var
   c: TDesComp;
   nombre: string;
+  nuevoCtrl: TControl;
 begin
   Result := -1;
   if (FSelComp < 0) or (FSelComp >= FCompCount) then Exit;
   c := FComps[FSelComp];
   nombre := c.Tipo + IntToStr(FCompCount + 1);
-  c.Nombre := nombre;
-  c.R := Rect(c.R.Left + 8, c.R.Top + 8, c.R.Right + 8, c.R.Bottom + 8);
-  Result := AgregarComponente(c.Tipo, c.Nombre, c.Caption, c.R);
-  FComps[Result].Texto := c.Texto;
-  FComps[Result].Marcado := c.Marcado;
-  FComps[Result].Items := c.Items;
+  Result := AgregarComponente(c.Tipo, nombre, c.Caption, Rect(c.R.Left + 8, c.R.Top + 8, c.R.Right + 8, c.R.Bottom + 8));
+  nuevoCtrl := FComps[Result].Control;
+  FComps[Result] := c;
+  FComps[Result].Nombre := nombre;
+  FComps[Result].R := Rect(c.R.Left + 8, c.R.Top + 8, c.R.Right + 8, c.R.Bottom + 8);
+  FComps[Result].Control := nuevoCtrl;
+  SincronizarControl(Result);
   FSelComp := Result;
   Invalidate;
   if Assigned(FOnSelChange) then FOnSelChange(Self);
+end;
+
+procedure THojaDiseno.SincronizarControl(Index: Integer);
+var c: TDesComp;
+begin
+  if (Index < 0) or (Index >= FCompCount) then Exit;
+  c := FComps[Index];
+  if c.Control = nil then Exit;
+  c.Control.SetBounds(c.R.Left, c.R.Top, c.R.Right - c.R.Left, c.R.Bottom - c.R.Top);
+  c.Control.Visible := c.Visible;
+  if c.Control is TButton then TButton(c.Control).Caption := c.Caption
+  else if c.Control is TLabel then
+  begin
+    TLabel(c.Control).Caption := c.Caption;
+    TLabel(c.Control).AutoSize := False;
+    TLabel(c.Control).Transparent := c.TransparentC;
+    TLabel(c.Control).WordWrap := c.WordWrapC;
+  end
+  else if c.Control is TEdit then
+  begin
+    TEdit(c.Control).Text := c.Texto;
+    TEdit(c.Control).ReadOnly := c.ReadOnlyC;
+    TEdit(c.Control).TextHint := c.TextHint;
+    TEdit(c.Control).MaxLength := c.MaxLength;
+  end;
+  c.Control.Enabled := False;
+end;
+
+procedure THojaDiseno.SincronizarTodos;
+var i: Integer;
+begin
+  for i := 0 to FCompCount - 1 do SincronizarControl(i);
 end;
 
 function THojaDiseno.FormRectPantalla(out fr: TRect; out scale: Double): Boolean;
@@ -1112,6 +1195,11 @@ begin
   Canvas.Brush.Style := bsClear;
   Canvas.Font.Color := clWhite;
   Canvas.TextOut(fr.Left + 8, fr.Top + 3, FTitulo);
+  if FFormPanel <> nil then
+  begin
+    FFormPanel.SetBounds(fr.Left + 1, fr.Top + 22, (fr.Right - fr.Left) - 2, (fr.Bottom - fr.Top) - 23);
+    FFormPanel.Color := clWhite;
+  end;
   { Rejilla de diseÃ±o }
   Canvas.Pen.Color := TemaActual.Borde;
   hx := fr.Left + 8;
@@ -1492,6 +1580,8 @@ begin
       if nr.Right > fw then Types.OffsetRect(nr, fw - nr.Right, 0);
       if nr.Bottom > fh - 22 then Types.OffsetRect(nr, 0, (fh - 22) - nr.Bottom);
       FComps[FSelComp].R := nr; FCompDragOff := Point(X,Y);
+      if FComps[FSelComp].Control <> nil then
+        FComps[FSelComp].Control.SetBounds(nr.Left, nr.Top, nr.Right-nr.Left, nr.Bottom-nr.Top);
       Invalidate; if Assigned(FOnSelChange) then FOnSelChange(Self);
     end;
     Exit;
@@ -1521,6 +1611,8 @@ begin
     if nr.Right-nr.Left < 20 then if FCompResize in [1,7,8] then nr.Left:=nr.Right-20 else nr.Right:=nr.Left+20;
     if nr.Bottom-nr.Top < 16 then if FCompResize in [1,2,3] then nr.Top:=nr.Bottom-16 else nr.Bottom:=nr.Top+16;
     FComps[FSelComp].R := nr; FCompDragOff := Point(X,Y);
+    if FComps[FSelComp].Control <> nil then
+      FComps[FSelComp].Control.SetBounds(nr.Left, nr.Top, nr.Right-nr.Left, nr.Bottom-nr.Top);
     Invalidate; if Assigned(FOnSelChange) then FOnSelChange(Self);
     Exit;
   end;
