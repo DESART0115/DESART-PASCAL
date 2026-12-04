@@ -182,6 +182,8 @@ type
     procedure ActualizarScrollbars(const fr: TRect; scale: Double);
     function FormRectPantalla(out fr: TRect; out scale: Double): Boolean;
     function CompAt(const P: TPoint; const fr: TRect; scale: Double): Integer;
+    function RectComp(ci: Integer; const fr: TRect; scale: Double): TRect;
+    function EsNoVisual(ci: Integer): Boolean;
     function GetComp(Index: Integer): TDesComp;
     procedure SetComp(Index: Integer; const V: TDesComp);
   protected
@@ -754,6 +756,16 @@ begin
   Invalidate;
 end;
 
+function EsNoVisualComp(const Tipo: string): Boolean;
+var t: string;
+begin
+  t := LowerCase(Tipo);
+  Result := (t = 'mainmenu') or (t = 'popupmenu') or (t = 'timer') or (t = 'idletimer')
+    or (t = 'actionlist') or (t = 'opendialog') or (t = 'savedialog') or (t = 'selectdirdialog')
+    or (t = 'colordialog') or (t = 'fontdialog') or (t = 'finddialog') or (t = 'replacedialog')
+    or (t = 'trayicon') or (t = 'applicationproperties') or (t = 'taskdialog')
+    or (t = 'imagelist') or (t = 'dataset') or (t = 'datasource');
+end;
 procedure THojaDiseno.SetZoom(const Value: Double);
 var
   V: Double;
@@ -899,16 +911,37 @@ begin
   Result := True;
 end;
 
+function THojaDiseno.EsNoVisual(ci: Integer): Boolean;
+begin
+  Result := (ci >= 0) and (ci < FCompCount) and EsNoVisualComp(FComps[ci].Tipo);
+end;
+
+function THojaDiseno.RectComp(ci: Integer; const fr: TRect; scale: Double): TRect;
+var
+  nv, k: Integer;
+begin
+  if (ci < 0) or (ci >= FCompCount) then begin Result := Rect(0,0,0,0); Exit; end;
+  if EsNoVisualComp(FComps[ci].Tipo) then
+  begin
+    nv := 0;
+    for k := 0 to ci - 1 do
+      if EsNoVisualComp(FComps[k].Tipo) then Inc(nv);
+    Result := Rect(fr.Left + 4 + nv * 34, fr.Bottom + 6, fr.Left + 4 + nv * 34 + 28, fr.Bottom + 34);
+  end
+  else
+    Result := Rect(fr.Left + Round(FComps[ci].R.Left * scale),
+                   fr.Top + 22 + Round(FComps[ci].R.Top * scale),
+                   fr.Left + Round(FComps[ci].R.Right * scale),
+                   fr.Top + 22 + Round(FComps[ci].R.Bottom * scale));
+end;
 function THojaDiseno.CompAt(const P: TPoint; const fr: TRect; scale: Double): Integer;
 var
-  i: Integer; cr, r: TRect;
+  i: Integer; cr: TRect;
 begin
   Result := -1;
   for i := FCompCount - 1 downto 0 do
   begin
-    r := FComps[i].R;
-    cr := Rect(fr.Left + Round(r.Left*scale), fr.Top + 22 + Round(r.Top*scale),
-               fr.Left + Round(r.Right*scale), fr.Top + 22 + Round(r.Bottom*scale));
+    cr := RectComp(i, fr, scale);
     if PtInRect(cr, P) then begin Result := i; Exit; end;
   end;
 end;
@@ -1073,10 +1106,7 @@ begin
   { Componentes }
   for ci := 0 to FCompCount - 1 do
   begin
-    cr := Rect(fr.Left + Round(FComps[ci].R.Left*scale),
-               fr.Top + 22 + Round(FComps[ci].R.Top*scale),
-               fr.Left + Round(FComps[ci].R.Right*scale),
-               fr.Top + 22 + Round(FComps[ci].R.Bottom*scale));
+    cr := RectComp(ci, fr, scale);
     Canvas.Brush.Style := bsSolid;
     Canvas.Pen.Style := psSolid;
     Canvas.Pen.Color := TemaActual.Borde;
@@ -1161,6 +1191,17 @@ begin
       Canvas.Font.Color := TemaActual.TextoSuave;
       Canvas.TextOut(cr.Left + 6, cr.Top + 26, 'Lu Ma Mi Ju Vi Sa Do');
     end
+    else if EsNoVisualComp(FComps[ci].Tipo) then
+    begin
+      Canvas.Brush.Color := $00F2F2F2;
+      Canvas.Pen.Color := $00888888;
+      Canvas.Rectangle(cr);
+      Canvas.Brush.Style := bsClear;
+      Canvas.Font.Color := $00404040;
+      Canvas.TextOut(cr.Left + 3, cr.Top + 2, Copy(FComps[ci].Tipo, 1, 4));
+      Canvas.Font.Color := TemaActual.TextoSuave;
+      Canvas.TextOut(cr.Left + 2, cr.Top + 14, Copy(FComps[ci].Nombre, 1, 5));
+    end
     else if FComps[ci].Tipo = 'Button' then
     begin
       Canvas.Brush.Color := $00E0E0E0;
@@ -1190,7 +1231,8 @@ begin
       Canvas.Pen.Color := TemaActual.Acento;
       Canvas.Rectangle(cr);
       Canvas.Brush.Style := bsSolid;
-      DrawCompHandles(cr);
+      if not EsNoVisualComp(FComps[ci].Tipo) then
+        DrawCompHandles(cr);
     end;
   end;
 
@@ -1265,9 +1307,12 @@ begin
       py := Round((Y - fr.Top - 22) / scale);
       begin
         cw := 80; ch := 24;
-        if FCompNuevo = 'Label' then begin cw := 64; ch := 16; end
+        if EsNoVisualComp(FCompNuevo) then begin cw := 28; ch := 28; px := 0; py := 0; end
+        else if FCompNuevo = 'Label' then begin cw := 64; ch := 16; end
         else if FCompNuevo = 'Button' then begin cw := 75; ch := 25; end
         else if FCompNuevo = 'Edit' then begin cw := 121; ch := 21; end
+        else if FCompNuevo = 'MainMenu' then begin cw := 28; ch := 28; end
+        else if FCompNuevo = 'PopupMenu' then begin cw := 28; ch := 28; end
         else if FCompNuevo = 'CheckBox' then begin cw := 97; ch := 17; end
         else if FCompNuevo = 'RadioButton' then begin cw := 113; ch := 17; end
         else if FCompNuevo = 'ListBox' then begin cw := 121; ch := 97; end
@@ -1292,19 +1337,16 @@ begin
   { Handles de componente seleccionado }
   if (FSelComp >= 0) and (FSelComp < FCompCount) then
   begin
-    cr := Rect(fr.Left + Round(FComps[FSelComp].R.Left*scale),
-               fr.Top + 22 + Round(FComps[FSelComp].R.Top*scale),
-               fr.Left + Round(FComps[FSelComp].R.Right*scale),
-               fr.Top + 22 + Round(FComps[FSelComp].R.Bottom*scale));
-    if HitHandle(cr, i) then begin FCompResize := i; FCompDragOff := Point(X,Y); Exit; end;
-    if PtInRect(cr, Point(X,Y)) then begin FCompDrag := True; FCompDragOff := Point(X,Y); Exit; end;
+    cr := RectComp(FSelComp, fr, scale);
+    if (not EsNoVisual(FSelComp)) and HitHandle(cr, i) then begin FCompResize := i; FCompDragOff := Point(X,Y); Exit; end;
+    if PtInRect(cr, Point(X,Y)) then begin FCompDrag := not EsNoVisual(FSelComp); FCompDragOff := Point(X,Y); Exit; end;
   end;
 
   { Hit test componentes }
   ci := CompAt(Point(X,Y), fr, scale);
   if ci >= 0 then
   begin
-    FSelComp := ci; FCompDrag := True; FCompDragOff := Point(X,Y);
+    FSelComp := ci; FCompDrag := not EsNoVisual(ci); FCompDragOff := Point(X,Y);
     if Assigned(FOnSelChange) then FOnSelChange(Self);
     Invalidate;
     Exit;

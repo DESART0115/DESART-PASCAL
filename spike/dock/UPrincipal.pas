@@ -5983,14 +5983,26 @@ begin
         t := c.Tipo;
         Add('Name', c.Nombre);
         Add('Type', c.Tipo);
-        { propiedades por tipo (5 primeros + generico) }
-        if (t = 'Button') then
+        { propiedades por tipo (5 primeros Standard + generico) }
+        if (t = 'MainMenu') then
+        begin
+          Add('Items', c.Items);
+          Add('Hint', c.Hint);
+        end
+        else if (t = 'PopupMenu') then
+        begin
+          Add('Items', c.Items);
+          Add('AutoPopup', BoolToStr(c.Enabled, True));
+          Add('Hint', c.Hint);
+        end
+        else if (t = 'Button') then
         begin
           Add('Caption', c.Caption);
           Add('Left', IntToStr(c.R.Left)); Add('Top', IntToStr(c.R.Top));
           Add('Width', IntToStr(c.R.Right - c.R.Left)); Add('Height', IntToStr(c.R.Bottom - c.R.Top));
           Add('Enabled', BoolToStr(c.Enabled, True)); Add('Visible', BoolToStr(c.Visible, True));
           Add('TabOrder', IntToStr(c.TabOrder)); Add('Hint', c.Hint);
+          Add('Color', IntToStr(Integer(c.Color)));
         end
         else if (t = 'Label') then
         begin
@@ -6007,6 +6019,7 @@ begin
           Add('Width', IntToStr(c.R.Right - c.R.Left)); Add('Height', IntToStr(c.R.Bottom - c.R.Top));
           Add('Enabled', BoolToStr(c.Enabled, True)); Add('Visible', BoolToStr(c.Visible, True));
           Add('TabOrder', IntToStr(c.TabOrder)); Add('Hint', c.Hint);
+          Add('Color', IntToStr(Integer(c.Color)));
         end
         else if (t = 'CheckBox') then
         begin
@@ -6083,6 +6096,7 @@ begin
   if Has('Hint') then c.Hint := SVal('Hint');
   if Has('Checked') then c.Marcado := LowerCase(Trim(SVal('Checked'))) = 'true';
   if Has('Enabled') then c.Enabled := LowerCase(Trim(SVal('Enabled'))) <> 'false';
+  if Has('AutoPopup') then c.Enabled := LowerCase(Trim(SVal('AutoPopup'))) <> 'false';
   if Has('Visible') then c.Visible := LowerCase(Trim(SVal('Visible'))) <> 'false';
   if Has('Left') and TryStrToInt(SVal('Left'), n) then c.R.Left := n;
   if Has('Top') and TryStrToInt(SVal('Top'), n) then c.R.Top := n;
