@@ -2478,10 +2478,162 @@ begin
   end;
 end;
 
+function IdentValido(const S: string): Boolean;
+var
+  c: Char;
+begin
+  Result := S <> '';
+  if not Result then Exit;
+  if not (S[1] in ['a'..'z', 'A'..'Z', '_']) then
+  begin
+    Result := False;
+    Exit;
+  end;
+  for c in S do
+    if not (c in ['a'..'z', 'A'..'Z', '0'..'9', '_']) then
+    begin
+      Result := False;
+      Exit;
+    end;
+end;
+
+{ Extrae los nombres declarados en la rutina que contiene Linea (1-based).
+  FPC 3.2.2 no expone los locales al scope de gdb (info locals -> "No locals"),
+  pero si permite imprimirlos por nombre; por eso los leemos del fuente. }
+function VariablesDeRutina(Fuente: TStrings; Linea: Integer): TStringList;
+var
+  i, inicio, cuerpo, p, q: Integer;
+  lt, s, decl: string;
+  tmp: TStringList;
+
+  procedure AgregarDecl(const D: string);
+  var k: Integer; nom: string;
+  begin
+    tmp.Delimiter := ',';
+    tmp.StrictDelimiter := True;
+    tmp.DelimitedText := D;
+    for k := 0 to tmp.Count - 1 do
+    begin
+      nom := Trim(tmp[k]);
+      if Pos('const ', LowerCase(nom)) = 1 then
+        nom := Trim(Copy(nom, 7, MaxInt))
+      else if Pos('var ', LowerCase(nom)) = 1 then
+        nom := Trim(Copy(nom, 5, MaxInt))
+      else if Pos('out ', LowerCase(nom)) = 1 then
+        nom := Trim(Copy(nom, 5, MaxInt));
+      if (nom = 'var') or (nom = 'const') or (nom = 'out') then Continue;
+      if IdentValido(nom) and (Result.IndexOf(nom) < 0) then
+        Result.Add(nom);
+    end;
+  end;
+
+  procedure AgregarLineaVar(const L: string);
+  var pp: Integer;
+  begin
+    pp := Pos(':', L);
+    if pp > 0 then AgregarDecl(Copy(L, 1, pp - 1));
+  end;
+
+begin
+  Result := TStringList.Create;
+  Result.CaseSensitive := False;
+  tmp := TStringList.Create;
+  try
+    inicio := 0;
+    for i := Linea - 1 downto 1 do
+    begin
+      lt := LowerCase(Trim(Fuente[i - 1]));
+      if ((Pos('procedure ', lt) = 1) or (Pos('function ', lt) = 1) or
+          (Pos('constructor ', lt) = 1) or (Pos('destructor ', lt) = 1)) and
+         (Pos(' forward', lt) = 0) then
+      begin
+        inicio := i;
+        Break;
+      end;
+    end;
+    if inicio > 0 then
+    begin
+      cuerpo := 0;
+      for i := inicio to Fuente.Count do
+      begin
+        lt := LowerCase(Trim(Fuente[i - 1]));
+        if (lt = 'begin') or (Pos('begin ', lt) = 1) then
+        begin
+          cuerpo := i;
+          Break;
+        end;
+      end;
+      if cuerpo = 0 then cuerpo := Fuente.Count + 1;
+      s := '';
+      for i := inicio to cuerpo - 1 do
+      begin
+        s := s + ' ' + Fuente[i - 1];
+        if Pos(')', s) > 0 then Break;
+      end;
+      p := Pos('(', s);
+      if p > 0 then
+      begin
+        decl := Copy(s, p + 1, MaxInt);
+        q := Pos(')', decl);
+        if q > 0 then decl := Copy(decl, 1, q - 1);
+        while decl <> '' do
+        begin
+          q := Pos(';', decl);
+          if q = 0 then
+          begin
+            AgregarLineaVar(decl);
+            Break;
+          end;
+          AgregarLineaVar(Copy(decl, 1, q - 1));
+          decl := Copy(decl, q + 1, MaxInt);
+        end;
+      end;
+      for i := inicio + 1 to cuerpo - 1 do
+      begin
+        lt := LowerCase(Trim(Fuente[i - 1]));
+        if (lt = '') or (lt = 'var') or (lt = 'const') or (lt = 'type') or
+           (lt = 'label') or (Pos('{', lt) = 1) or (Pos('//', lt) = 1) or
+           (Pos('(*', lt) = 1) or (Pos('procedure ', lt) = 1) or
+           (Pos('function ', lt) = 1) then Continue;
+        if Pos(':', lt) > 0 then AgregarLineaVar(Trim(Fuente[i - 1]));
+      end;
+    end
+    else
+    begin
+      cuerpo := 0;
+      for i := 1 to Fuente.Count do
+      begin
+        lt := LowerCase(Trim(Fuente[i - 1]));
+        if (lt = 'begin') or (Pos('begin ', lt) = 1) or
+           (Pos('procedure ', lt) = 1) or (Pos('function ', lt) = 1) or
+           (Pos('constructor ', lt) = 1) or (Pos('destructor ', lt) = 1) then
+        begin
+          cuerpo := i;
+          Break;
+        end;
+      end;
+      if cuerpo = 0 then cuerpo := Fuente.Count + 1;
+      for i := 1 to cuerpo - 1 do
+      begin
+        lt := LowerCase(Trim(Fuente[i - 1]));
+        if (lt = 'var') or (Pos('var ', lt) = 1) then Continue;
+        if (lt = '') or (Pos('{', lt) = 1) or (Pos('//', lt) = 1) or
+           (Pos('program ', lt) = 1) or (Pos('unit ', lt) = 1) or
+           (Pos('uses ', lt) = 1) or (lt = 'uses') then Continue;
+        if Pos(':', lt) > 0 then AgregarLineaVar(Trim(Fuente[i - 1]));
+      end;
+    end;
+  finally
+    tmp.Free;
+  end;
+end;
+
 procedure TFormPrincipal.ProcesarSalidaTexto(const S: string);
 var
-  p, hit, j: Integer;
+  p, hit, j, k: Integer;
   linea: string;
+  esParada: Boolean;
+  vars: TStringList;
 begin
   FMensajesBuf := FMensajesBuf + S;
   repeat
@@ -2493,6 +2645,7 @@ begin
     begin
       if (Pos('exited normally', linea) > 0) or (Pos('exited with code', linea) > 0) then
         FDebugFin := True;
+      esParada := Pos('hit Breakpoint', linea) > 0;
       hit := LineaDeParada(linea);
       if hit > 0 then
       begin
@@ -2513,6 +2666,24 @@ begin
         end;
         if FEstado <> nil then
           FEstado.Poner(4, 'Detalles: parada en linea ' + IntToStr(hit));
+        if esParada and (FDepurador <> nil) then
+        begin
+          EscribirConsola('[DEPURADOR] Parada en linea ' + IntToStr(hit) + '. Locales:');
+          if FEditor <> nil then
+          begin
+            vars := VariablesDeRutina(FEditor.Lines, hit);
+            try
+              for k := 0 to vars.Count - 1 do
+              begin
+                if k >= 30 then Break;
+                FDepurador.Comando('print ' + vars[k]);
+              end;
+            finally
+              vars.Free;
+            end;
+          end;
+          FDepurador.Comando('bt 3');
+        end;
       end;
     end;
     AgregarMensaje(linea);
