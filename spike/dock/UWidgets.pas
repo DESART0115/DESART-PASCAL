@@ -1161,10 +1161,22 @@ begin
       Canvas.Font.Color := TemaActual.TextoSuave;
       Canvas.TextOut(cr.Left + 6, cr.Top + 26, 'Lu Ma Mi Ju Vi Sa Do');
     end
+    else if FComps[ci].Tipo = 'Button' then
+    begin
+      Canvas.Brush.Color := $00E0E0E0;
+      Canvas.Pen.Color := $00808080;
+      Canvas.Rectangle(cr);
+      Canvas.Pen.Color := clWhite;
+      Canvas.MoveTo(cr.Left+1, cr.Bottom-2); Canvas.LineTo(cr.Left+1, cr.Top+1); Canvas.LineTo(cr.Right-2, cr.Top+1);
+      Canvas.Pen.Color := $00404040;
+      Canvas.MoveTo(cr.Right-1, cr.Top+1); Canvas.LineTo(cr.Right-1, cr.Bottom-1); Canvas.LineTo(cr.Left, cr.Bottom-1);
+      Canvas.Brush.Style := bsClear;
+      Canvas.Font.Color := clBlack;
+      Canvas.TextOut(cr.Left + ((cr.Right-cr.Left-Canvas.TextWidth(FComps[ci].Caption)) div 2), cr.Top + ((cr.Bottom-cr.Top-Canvas.TextHeight('Ag')) div 2), FComps[ci].Caption);
+    end
     else
     begin
       if FComps[ci].Tipo = 'Panel' then Canvas.Brush.Color := TemaActual.PanelAlt
-      else if FComps[ci].Tipo = 'Button' then Canvas.Brush.Color := TemaActual.PanelAlt
       else Canvas.Brush.Color := TemaActual.Panel;
       Canvas.Rectangle(cr);
       Canvas.Brush.Style := bsClear;
