@@ -513,11 +513,11 @@ begin
   FTitulo.Font.Size := 11;
   FTitulo.SetBounds(14, 9, 90, 20);
 
-  FBtAyuda := NuevoSpeed(FBarra, '?', 'Ayuda (F1)', 'Segoe UI Symbol', 11);
+  FBtAyuda := NuevoSpeed(FBarra, '?', 'Ayuda (F1)', 'Segoe UI', 10);
   FBtAyuda.OnClick := DoAyuda;
-  FBtEjecutar := NuevoSpeed(FBarra, '', 'Ejecutar (F9)', 'Segoe UI Symbol', 11);
-  FBtCompilar := NuevoSpeed(FBarra, 'U', 'Compilar (Ctrl+F9)', 'Segoe UI Symbol', 11);
-  FBtDetener  := NuevoSpeed(FBarra, 'a', 'Detener', 'Segoe UI Symbol', 11);
+  FBtEjecutar := NuevoSpeed(FBarra, '>', 'Ejecutar (F9)', 'Segoe UI', 10);
+  FBtCompilar := NuevoSpeed(FBarra, 'C', 'Compilar (Ctrl+F9)', 'Segoe UI', 10);
+  FBtDetener  := NuevoSpeed(FBarra, 'X', 'Detener', 'Segoe UI', 10);
   FBtEjecutar.OnClick := DoEjecutar;
   FBtCompilar.OnClick := DoCompilar;
   FBtDetener.OnClick  := DoDetener;
