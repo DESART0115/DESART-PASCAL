@@ -1,4 +1,4 @@
-﻿{ Desart Pascal IDE
+{ Desart Pascal IDE
   Copyright (C) 2026 DESART0115
 
   This program is free software: you can redistribute it and/or modify
@@ -23,7 +23,7 @@ interface
 uses
   Classes, SysUtils, Types, Contnrs, LCLType, Graphics, Controls, Forms, ExtCtrls, StdCtrls,
   Buttons, Menus, IniFiles, Spin, Dialogs, Process, SynEdit, SynGutterLineNumber, SynEditTypes, SynEditMarks, LCLProc,
-  ValEdit, Grids,
+  ValEdit, Grids, CheckLst,
   UTema, UWidgets, UDock, UEditor, UDocumento, UTraza, UInstrumentar, UDepurador;
 
 type
@@ -56,7 +56,13 @@ type
     FDesTema, FDesModo, FDesSesion, FDesComp: TDesplegable;
     FBtGuardarSesion: TSpeedButton;
 
-    FNotas, FTodo: TMemo;
+    FNotas: TMemo;
+    FTodoPanel: TPanel;
+    FTodoBar: TPanel;
+    FTodoList: TCheckListBox;
+    FTodoEdit: TEdit;
+    FTodoBtnAdd: TButton;
+    FTodoBtnDel: TButton;
     FConsola, FTrazas, FMensajes: TMemo;
     FMensajesBuf: string;
     FDiag: TListBox;
@@ -200,6 +206,9 @@ type
     procedure RefrescarInspectorLateral;
     procedure DoInspectorEdit(Sender: TObject);
     procedure DoPropChange(Sender: TObject);
+    procedure DoTodoAgregar(Sender: TObject);
+    procedure DoTodoQuitar(Sender: TObject);
+    procedure DoTodoKeyPress(Sender: TObject; var Key: char);
     procedure DoEditarItems(Sender: TObject);
     procedure DoCentradoChange(Sender: TObject);
     procedure DoZoomChange(Sender: TObject);
@@ -816,13 +825,44 @@ begin
   FNotas.ScrollBars := ssVertical;
   FNotas.Lines.Text := 'Notas del proyecto...';
 
-  FTodo := TMemo.Create(Self);
-  FTodo.Parent := FZonaAbajoIzq.Contenido;
-  FTodo.Align := alClient;
-  FTodo.BorderStyle := bsNone;
-  FTodo.ScrollBars := ssVertical;
-  FTodo.Lines.Text := '[ ] Tarea 1'#13#10'[ ] Tarea 2'#13#10'[x] Tarea hecha';
-  FTodo.Visible := False;
+  FTodoPanel := TPanel.Create(Self);
+  FTodoPanel.Parent := FZonaAbajoIzq.Contenido;
+  FTodoPanel.Align := alClient;
+  FTodoPanel.BevelOuter := bvNone;
+  FTodoPanel.Visible := False;
+
+  FTodoBar := TPanel.Create(Self);
+  FTodoBar.Parent := FTodoPanel;
+  FTodoBar.Align := alTop;
+  FTodoBar.Height := 30;
+  FTodoBar.BevelOuter := bvNone;
+
+  FTodoEdit := TEdit.Create(Self);
+  FTodoEdit.Parent := FTodoBar;
+  FTodoEdit.Align := alClient;
+  FTodoEdit.TextHint := 'Nueva tarea... (Enter para agregar)';
+  FTodoEdit.OnKeyPress := DoTodoKeyPress;
+
+  FTodoBtnAdd := TButton.Create(Self);
+  FTodoBtnAdd.Parent := FTodoBar;
+  FTodoBtnAdd.Align := alRight;
+  FTodoBtnAdd.Width := 70;
+  FTodoBtnAdd.Caption := 'Agregar';
+  FTodoBtnAdd.OnClick := DoTodoAgregar;
+
+  FTodoBtnDel := TButton.Create(Self);
+  FTodoBtnDel.Parent := FTodoBar;
+  FTodoBtnDel.Align := alRight;
+  FTodoBtnDel.Width := 70;
+  FTodoBtnDel.Caption := 'Quitar';
+  FTodoBtnDel.OnClick := DoTodoQuitar;
+
+  FTodoList := TCheckListBox.Create(Self);
+  FTodoList.Parent := FTodoPanel;
+  FTodoList.Align := alClient;
+  FTodoList.BorderStyle := bsNone;
+  FTodoList.Items.Add('Primera tarea');
+  FTodoList.Checked[0] := False;
 
   FPanelColoc := TPanel.Create(Self);
   FPanelColoc.Parent := FZonaAbajoIzq.Contenido;
@@ -1278,7 +1318,9 @@ begin
   FFlyout.Invalidate;
   FEstado.Invalidate;
   if FNotas <> nil then begin FNotas.Color := TemaActual.Panel; FNotas.Font.Color := TemaActual.Texto; end;
-  if FTodo <> nil then begin FTodo.Color := TemaActual.Panel; FTodo.Font.Color := TemaActual.Texto; end;
+  if FTodoPanel <> nil then begin FTodoPanel.Color := TemaActual.Panel; end;
+  if FTodoList <> nil then begin FTodoList.Color := TemaActual.Panel; FTodoList.Font.Color := TemaActual.Texto; end;
+  if FTodoEdit <> nil then begin FTodoEdit.Color := TemaActual.PanelAlt; FTodoEdit.Font.Color := TemaActual.Texto; end;
   if FInspector <> nil then begin FInspector.Color := TemaActual.Panel; FInspector.Font.Color := TemaActual.Texto; FInspector.FixedColor := TemaActual.PanelAlt; end;
   if FEventosLista <> nil then begin FEventosLista.Color := TemaActual.Panel; FEventosLista.Font.Color := TemaActual.Texto; end;
   if FPanelColoc <> nil then begin FPanelColoc.Color := TemaActual.Fondo; FPanelColoc.Invalidate; end;
@@ -2762,7 +2804,7 @@ begin
     FDirProyecto := dirProy;
     FExeSalida := dirProy + LowerCase(nombre) + '.exe';
     if FNotas <> nil then FNotas.Lines.Text := 'Notas de ' + nombre + '...';
-    if FTodo <> nil then FTodo.Lines.Text := '[ ] Primera tarea';
+    if FTodoList <> nil then begin FTodoList.Clear; FTodoList.Items.Add('Primera tarea'); FTodoList.Checked[0] := False; end;
     GuardarProyecto;
 
     AbrirRuta(rutaMain);
@@ -5469,8 +5511,9 @@ end;
 procedure TFormPrincipal.CargarProyecto;
 var
   ini: TIniFile;
-  ruta: string;
-  s: string;
+  ruta, s, line: string;
+  p, idx: Integer;
+  done: Boolean;
 begin
   ruta := FProyectoArchivo;
   if ruta = '' then ruta := IncludeTrailingPathDelimiter(FDirProyecto) + 'proyecto.desart';
@@ -5486,11 +5529,28 @@ begin
       s := StringReplace(s, '<NL>', LineEnding, [rfReplaceAll]);
       FNotas.Lines.Text := s;
     end;
-    if FTodo <> nil then
+    if FTodoList <> nil then
     begin
       s := ini.ReadString('Todo', 'Texto', '');
-      s := StringReplace(s, '<NL>', LineEnding, [rfReplaceAll]);
-      FTodo.Lines.Text := s;
+      FTodoList.Items.BeginUpdate;
+      try
+        FTodoList.Clear;
+        while s <> '' do
+        begin
+          p := Pos('<NL>', s);
+          if p > 0 then begin line := Copy(s, 1, p - 1); Delete(s, 1, p + 3); end
+          else begin line := s; s := ''; end;
+          if line = '' then Continue;
+          done := Pos('1|', line) = 1;
+          if (Pos('1|', line) = 1) or (Pos('0|', line) = 1) then Delete(line, 1, 2)
+          else if Pos('[x] ', line) = 1 then begin done := True; Delete(line, 1, 4); end
+          else if Pos('[ ] ', line) = 1 then begin done := False; Delete(line, 1, 4); end;
+          idx := FTodoList.Items.Add(line);
+          FTodoList.Checked[idx] := done;
+        end;
+      finally
+        FTodoList.Items.EndUpdate;
+      end;
     end;
     FProyectoArchivo := ruta;
   finally
@@ -5501,7 +5561,8 @@ end;
 procedure TFormPrincipal.GuardarProyecto;
 var
   ini: TIniFile;
-  ruta, s: string;
+  ruta, s, item: string;
+  i: Integer;
 begin
   ruta := FProyectoArchivo;
   if ruta = '' then ruta := IncludeTrailingPathDelimiter(FDirProyecto) + 'proyecto.desart';
@@ -5520,10 +5581,16 @@ begin
       s := StringReplace(s, #10, '<NL>', [rfReplaceAll]);
       ini.WriteString('Notas', 'Texto', s);
     end;
-    if FTodo <> nil then
+    if FTodoList <> nil then
     begin
-      s := StringReplace(FTodo.Lines.Text, #13#10, '<NL>', [rfReplaceAll]);
-      s := StringReplace(s, #10, '<NL>', [rfReplaceAll]);
+      s := '';
+      for i := 0 to FTodoList.Items.Count - 1 do
+      begin
+        if FTodoList.Checked[i] then item := '1|' + FTodoList.Items[i]
+        else item := '0|' + FTodoList.Items[i];
+        if s <> '' then s := s + '<NL>';
+        s := s + item;
+      end;
       ini.WriteString('Todo', 'Texto', s);
     end;
     FProyectoArchivo := ruta;
@@ -5585,13 +5652,13 @@ procedure TFormPrincipal.ActualizarAbajo;
     for i := 0 to Z.Contenido.ControlCount - 1 do
     begin
       c := Z.Contenido.Controls[i];
-      if (c = FNotas) or (c = FTodo) or (c = FPanelColoc) or (c = FConsola) or
+      if (c = FNotas) or (c = FTodoPanel) or (c = FPanelColoc) or (c = FConsola) or
          (c = FTrazas) or (c = FMensajes) or (c = FDiag) then
         c.Visible := False;
     end;
 
     if nombre = 'Notas' then begin FNotas.Parent := Z.Contenido; FNotas.Visible := True; end
-    else if nombre = 'Todo' then begin FTodo.Parent := Z.Contenido; FTodo.Visible := True; end
+    else if nombre = 'Todo' then begin FTodoPanel.Parent := Z.Contenido; FTodoPanel.Visible := True; end
     else if (nombre = 'ColocaciÃ³n del Form') or (nombre = 'Colocacion del Form') then begin FPanelColoc.Parent := Z.Contenido; FPanelColoc.Visible := True; FPanelColoc.Invalidate; end
     else if nombre = 'Consola' then begin FConsola.Parent := Z.Contenido; FConsola.Visible := True; end
     else if nombre = 'Trazas' then begin FTrazas.Parent := Z.Contenido; FTrazas.Visible := True; end
@@ -5819,6 +5886,36 @@ begin
   finally
     sl.Free;
     f.Free;
+  end;
+end;
+
+procedure TFormPrincipal.DoTodoAgregar(Sender: TObject);
+var
+  s: string;
+  idx: Integer;
+begin
+  if (FTodoList = nil) or (FTodoEdit = nil) then Exit;
+  s := Trim(FTodoEdit.Text);
+  if s = '' then Exit;
+  idx := FTodoList.Items.Add(s);
+  FTodoList.Checked[idx] := False;
+  FTodoEdit.Clear;
+  FTodoEdit.SetFocus;
+end;
+
+procedure TFormPrincipal.DoTodoQuitar(Sender: TObject);
+begin
+  if (FTodoList = nil) then Exit;
+  if FTodoList.ItemIndex >= 0 then
+    FTodoList.Items.Delete(FTodoList.ItemIndex);
+end;
+
+procedure TFormPrincipal.DoTodoKeyPress(Sender: TObject; var Key: char);
+begin
+  if Key = #13 then
+  begin
+    Key := #0;
+    DoTodoAgregar(nil);
   end;
 end;
 
