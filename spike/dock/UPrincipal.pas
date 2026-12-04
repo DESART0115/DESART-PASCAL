@@ -2272,14 +2272,19 @@ var
   bOk, bCancel: TBotonTema;
   tipo, i, n, idx: Integer;
   d: TDocumento;
-  nombreBase, nombre, codigo: string;
+  nombreBase, nombre, codigo, dirTpl: string;
   conForm: Boolean;
+  plantillas: TStringList;
+  sr: TSearchRec;
+  sl: TStringList;
 begin
+  plantillas := TStringList.Create;
   f := TForm.CreateNew(Self);
+  sl := TStringList.Create;
   try
     f.Caption := 'Nuevo archivo';
     f.BorderStyle := bsDialog;
-    f.SetBounds(0, 0, 420, 300);
+    f.SetBounds(0, 0, 460, 340);
     f.Position := poOwnerFormCenter;
     f.Color := TemaActual.Panel;
     f.Font.Name := 'Segoe UI';
@@ -2287,35 +2292,130 @@ begin
     f.Font.Color := TemaActual.Texto;
 
     lbl := TLabel.Create(f); lbl.Parent := f; lbl.Caption := 'Selecciona una plantilla:';
-    lbl.SetBounds(18, 16, 360, 20); lbl.Font.Color := TemaActual.TextoSuave;
+    lbl.SetBounds(18, 16, 400, 20); lbl.Font.Color := TemaActual.TextoSuave;
 
-    lb := TListBox.Create(f); lb.Parent := f; lb.SetBounds(18, 40, 372, 170);
+    lb := TListBox.Create(f); lb.Parent := f; lb.SetBounds(18, 40, 412, 210);
     lb.Color := TemaActual.PanelAlt; lb.Font.Color := TemaActual.Texto;
     lb.Items.Add('Programa de consola');
     lb.Items.Add('Programa con formulario');
     lb.Items.Add('Unidad');
     lb.Items.Add('Archivo vacio');
+
+    dirTpl := IncludeTrailingPathDelimiter(DirDatos) + 'plantillas';
+    ForceDirectories(dirTpl);
+    if FindFirst(dirTpl + PathDelim + '*.pas', faAnyFile, sr) = 0 then
+    begin
+      repeat
+        if (sr.Attr and faDirectory) = 0 then
+        begin
+          plantillas.Add(dirTpl + PathDelim + sr.Name);
+          lb.Items.Add('Plantilla: ' + ChangeFileExt(sr.Name, ''));
+        end;
+      until FindNext(sr) <> 0;
+      FindClose(sr);
+    end;
+    if FindFirst(dirTpl + PathDelim + '*.pp', faAnyFile, sr) = 0 then
+    begin
+      repeat
+        if (sr.Attr and faDirectory) = 0 then
+        begin
+          plantillas.Add(dirTpl + PathDelim + sr.Name);
+          lb.Items.Add('Plantilla: ' + ChangeFileExt(sr.Name, ''));
+        end;
+      until FindNext(sr) <> 0;
+      FindClose(sr);
+    end;
+    if FindFirst(dirTpl + PathDelim + '*.lpr', faAnyFile, sr) = 0 then
+    begin
+      repeat
+        if (sr.Attr and faDirectory) = 0 then
+        begin
+          plantillas.Add(dirTpl + PathDelim + sr.Name);
+          lb.Items.Add('Plantilla: ' + ChangeFileExt(sr.Name, ''));
+        end;
+      until FindNext(sr) <> 0;
+      FindClose(sr);
+    end;
+
+    dirTpl := IncludeTrailingPathDelimiter(ExtractFileDir(ParamStr(0))) + 'plantillas';
+    if DirectoryExists(dirTpl) then
+    begin
+      if FindFirst(dirTpl + PathDelim + '*.pas', faAnyFile, sr) = 0 then
+      begin
+        repeat
+          if (sr.Attr and faDirectory) = 0 then
+          begin
+            plantillas.Add(dirTpl + PathDelim + sr.Name);
+            lb.Items.Add('Plantilla: ' + ChangeFileExt(sr.Name, ''));
+          end;
+        until FindNext(sr) <> 0;
+        FindClose(sr);
+      end;
+      if FindFirst(dirTpl + PathDelim + '*.pp', faAnyFile, sr) = 0 then
+      begin
+        repeat
+          if (sr.Attr and faDirectory) = 0 then
+          begin
+            plantillas.Add(dirTpl + PathDelim + sr.Name);
+            lb.Items.Add('Plantilla: ' + ChangeFileExt(sr.Name, ''));
+          end;
+        until FindNext(sr) <> 0;
+        FindClose(sr);
+      end;
+    end;
+
     lb.ItemIndex := 0;
 
-    bOk := TBotonTema.Create(f); bOk.Parent := f; bOk.Caption := 'Crear'; bOk.SetBounds(196, 226, 94, 30);
+    bOk := TBotonTema.Create(f); bOk.Parent := f; bOk.Caption := 'Crear'; bOk.SetBounds(236, 266, 94, 30);
     bOk.OnClick := DoModalOk; bOk.Destacado := True; bOk.Tag := 1;
-    bCancel := TBotonTema.Create(f); bCancel.Parent := f; bCancel.Caption := 'Cancelar'; bCancel.SetBounds(296, 226, 94, 30);
+    bCancel := TBotonTema.Create(f); bCancel.Parent := f; bCancel.Caption := 'Cancelar'; bCancel.SetBounds(336, 266, 94, 30);
     bCancel.OnClick := DoModalOk; bCancel.Tag := 2;
 
     if f.ShowModal <> mrOk then Exit;
     tipo := lb.ItemIndex;
-  finally
-    f.Free;
-  end;
 
-  conForm := tipo = 1;
-  case tipo of
-    0: begin nombreBase := 'Programa'; codigo := 'program Programa;' + LineEnding + '{$mode delphi}' + LineEnding + LineEnding + 'begin' + LineEnding + 'end.' + LineEnding; end;
-    1: begin nombreBase := 'Formulario'; codigo := 'program Formulario;' + LineEnding + '{$mode delphi}' + LineEnding + LineEnding + 'begin' + LineEnding + 'end.' + LineEnding; end;
-    2: begin nombreBase := 'Unidad'; codigo := 'unit Unidad;' + LineEnding + '{$mode delphi}' + LineEnding + LineEnding + 'interface' + LineEnding + LineEnding + 'implementation' + LineEnding + LineEnding + 'end.' + LineEnding; end;
-  else
-    nombreBase := 'Sin titulo';
+    conForm := tipo = 1;
     codigo := '';
+    nombreBase := 'Sin titulo';
+    if tipo = 0 then
+    begin
+      nombreBase := 'Programa';
+      codigo := 'program Programa;' + LineEnding + '{$mode delphi}' + LineEnding + LineEnding + 'begin' + LineEnding + 'end.' + LineEnding;
+    end
+    else if tipo = 1 then
+    begin
+      nombreBase := 'Formulario';
+      codigo := 'program Formulario;' + LineEnding + '{$mode delphi}' + LineEnding + LineEnding + 'begin' + LineEnding + 'end.' + LineEnding;
+    end
+    else if tipo = 2 then
+    begin
+      nombreBase := 'Unidad';
+      codigo := 'unit Unidad;' + LineEnding + '{$mode delphi}' + LineEnding + LineEnding + 'interface' + LineEnding + LineEnding + 'implementation' + LineEnding + LineEnding + 'end.' + LineEnding;
+    end
+    else if tipo = 3 then
+    begin
+      nombreBase := 'Sin titulo';
+      codigo := '';
+    end
+    else if (tipo - 4 >= 0) and (tipo - 4 < plantillas.Count) then
+    begin
+      nombreBase := ChangeFileExt(ExtractFileName(plantillas[tipo - 4]), '');
+      try
+        sl.LoadFromFile(plantillas[tipo - 4]);
+        codigo := sl.Text;
+      except
+        on E: Exception do
+        begin
+          MessageDlg('No se pudo cargar la plantilla:'#13#10 + E.Message, mtError, [mbOK], 0);
+          Exit;
+        end;
+      end;
+      conForm := FileExists(ChangeFileExt(plantillas[tipo - 4], '.lfm'));
+    end;
+  finally
+    sl.Free;
+    f.Free;
+    plantillas.Free;
   end;
 
   n := 1;
