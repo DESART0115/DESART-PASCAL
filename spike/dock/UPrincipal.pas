@@ -38,7 +38,7 @@ const
   { menu: ejecutar }
   mDetener = 31;  mPaso = 32;  mEntrar = 33;  mEvaluar = 34;
   { menu: herramientas }
-  mConfig = 41;  mEditorTemas = 42;
+  mConfig = 41;  mEditorTemas = 42;  mGenForm = 43;
   { menu: ayuda }
   mDocs = 51;  mAcerca = 52;
   { temas y modos: 100+ y 200+ }
@@ -260,6 +260,7 @@ type
     procedure AcercaDe;
     procedure MostrarOpcionesProyecto;
     procedure MostrarConfigEntorno;
+    procedure GenerarCodigoFormulario;
     procedure DoModalOk(Sender: TObject);
 
     procedure MostrarFlyout(Z: TZonaDock);
@@ -1031,6 +1032,8 @@ begin
   m := MenuRaiz('&Herramientas');
   MenuItem(m, '&Configuracion...', mConfig);
   MenuItem(m, '&Editor de temas...', mEditorTemas);
+  Separador(m);
+  MenuItem(m, 'Generar codigo de &formulario...', mGenForm);
 
   m := MenuRaiz('A&yuda');
   MenuItem(m, '&Documentacion', mDocs, 'F1');
@@ -1089,6 +1092,7 @@ begin
     mEvaluar: DoEvaluarExpresion;
     mConfig: MostrarConfigEntorno;
     mEditorTemas: Accion('Editor de temas');
+    mGenForm: GenerarCodigoFormulario;
     mDocs: Accion('Documentacion');
   else
     if (t >= 61) and (t <= 66) then
@@ -4322,6 +4326,127 @@ begin
 
   f.ShowModal;
   f.Free;
+end;
+
+procedure TFormPrincipal.GenerarCodigoFormulario;
+var
+  d: TDocumento;
+  sl: TStringList;
+  i: Integer;
+  c: TDesComp;
+  nomForm, nomUnit, tipoLCL, usesExtra: string;
+
+  function TipoALCL(const Tipo: string): string;
+  begin
+    if Tipo = 'Label' then Result := 'TLabel'
+    else if Tipo = 'Edit' then Result := 'TEdit'
+    else if Tipo = 'Panel' then Result := 'TPanel'
+    else if Tipo = 'Button' then Result := 'TButton'
+    else if Tipo = 'CheckBox' then Result := 'TCheckBox'
+    else if Tipo = 'RadioButton' then Result := 'TRadioButton'
+    else if Tipo = 'ComboBox' then Result := 'TComboBox'
+    else if Tipo = 'ListBox' then Result := 'TListBox'
+    else if Tipo = 'Memo' then Result := 'TMemo'
+    else if Tipo = 'Bevel' then Result := 'TBevel'
+    else if Tipo = 'Calendar' then Result := 'TCalendar'
+    else if Tipo = 'Image' then Result := 'TImage'
+    else if Tipo = 'Group' then Result := 'TGroupBox'
+    else if Tipo = 'Progress' then Result := 'TProgressBar'
+    else if Tipo = 'Spin' then Result := 'TSpinEdit'
+    else if Tipo = 'Tabs' then Result := 'TPageControl'
+    else Result := 'TControl';
+  end;
+
+  function UnitDeTipo(const Tipo: string): string;
+  begin
+    if (Tipo = 'Label') or (Tipo = 'Edit') or (Tipo = 'Button') or (Tipo = 'CheckBox') or
+       (Tipo = 'RadioButton') or (Tipo = 'ComboBox') or (Tipo = 'ListBox') or
+       (Tipo = 'Memo') or (Tipo = 'Group') then Result := 'StdCtrls'
+    else if (Tipo = 'Panel') or (Tipo = 'Bevel') or (Tipo = 'Calendar') or (Tipo = 'Image') then Result := 'ExtCtrls'
+    else if (Tipo = 'Progress') or (Tipo = 'Tabs') then Result := 'ComCtrls'
+    else if (Tipo = 'Spin') then Result := 'Spin'
+    else Result := 'Controls';
+  end;
+
+  procedure AgregarUse(const u: string);
+  begin
+    if Pos(u, usesExtra) = 0 then
+    begin
+      if usesExtra <> '' then usesExtra := usesExtra + ', ';
+      usesExtra := usesExtra + u;
+    end;
+  end;
+
+begin
+  d := DocumentoActual;
+  if (d = nil) or (d.Hoja = nil) then
+  begin
+    MessageDlg('No hay formulario activo.', mtInformation, [mbOK], 0);
+    Exit;
+  end;
+
+  nomForm := d.Hoja.Titulo;
+  if nomForm = '' then nomForm := d.Nombre;
+  if nomForm = '' then nomForm := 'Formulario1';
+  nomUnit := 'u' + nomForm;
+  usesExtra := '';
+  for i := 0 to d.Hoja.CompCount - 1 do
+    AgregarUse(UnitDeTipo(d.Hoja.Comps[i].Tipo));
+
+  sl := TStringList.Create;
+  try
+    sl.Add('unit ' + nomUnit + ';');
+    sl.Add('{$mode objfpc}{$H+}');
+    sl.Add('');
+    sl.Add('interface');
+    sl.Add('');
+    sl.Add('uses');
+    if usesExtra <> '' then
+      sl.Add('  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ' + usesExtra + ';')
+    else
+      sl.Add('  Classes, SysUtils, Forms, Controls, Graphics, Dialogs;');
+    sl.Add('');
+    sl.Add('type');
+    sl.Add('  T' + nomForm + ' = class(TForm)');
+    for i := 0 to d.Hoja.CompCount - 1 do
+    begin
+      c := d.Hoja.Comps[i];
+      tipoLCL := TipoALCL(c.Tipo);
+      sl.Add('    ' + c.Nombre + ': ' + tipoLCL + ';');
+    end;
+    sl.Add('  private');
+    sl.Add('  public');
+    sl.Add('  end;');
+    sl.Add('');
+    sl.Add('var');
+    sl.Add('  ' + nomForm + ': T' + nomForm + ';');
+    sl.Add('');
+    sl.Add('implementation');
+    sl.Add('');
+    sl.Add('{$R *.lfm}');
+    sl.Add('');
+    sl.Add('end.');
+    sl.Add('');
+    sl.Add('{ Diseño (referencia Desart):');
+    sl.Add('  Form: ' + nomForm + '  ' +
+      IntToStr(d.Hoja.FormRect.Left) + ',' + IntToStr(d.Hoja.FormRect.Top) + ',' +
+      IntToStr(d.Hoja.FormRect.Right - d.Hoja.FormRect.Left) + 'x' +
+      IntToStr(d.Hoja.FormRect.Bottom - d.Hoja.FormRect.Top));
+    for i := 0 to d.Hoja.CompCount - 1 do
+    begin
+      c := d.Hoja.Comps[i];
+      sl.Add('  ' + c.Nombre + ': ' + c.Tipo +
+        '  L=' + IntToStr(c.R.Left) + ' T=' + IntToStr(c.R.Top) +
+        ' W=' + IntToStr(c.R.Right - c.R.Left) + ' H=' + IntToStr(c.R.Bottom - c.R.Top) +
+        ' Caption="' + c.Caption + '" Text="' + c.Texto + '" Checked=' + BoolToStr(c.Marcado, True));
+    end;
+    sl.Add('}');
+
+    NuevoDocumento(False, sl.Text, nomUnit, Rect(140, 100, 760, 560));
+    if FEstado <> nil then FEstado.Poner(4, 'Detalles: codigo de formulario generado');
+  finally
+    sl.Free;
+  end;
 end;
 
 procedure TFormPrincipal.MostrarConfigEntorno;
