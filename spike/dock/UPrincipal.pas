@@ -5323,7 +5323,9 @@ begin
     c := FHoja.Comps[FHoja.SelComp];
     FPropEdt[0].Text := c.Nombre;
     FPropEdt[1].Text := c.Caption;
-    if FPropEdtTexto <> nil then FPropEdtTexto.Text := c.Texto;
+    if FPropEdtTexto <> nil then
+      if (c.Tipo = 'ListBox') or (c.Tipo = 'ComboBox') then FPropEdtTexto.Text := c.Items
+      else FPropEdtTexto.Text := c.Texto;
     if FPropChkMarcado <> nil then FPropChkMarcado.Checked := c.Marcado;
     if FPropSpin[2] <> nil then
     begin
@@ -5361,7 +5363,11 @@ begin
     c := FHoja.Comps[FHoja.SelComp];
     if Sender = FPropEdt[0] then c.Nombre := FPropEdt[0].Text;
     if Sender = FPropEdt[1] then c.Caption := FPropEdt[1].Text;
-    if (FPropEdtTexto <> nil) and (Sender = FPropEdtTexto) then c.Texto := FPropEdtTexto.Text;
+    if (FPropEdtTexto <> nil) and (Sender = FPropEdtTexto) then
+    begin
+      if (c.Tipo = 'ListBox') or (c.Tipo = 'ComboBox') then c.Items := FPropEdtTexto.Text
+      else c.Texto := FPropEdtTexto.Text;
+    end;
     if (FPropChkMarcado <> nil) and (Sender = FPropChkMarcado) then c.Marcado := FPropChkMarcado.Checked;
     if (Sender = FPropSpin[2]) or (Sender = FPropSpin[3]) or (Sender = FPropSpin[4]) or (Sender = FPropSpin[5]) then
       c.R := Rect(FPropSpin[2].Value, FPropSpin[3].Value,
