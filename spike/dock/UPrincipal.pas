@@ -558,7 +558,7 @@ begin
   FDesSesion.Hint := 'Sesion de trabajo guardada';
   FDesSesion.ShowHint := True;
   FLblSesionBar := TLabel.Create(Self); FLblSesionBar.Parent := FBarra; FLblSesionBar.Caption := 'Sesion'; FLblSesionBar.AutoSize := False; FLblSesionBar.Transparent := True;
-  FBtGuardarSesion := NuevoSpeed(FBarra, '', 'Guardar sesion', 'Segoe UI Symbol', 10);
+  FBtGuardarSesion := NuevoSpeed(FBarra, 'S', 'Guardar sesion', 'Segoe UI', 10);
   FBtGuardarSesion.OnClick := DoGuardarSesion;
 
   FDesComp := TDesplegable.Create(Self);
