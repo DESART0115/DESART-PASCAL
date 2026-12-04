@@ -764,12 +764,7 @@ begin
   FVScroll.Visible := False;
   FVScroll.OnChange := DoScroll;
 
-  FFormPanel := TPanel.Create(Self);
-  FFormPanel.Parent := Self;
-  FFormPanel.BevelOuter := bvNone;
-  FFormPanel.Color := clWhite;
-  FFormPanel.Enabled := False;
-  FFormPanel.Visible := True;
+  FFormPanel := nil; { WIP: no usar panel hijo, bloquea mouse del disenador }
 end;
 
 procedure THojaDiseno.DoScroll(Sender: TObject);
@@ -866,11 +861,10 @@ begin
   begin
     FComps[FCompCount].Control := nil; { no visual }
   end;
-  if (FComps[FCompCount].Control <> nil) and (FFormPanel <> nil) then
+  if (FComps[FCompCount].Control <> nil) then
   begin
-    FComps[FCompCount].Control.Parent := FFormPanel;
+    { objeto LCL real (sin Parent): existe para propiedades/RTTI; visual lo dibuja el disenador }
     FComps[FCompCount].Control.SetBounds(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top);
-    FComps[FCompCount].Control.Enabled := False; { modo diseno }
     FComps[FCompCount].Control.Name := '';
   end;
   Result := FCompCount;
