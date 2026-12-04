@@ -1533,11 +1533,11 @@ begin
 
   gi := 0; gim := 0; gd := 0; gdm := 0; gb := 0;
   if (ai1 > ANCHO_PLEGADO) and (ai2 > 0) then gi := GROSOR_GRIP;
-  if (ai2 > ANCHO_PLEGADO) then gim := GROSOR_GRIP;
+  if (ai2 > ANCHO_PLEGADO) then gim := GROSOR_GRIP
+  else if (ai2 = 0) and (ai1 > ANCHO_PLEGADO) then gim := GROSOR_GRIP;
   if (ad1 > ANCHO_PLEGADO) and (ad2 > 0) then gd := GROSOR_GRIP;
-  if (ad2 > ANCHO_PLEGADO) then gdm := GROSOR_GRIP;
-  if (ab > ANCHO_PLEGADO) then gb := GROSOR_GRIP;
-  if ai1 = 0 then gi := 0;
+  if (ad2 > ANCHO_PLEGADO) then gdm := GROSOR_GRIP
+  else if (ad2 = 0) and (ad1 > ANCHO_PLEGADO) then gdm := GROSOR_GRIP;
   if ad1 = 0 then gd := 0;
 
   FGIzq.Visible := gi > 0; FGIzqMid.Visible := gim > 0;
