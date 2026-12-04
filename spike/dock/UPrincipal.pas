@@ -3899,11 +3899,27 @@ end;
 procedure TFormPrincipal.DoAlternarBreakpoint(Sender: TObject);
 var
   d: TDocumento;
+  src: string;
+  lineaMap, idx: Integer;
 begin
   d := DocumentoActual;
   if (d = nil) or (FMenuLinea < 1) then Exit;
   d.AlternarBreakpoint(FMenuLinea);
   RefrescarMarcasDocumento(d);
+  if (FDepurador <> nil) and FDepurando then
+  begin
+    src := IncludeTrailingPathDelimiter(FDirProyecto) + 'proyecto.pas';
+    lineaMap := FMenuLinea;
+    if FMapaLineas <> nil then
+    begin
+      idx := FMapaLineas.IndexOf(IntToStr(FMenuLinea));
+      if idx >= 0 then lineaMap := PtrInt(FMapaLineas.Objects[idx]);
+    end;
+    if d.TieneBreakpoint(FMenuLinea) then
+      FDepurador.Breakpoint(src, lineaMap)
+    else
+      FDepurador.Comando('clear "' + StringReplace(src, '\', '/', [rfReplaceAll]) + ':' + IntToStr(lineaMap) + '"');
+  end;
   FEstado.Poner(4, 'Detalles: punto de ruptura en linea ' + IntToStr(FMenuLinea));
 end;
 
