@@ -61,6 +61,7 @@ type
     FProc: TProcess;
     FSalidaUltima: string;
     FExeSalida, FDirProyecto: string;
+    FFpcRuta, FGdbRuta: string;
     FTraceTextoEdit: TEdit;
     FTraceExprEdit: TEdit;
     FTraceVarList: TListBox;
@@ -255,6 +256,7 @@ type
     procedure IrA(const Nombre: string);
     procedure AcercaDe;
     procedure MostrarOpcionesProyecto;
+    procedure MostrarConfigEntorno;
     procedure DoModalOk(Sender: TObject);
 
     procedure MostrarFlyout(Z: TZonaDock);
@@ -1079,7 +1081,7 @@ begin
     mEntrar: if FDepurador <> nil then DoEntrarDebug else Accion('Entrar con el depurador');
     mPaso: if FDepurador <> nil then DoPasoDebug else Accion('Saltar con el depurador');
     mEvaluar: DoEvaluarExpresion;
-    mConfig: Accion('Configuracion');
+    mConfig: MostrarConfigEntorno;
     mEditorTemas: Accion('Editor de temas');
     mDocs: Accion('Documentacion');
   else
@@ -2262,20 +2264,81 @@ end;
 
 procedure TFormPrincipal.DoNuevo(Sender: TObject);
 var
-  i, n: Integer;
+  f: TForm;
+  lb: TListBox;
+  lbl: TLabel;
+  bOk, bCancel: TBotonTema;
+  tipo, i, n, idx: Integer;
   d: TDocumento;
-  nombre: string;
+  nombreBase, nombre, codigo: string;
+  conForm: Boolean;
 begin
+  f := TForm.CreateNew(Self);
+  try
+    f.Caption := 'Nuevo archivo';
+    f.BorderStyle := bsDialog;
+    f.SetBounds(0, 0, 420, 300);
+    f.Position := poOwnerFormCenter;
+    f.Color := TemaActual.Panel;
+    f.Font.Name := 'Segoe UI';
+    f.Font.Size := 9;
+    f.Font.Color := TemaActual.Texto;
+
+    lbl := TLabel.Create(f); lbl.Parent := f; lbl.Caption := 'Selecciona una plantilla:';
+    lbl.SetBounds(18, 16, 360, 20); lbl.Font.Color := TemaActual.TextoSuave;
+
+    lb := TListBox.Create(f); lb.Parent := f; lb.SetBounds(18, 40, 372, 170);
+    lb.Color := TemaActual.PanelAlt; lb.Font.Color := TemaActual.Texto;
+    lb.Items.Add('Programa de consola');
+    lb.Items.Add('Programa con formulario');
+    lb.Items.Add('Unidad');
+    lb.Items.Add('Archivo vacio');
+    lb.ItemIndex := 0;
+
+    bOk := TBotonTema.Create(f); bOk.Parent := f; bOk.Caption := 'Crear'; bOk.SetBounds(196, 226, 94, 30);
+    bOk.OnClick := DoModalOk; bOk.Destacado := True; bOk.Tag := 1;
+    bCancel := TBotonTema.Create(f); bCancel.Parent := f; bCancel.Caption := 'Cancelar'; bCancel.SetBounds(296, 226, 94, 30);
+    bCancel.OnClick := DoModalOk; bCancel.Tag := 2;
+
+    if f.ShowModal <> mrOk then Exit;
+    tipo := lb.ItemIndex;
+  finally
+    f.Free;
+  end;
+
+  conForm := tipo = 1;
+  case tipo of
+    0: begin nombreBase := 'Programa'; codigo := 'program Programa;' + LineEnding + '{$mode delphi}' + LineEnding + LineEnding + 'begin' + LineEnding + 'end.' + LineEnding; end;
+    1: begin nombreBase := 'Formulario'; codigo := 'program Formulario;' + LineEnding + '{$mode delphi}' + LineEnding + LineEnding + 'begin' + LineEnding + 'end.' + LineEnding; end;
+    2: begin nombreBase := 'Unidad'; codigo := 'unit Unidad;' + LineEnding + '{$mode delphi}' + LineEnding + LineEnding + 'interface' + LineEnding + LineEnding + 'implementation' + LineEnding + LineEnding + 'end.' + LineEnding; end;
+  else
+    nombreBase := 'Sin titulo';
+    codigo := '';
+  end;
+
   n := 1;
   for i := 0 to FDocumentos.Count - 1 do
   begin
     d := TDocumento(FDocumentos[i]);
-    if d.Archivo = '' then Inc(n);
+    if (d.Archivo = '') and (Pos(nombreBase, d.Nombre) = 1) then Inc(n);
   end;
-  nombre := 'Sin título';
-  if n > 1 then nombre := 'Sin título ' + IntToStr(n);
-  NuevoDocumento(True, TextoNuevo, nombre, Rect(120, 80, 620, 430));
-  if FEstado <> nil then FEstado.Poner(4, 'Detalles: archivo nuevo');
+  nombre := nombreBase;
+  if n > 1 then nombre := nombreBase + IntToStr(n);
+
+  if tipo = 0 then
+    codigo := StringReplace(codigo, 'program Programa;', 'program ' + nombre + ';', [])
+  else if tipo = 1 then
+    codigo := StringReplace(codigo, 'program Formulario;', 'program ' + nombre + ';', [])
+  else if tipo = 2 then
+    codigo := StringReplace(codigo, 'unit Unidad;', 'unit ' + nombre + ';', []);
+
+  idx := NuevoDocumento(conForm, codigo, nombre, Rect(120, 80, 620, 430));
+  if conForm and (idx >= 0) and (idx < FDocumentos.Count) then
+  begin
+    d := TDocumento(FDocumentos[idx]);
+    if d.Hoja <> nil then d.Hoja.Titulo := nombre;
+  end;
+  if FEstado <> nil then FEstado.Poner(4, 'Detalles: archivo nuevo (' + nombreBase + ')');
 end;
 
 function TFormPrincipal.AbrirRuta(const Ruta: string): Integer;
@@ -2341,6 +2404,7 @@ begin
   try
     dlg.Title := 'Abrir archivo Pascal';
     dlg.Filter := 'Pascal (*.pas;*.pp;*.lpr)|*.pas;*.pp;*.lpr|Todos los archivos (*.*)|*.*';
+    if FDirProyecto <> '' then dlg.InitialDir := FDirProyecto;
     if not dlg.Execute then Exit;
     idx := AbrirRuta(dlg.FileName);
     if (idx >= 0) and (FEstado <> nil) then
@@ -2428,12 +2492,18 @@ begin
   dlg := TSaveDialog.Create(nil);
   try
     dlg.Title := 'Guardar archivo Pascal';
-    dlg.Filter := 'Pascal (*.pas)|*.pas|Todos los archivos (*.*)|*.*';
+    dlg.Filter := 'Pascal (*.pas)|*.pas|Unidad (*.pp)|*.pp|Programa (*.lpr)|*.lpr|Todos los archivos (*.*)|*.*';
     dlg.DefaultExt := 'pas';
     if d.Archivo <> '' then
-      dlg.FileName := ExtractFileName(d.Archivo)
+    begin
+      dlg.InitialDir := ExtractFileDir(d.Archivo);
+      dlg.FileName := ExtractFileName(d.Archivo);
+    end
     else
+    begin
+      dlg.InitialDir := FDirProyecto;
       dlg.FileName := d.Nombre + '.pas';
+    end;
     if not dlg.Execute then Exit;
     try
       GuardarEn(dlg.FileName);
@@ -2799,7 +2869,19 @@ const
     'C:\FPC\3.2.2\bin\i386-win32\fpc.exe');
 var
   i: Integer;
+  p: string;
 begin
+  if (FFpcRuta <> '') and FileExists(FFpcRuta) then
+  begin
+    Result := FFpcRuta;
+    Exit;
+  end;
+  p := FileSearch('fpc.exe', GetEnvironmentVariable('PATH'));
+  if p <> '' then
+  begin
+    Result := p;
+    Exit;
+  end;
   Result := 'fpc.exe';
   for i := 1 to High(Candidatos) do
     if FileExists(Candidatos[i]) then
@@ -2820,6 +2902,11 @@ var
   i: Integer;
   p: string;
 begin
+  if (FGdbRuta <> '') and FileExists(FGdbRuta) then
+  begin
+    Result := FGdbRuta;
+    Exit;
+  end;
   p := FileSearch('gdb.exe', GetEnvironmentVariable('PATH'));
   if p <> '' then
   begin
@@ -4083,6 +4170,64 @@ begin
   f.Free;
 end;
 
+procedure TFormPrincipal.MostrarConfigEntorno;
+var
+  f: TForm;
+  lblFpc, lblGdb, lblDir, lblInfo: TLabel;
+  edtFpc, edtGdb, edtDir: TEdit;
+  bOk, bCancel: TBotonTema;
+begin
+  f := TForm.CreateNew(Self);
+  try
+    f.Caption := 'Configuracion del entorno';
+    f.BorderStyle := bsDialog;
+    f.SetBounds(0, 0, 620, 300);
+    f.Position := poOwnerFormCenter;
+    f.Color := TemaActual.Panel;
+    f.Font.Name := 'Segoe UI';
+    f.Font.Size := 9;
+    f.Font.Color := TemaActual.Texto;
+
+    lblFpc := TLabel.Create(f); lblFpc.Parent := f; lblFpc.Caption := 'Compilador Free Pascal (fpc.exe) - ruta completa o vacio para autodetectar';
+    lblFpc.SetBounds(18, 18, 560, 18); lblFpc.Font.Color := TemaActual.TextoSuave;
+    edtFpc := TEdit.Create(f); edtFpc.Parent := f; edtFpc.SetBounds(18, 38, 574, 24);
+    edtFpc.Text := FFpcRuta; edtFpc.Color := TemaActual.PanelAlt; edtFpc.Font.Color := TemaActual.Texto;
+
+    lblGdb := TLabel.Create(f); lblGdb.Parent := f; lblGdb.Caption := 'Depurador (gdb.exe) - ruta completa o vacio para autodetectar';
+    lblGdb.SetBounds(18, 74, 560, 18); lblGdb.Font.Color := TemaActual.TextoSuave;
+    edtGdb := TEdit.Create(f); edtGdb.Parent := f; edtGdb.SetBounds(18, 94, 574, 24);
+    edtGdb.Text := FGdbRuta; edtGdb.Color := TemaActual.PanelAlt; edtGdb.Font.Color := TemaActual.Texto;
+
+    lblDir := TLabel.Create(f); lblDir.Parent := f; lblDir.Caption := 'Carpeta de proyectos por defecto';
+    lblDir.SetBounds(18, 130, 560, 18); lblDir.Font.Color := TemaActual.TextoSuave;
+    edtDir := TEdit.Create(f); edtDir.Parent := f; edtDir.SetBounds(18, 150, 574, 24);
+    edtDir.Text := FDirProyecto; edtDir.Color := TemaActual.PanelAlt; edtDir.Font.Color := TemaActual.Texto;
+
+    lblInfo := TLabel.Create(f); lblInfo.Parent := f;
+    lblInfo.Caption := 'Detectado ahora: FPC=' + RutaFPC + '   GDB=' + RutaGDB;
+    lblInfo.SetBounds(18, 188, 574, 36); lblInfo.Font.Color := TemaActual.TextoSuave;
+    lblInfo.WordWrap := True;
+
+    bOk := TBotonTema.Create(f); bOk.Parent := f; bOk.Caption := 'Aceptar'; bOk.SetBounds(392, 236, 96, 30);
+    bOk.OnClick := DoModalOk; bOk.Destacado := True; bOk.Tag := 1;
+    bCancel := TBotonTema.Create(f); bCancel.Parent := f; bCancel.Caption := 'Cancelar'; bCancel.SetBounds(496, 236, 96, 30);
+    bCancel.OnClick := DoModalOk; bCancel.Tag := 2;
+
+    if f.ShowModal = mrOk then
+    begin
+      FFpcRuta := Trim(edtFpc.Text);
+      FGdbRuta := Trim(edtGdb.Text);
+      FDirProyecto := Trim(edtDir.Text);
+      if FDirProyecto <> '' then
+        ForceDirectories(FDirProyecto);
+      GuardarLayout;
+      if FEstado <> nil then FEstado.Poner(4, 'Detalles: entorno configurado');
+    end;
+  finally
+    f.Free;
+  end;
+end;
+
 procedure TFormPrincipal.MostrarOpcionesProyecto;
 var
   f: TForm;
@@ -4738,6 +4883,8 @@ begin
     if (FModoBuild < 0) or (FModoBuild > 1) then FModoBuild := 0;
     FDirProyecto := Trim(ini.ReadString('Proyecto', 'Dir', FDirProyecto));
     FExeSalida := Trim(ini.ReadString('Proyecto', 'Exe', FExeSalida));
+    FFpcRuta := Trim(ini.ReadString('Entorno', 'FPC', FFpcRuta));
+    FGdbRuta := Trim(ini.ReadString('Entorno', 'GDB', FGdbRuta));
     if FDesComp <> nil then FDesComp.ItemIndex := FModoBuild;
   finally
     ini.Free;
@@ -4792,6 +4939,8 @@ begin
     ini.WriteInteger('Proyecto', 'ModoBuild', FModoBuild);
     ini.WriteString('Proyecto', 'Dir', FDirProyecto);
     ini.WriteString('Proyecto', 'Exe', FExeSalida);
+    ini.WriteString('Entorno', 'FPC', FFpcRuta);
+    ini.WriteString('Entorno', 'GDB', FGdbRuta);
     if FDocumentos <> nil then
     begin
       n := 0;
@@ -5289,6 +5438,8 @@ begin
     ini.WriteInteger('Proyecto', 'ModoBuild', FModoBuild);
     ini.WriteString('Proyecto', 'Dir', FDirProyecto);
     ini.WriteString('Proyecto', 'Exe', FExeSalida);
+    ini.WriteString('Entorno', 'FPC', FFpcRuta);
+    ini.WriteString('Entorno', 'GDB', FGdbRuta);
   finally
     ini.Free;
   end;
@@ -5375,6 +5526,8 @@ begin
     FModoBuild := ini.ReadInteger('Proyecto', 'ModoBuild', FModoBuild);
     FDirProyecto := Trim(ini.ReadString('Proyecto', 'Dir', FDirProyecto));
     FExeSalida := Trim(ini.ReadString('Proyecto', 'Exe', FExeSalida));
+    FFpcRuta := Trim(ini.ReadString('Entorno', 'FPC', FFpcRuta));
+    FGdbRuta := Trim(ini.ReadString('Entorno', 'GDB', FGdbRuta));
     if FDesComp <> nil then FDesComp.ItemIndex := FModoBuild;
   finally
     ini.Free;
