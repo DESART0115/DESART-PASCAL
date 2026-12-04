@@ -188,6 +188,8 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     function AgregarComponente(const Tipo, Nombre, Caption: string; const R: TRect): Integer;
+    procedure EliminarComponente(Index: Integer);
+    procedure EliminarSeleccionado;
     property Titulo: string read FTitulo write FTitulo;
     property Pista: string read FPista write FPista;
     property FormRect: TRect read FFormRect write FFormRect;
@@ -783,6 +785,26 @@ begin
   FComps[FCompCount].R := R;
   Result := FCompCount;
   Inc(FCompCount);
+end;
+
+procedure THojaDiseno.EliminarComponente(Index: Integer);
+var
+  i: Integer;
+begin
+  if (Index < 0) or (Index >= FCompCount) then Exit;
+  for i := Index to FCompCount - 2 do
+    FComps[i] := FComps[i + 1];
+  Dec(FCompCount);
+  SetLength(FComps, FCompCount);
+  if FSelComp = Index then FSelComp := -1
+  else if FSelComp > Index then Dec(FSelComp);
+  Invalidate;
+  if Assigned(FOnSelChange) then FOnSelChange(Self);
+end;
+
+procedure THojaDiseno.EliminarSeleccionado;
+begin
+  if FSelComp >= 0 then EliminarComponente(FSelComp);
 end;
 
 function THojaDiseno.FormRectPantalla(out fr: TRect; out scale: Double): Boolean;

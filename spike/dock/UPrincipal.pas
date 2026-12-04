@@ -1940,9 +1940,27 @@ begin
 end;
 
 procedure TFormPrincipal.DoIrComp(Sender: TObject);
+var
+  idx: Integer;
 begin
-  if (FDesIrComp.ItemIndex = 0) and (FHoja <> nil) then
+  if FHoja = nil then Exit;
+  idx := FDesIrComp.ItemIndex;
+  if idx <= 0 then
+  begin
+    FHoja.SelComp := -1;
     MostrarDocumento(1);
+    DoHojaSelChange(nil);
+    FHoja.Invalidate;
+    Exit;
+  end;
+  idx := idx - 1;
+  if (idx >= 0) and (idx < FHoja.CompCount) then
+  begin
+    FHoja.SelComp := idx;
+    MostrarDocumento(1);
+    DoHojaSelChange(nil);
+    FHoja.Invalidate;
+  end;
 end;
 
 procedure TFormPrincipal.DoLineasClick(Sender: TObject);
@@ -2074,7 +2092,12 @@ begin
       FDesIrProc.Items.Add(NombreRutina(s));
   end;
   FDesIrComp.Items.Clear;
-  if FHoja <> nil then FDesIrComp.Items.Add(FHoja.Titulo);
+  if FHoja <> nil then
+  begin
+    FDesIrComp.Items.Add(FHoja.Titulo + ' (formulario)');
+    for i := 0 to FHoja.CompCount - 1 do
+      FDesIrComp.Items.Add(FHoja.Comps[i].Nombre + ': ' + FHoja.Comps[i].Tipo);
+  end;
 end;
 
 procedure TFormPrincipal.EditorStatus(Sender: TObject; Changes: TSynStatusChanges);
@@ -4849,6 +4872,13 @@ begin
   begin
     DoAyuda(nil);
     Key := 0;
+  end
+  else if (Key = VK_DELETE) and (FDoc = 1) and (FHoja <> nil) and (FHoja.SelComp >= 0) then
+  begin
+    if (ActiveControl is TEdit) or (ActiveControl is TMemo) or (ActiveControl is TSpinEdit) then Exit;
+    FHoja.EliminarSeleccionado;
+    DoHojaSelChange(nil);
+    Key := 0;
   end;
 end;
 
@@ -5193,6 +5223,7 @@ begin
   if FPropEdtTexto <> nil then FPropEdtTexto.OnChange := oldT;
   if FPropChkMarcado <> nil then FPropChkMarcado.OnClick := oldM;
   if FPropSpin[2] <> nil then begin FPropSpin[2].OnChange := DoPropChange; FPropSpin[3].OnChange := DoPropChange; FPropSpin[4].OnChange := DoPropChange; FPropSpin[5].OnChange := DoPropChange; end;
+  ActualizarNavegacion;
   FCtxLbl.Visible := (FDoc = 1) and (FHoja <> nil) and (FHoja.SelComp < 0);
 end;
 
