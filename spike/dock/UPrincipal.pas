@@ -23,7 +23,7 @@ interface
 uses
   Classes, SysUtils, Types, Contnrs, LCLType, Graphics, Controls, Forms, ExtCtrls, StdCtrls,
   Buttons, Menus, IniFiles, Spin, Dialogs, Process, SynEdit, SynGutterLineNumber, SynEditTypes, SynEditMarks, LCLProc,
-  UTema, UWidgets, UDock, UEditor, UDocumento, UTraza, UInstrumentar;
+  UTema, UWidgets, UDock, UEditor, UDocumento, UTraza, UInstrumentar, UDepurador;
 
 type
   TModoResize = (rNinguno, rIzq, rIzqMid, rDer, rDerMid, rAbajo, rAbW1, rAbW2, rSepIzq1, rSepIzq2, rSepDer1, rSepDer2);
@@ -75,6 +75,8 @@ type
     FModoBuild: Integer;
   FDepurar: Boolean;
     FDepurando: Boolean;
+    FDepurador: TDepuradorGDB;
+    FDebugFin: Boolean;
     FMapaLineas: TStringList;
     FLineaDebug: Integer;
     FArchivo: string;
@@ -203,6 +205,7 @@ type
     procedure LimpiarDiagnostico;
     procedure ParsearDiagnostico(const Salida: string);
     procedure LeerSalidaProceso;
+    procedure LeerSalidaDepurador;
     function  RutaFPC: string;
     function  RutaGDB: string;
     function  TraducirError(const S: string): string;
@@ -210,6 +213,7 @@ type
       out Salida: string; out Codigo: Integer): Boolean;
     function  IniciarDepurador: Boolean;
     function  LineaDeBreak(const Salida: string): Integer;
+    function  LineaDeParada(const S: string): Integer;
     function  InstrumentarFuente(const Src: string; Doc: TDocumento): string;
     function  CompilarProyecto: Boolean;
     procedure DoCambioDoc(Sender: TObject);
@@ -299,6 +303,7 @@ end;
 
 destructor TFormPrincipal.Destroy;
 begin
+  if FDepurador <> nil then FreeAndNil(FDepurador);
   if FMapaLineas <> nil then FreeAndNil(FMapaLineas);
   if FDocumentos <> nil then
     FreeAndNil(FDocumentos);
@@ -1058,8 +1063,8 @@ begin
     mGuardar: DoGuardar(nil);
     mGuardarComo: DoGuardarComo(nil);
     mOpciones: MostrarOpcionesProyecto;
-    mEntrar: Accion('Entrar con el depurador');
-    mPaso: Accion('Saltar con el depurador');
+    mEntrar: if FDepurador <> nil then FDepurador.Entrar else Accion('Entrar con el depurador');
+    mPaso: if FDepurador <> nil then FDepurador.Paso else Accion('Saltar con el depurador');
     mConfig: Accion('Configuracion');
     mEditorTemas: Accion('Editor de temas');
     mDocs: Accion('Documentacion');
@@ -2475,22 +2480,29 @@ end;
 
 procedure TFormPrincipal.ProcesarSalidaTexto(const S: string);
 var
-  p, hit: Integer;
+  p, hit, j: Integer;
   linea: string;
-  marca: string;
 begin
-  marca := '[DESART] breakpoint linea ';
   FMensajesBuf := FMensajesBuf + S;
   repeat
     p := Pos(#10, FMensajesBuf);
     if p = 0 then Break;
     linea := Copy(FMensajesBuf, 1, p - 1);
     Delete(FMensajesBuf, 1, p);
-    if Copy(linea, 1, Length(marca)) = marca then
+    if FDepurando then
     begin
-      hit := StrToIntDef(Copy(linea, Length(marca) + 1, MaxInt), 0);
+      if (Pos('exited normally', linea) > 0) or (Pos('exited with code', linea) > 0) then
+        FDebugFin := True;
+      hit := LineaDeParada(linea);
       if hit > 0 then
       begin
+        if FMapaLineas <> nil then
+          for j := 0 to FMapaLineas.Count - 1 do
+            if PtrInt(FMapaLineas.Objects[j]) = hit then
+            begin
+              hit := StrToIntDef(FMapaLineas[j], hit);
+              Break;
+            end;
         FLineaDebug := hit;
         if FEditor <> nil then
         begin
@@ -2500,7 +2512,7 @@ begin
           FEditor.Invalidate;
         end;
         if FEstado <> nil then
-          FEstado.Poner(4, 'Detalles: breakpoint linea ' + IntToStr(hit));
+          FEstado.Poner(4, 'Detalles: parada en linea ' + IntToStr(hit));
       end;
     end;
     AgregarMensaje(linea);
@@ -2685,10 +2697,47 @@ begin
   end;
 end;
 
+function TFormPrincipal.LineaDeParada(const S: string): Integer;
+var
+  s2: string;
+  p, q, r, i: Integer;
+begin
+  Result := 0;
+  s2 := S;
+  while Copy(s2, 1, 6) = '(gdb) ' do
+    Delete(s2, 1, 6);
+  if (Pos('hit Breakpoint', s2) > 0) or (Copy(s2, 1, 10) = 'Breakpoint') then
+  begin
+    p := Pos(' at ', s2);
+    if p > 0 then
+    begin
+      s2 := Copy(s2, p + 4, MaxInt);
+      q := Pos(')', s2);
+      if q > 0 then s2 := Copy(s2, 1, q - 1);
+      r := 0;
+      for i := Length(s2) downto 1 do
+        if s2[i] = ':' then
+        begin
+          r := i;
+          Break;
+        end;
+      if r > 0 then
+        Result := StrToIntDef(Copy(s2, r + 1, MaxInt), 0);
+    end;
+  end
+  else
+  begin
+    i := 1;
+    while (i <= Length(s2)) and (s2[i] in ['0'..'9']) do
+      Inc(i);
+    if (i > 1) and (i <= Length(s2)) and (s2[i] = #9) then
+      Result := StrToIntDef(Copy(s2, 1, i - 1), 0);
+  end;
+end;
+
 function TFormPrincipal.IniciarDepurador: Boolean;
 var
-  gdb, exeGdb, src, rutaScript: string;
-  script: TStringList;
+  gdb, src: string;
   lineaOrig, lineaMap, idx: Integer;
   i: Integer;
 begin
@@ -2699,64 +2748,38 @@ begin
     EscribirConsola('No se encontro el depurador (gdb): ' + gdb);
     Exit;
   end;
-  exeGdb := StringReplace(FExeSalida, '\', '/', [rfReplaceAll]);
-  src := StringReplace(FDirProyecto + 'proyecto.pas', '\', '/', [rfReplaceAll]);
-  script := TStringList.Create;
-  try
-    script.Add('set pagination off');
-    script.Add('set confirm off');
-    script.Add('file ' + exeGdb);
-    if (DocumentoActual <> nil) and (DocumentoActual.Breakpoints <> nil) then
-    begin
-      for i := 0 to DocumentoActual.Breakpoints.Count - 1 do
-      begin
-        if TBreakpoint(DocumentoActual.Breakpoints[i]).Activo then
-        begin
-          lineaOrig := TBreakpoint(DocumentoActual.Breakpoints[i]).Linea;
-          lineaMap := lineaOrig;
-          if FMapaLineas <> nil then
-          begin
-            idx := FMapaLineas.IndexOf(IntToStr(lineaOrig));
-            if idx >= 0 then lineaMap := PtrInt(FMapaLineas.Objects[idx]);
-          end;
-          script.Add('break ' + src + ':' + IntToStr(lineaMap));
-          script.Add('commands');
-          script.Add('  silent');
-          script.Add('  printf "[DESART] breakpoint linea ' + IntToStr(lineaOrig) + '\n"');
-          script.Add('  info locals');
-          script.Add('  info args');
-          script.Add('  bt 3');
-          script.Add('  continue');
-          script.Add('end');
-        end;
-      end;
-    end;
-    script.Add('run');
-    script.Add('quit');
-    rutaScript := FDirProyecto + 'depurador.gdb';
-    script.SaveToFile(rutaScript);
-    FProc := TProcess.Create(nil);
-    FProc.Executable := gdb;
-    FProc.CurrentDirectory := FDirProyecto;
-    FProc.Parameters.Add('-batch');
-    FProc.Parameters.Add('-x');
-    FProc.Parameters.Add(rutaScript);
-    FProc.Options := [poUsePipes, poNoConsole];
-    FSalidaUltima := '';
-    try
-      FProc.Execute;
-      FDepurando := True;
-      Result := True;
-    except
-      on E: Exception do
-      begin
-        EscribirConsola('No se pudo iniciar el depurador: ' + E.Message);
-        FreeAndNil(FProc);
-      end;
-    end;
-  finally
-    script.Free;
+  src := FDirProyecto + 'proyecto.pas';
+  FDepurador := TDepuradorGDB.Create;
+  if not FDepurador.Iniciar(gdb, FExeSalida, FDirProyecto) then
+  begin
+    FreeAndNil(FDepurador);
+    EscribirConsola('No se pudo iniciar gdb.');
+    Exit;
   end;
+  FDepurador.Comando('set pagination off');
+  FDepurador.Comando('set confirm off');
+  FDepurador.Cargar(FExeSalida);
+  if (DocumentoActual <> nil) and (DocumentoActual.Breakpoints <> nil) then
+  begin
+    for i := 0 to DocumentoActual.Breakpoints.Count - 1 do
+    begin
+      if TBreakpoint(DocumentoActual.Breakpoints[i]).Activo then
+      begin
+        lineaOrig := TBreakpoint(DocumentoActual.Breakpoints[i]).Linea;
+        lineaMap := lineaOrig;
+        if FMapaLineas <> nil then
+        begin
+          idx := FMapaLineas.IndexOf(IntToStr(lineaOrig));
+          if idx >= 0 then lineaMap := PtrInt(FMapaLineas.Objects[idx]);
+        end;
+        FDepurador.Breakpoint(src, lineaMap);
+      end;
+    end;
+  end;
+  FDepurador.Ejecutar;
+  FDepurando := True;
+  FDebugFin := False;
+  Result := True;
 end;
 
 procedure TFormPrincipal.ParsearDiagnostico(const Salida: string);
@@ -2906,6 +2929,12 @@ begin
     EscribirConsola('Ya hay un proceso en ejecución.');
     Exit;
   end;
+  if FDepurador <> nil then
+  begin
+    FDepurador.Continuar;
+    EscribirConsola('Continuando ejecución...');
+    Exit;
+  end;
   FLineaDebug := 0;
   if FEditor <> nil then FEditor.Invalidate;
   FDepurar := False;
@@ -2985,6 +3014,26 @@ begin
       FEstado.Poner(4, 'Detalles: error en ejecución (código ' + IntToStr(FProc.ExitCode) + ')');
     end;
     FreeAndNil(FProc);
+  end;
+end;
+
+procedure TFormPrincipal.LeerSalidaDepurador;
+var
+  s: string;
+begin
+  if FDepurador = nil then Exit;
+  s := FDepurador.Leer;
+  if s = '' then Exit;
+  FConsola.Text := FConsola.Text + s;
+  FConsola.SelStart := Length(FConsola.Text);
+  FConsola.SelLength := 0;
+  ProcesarSalidaTexto(s);
+  if FDebugFin then
+  begin
+    FDepurando := False;
+    FreeAndNil(FDepurador);
+    EscribirConsola('Depuración finalizada.');
+    if FEstado <> nil then FEstado.Poner(4, 'Detalles: depuración finalizada');
   end;
 end;
 
@@ -3586,6 +3635,14 @@ var
   pid, cod: Integer;
   salida: string;
 begin
+  if FDepurador <> nil then
+  begin
+    FreeAndNil(FDepurador);
+    FDepurando := False;
+    EscribirConsola('Depuración detenida.');
+    if FEstado <> nil then FEstado.Poner(4, 'Detalles: depuración detenida');
+    Exit;
+  end;
   if FProc <> nil then
   begin
     pid := FProc.ProcessID;
@@ -3814,6 +3871,7 @@ var
   n: Integer;
 begin
   if FProc <> nil then LeerSalidaProceso;
+  if FDepurador <> nil then LeerSalidaDepurador;
 
   if FResize <> rNinguno then
   begin
