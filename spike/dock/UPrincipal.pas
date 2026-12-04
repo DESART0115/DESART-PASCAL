@@ -2628,9 +2628,45 @@ begin
   end;
 end;
 
+function MapearOriginal(Mapa: TStringList; LineaInstr: Integer): Integer;
+var
+  j, v, sig, ant: Integer;
+begin
+  Result := LineaInstr;
+  if Mapa = nil then Exit;
+  sig := MaxInt;
+  ant := -1;
+  for j := 0 to Mapa.Count - 1 do
+  begin
+    v := PtrInt(Mapa.Objects[j]);
+    if v = LineaInstr then
+    begin
+      Result := StrToIntDef(Mapa[j], LineaInstr);
+      Exit;
+    end;
+    if (v > LineaInstr) and (v < sig) then
+    begin
+      sig := v;
+      Result := StrToIntDef(Mapa[j], LineaInstr);
+    end;
+    if (v < LineaInstr) and (v > ant) then
+      ant := v;
+  end;
+  if sig = MaxInt then
+  begin
+    Result := LineaInstr;
+    for j := 0 to Mapa.Count - 1 do
+      if PtrInt(Mapa.Objects[j]) = ant then
+      begin
+        Result := StrToIntDef(Mapa[j], LineaInstr);
+        Break;
+      end;
+  end;
+end;
+
 procedure TFormPrincipal.ProcesarSalidaTexto(const S: string);
 var
-  p, hit, j, k: Integer;
+  p, hit, k: Integer;
   linea: string;
   esParada: Boolean;
   vars: TStringList;
@@ -2649,13 +2685,7 @@ begin
       hit := LineaDeParada(linea);
       if hit > 0 then
       begin
-        if FMapaLineas <> nil then
-          for j := 0 to FMapaLineas.Count - 1 do
-            if PtrInt(FMapaLineas.Objects[j]) = hit then
-            begin
-              hit := StrToIntDef(FMapaLineas[j], hit);
-              Break;
-            end;
+        hit := MapearOriginal(FMapaLineas, hit);
         FLineaDebug := hit;
         if FEditor <> nil then
         begin
@@ -2676,7 +2706,9 @@ begin
               for k := 0 to vars.Count - 1 do
               begin
                 if k >= 30 then Break;
-                FDepurador.Comando('print ' + vars[k]);
+                FDepurador.Comando('printf "' + vars[k] + ' = "');
+                FDepurador.Comando('output ' + vars[k]);
+                FDepurador.Comando('printf "\n"');
               end;
             finally
               vars.Free;
