@@ -77,6 +77,10 @@ type
     FDepurando: Boolean;
     FDepurador: TDepuradorGDB;
     FDebugFin: Boolean;
+    FPasoAuto: Boolean;
+    FPasoIntentos: Integer;
+    FUltimoFueBreakpoint: Boolean;
+    FUltimaUbicacion: string;
     FMapaLineas: TStringList;
     FLineaDebug: Integer;
     FArchivo: string;
@@ -206,6 +210,9 @@ type
     procedure ParsearDiagnostico(const Salida: string);
     procedure LeerSalidaProceso;
     procedure LeerSalidaDepurador;
+    procedure MostrarLocales(Linea: Integer);
+    procedure DoPasoDebug;
+    procedure FinPasoAuto;
     function  RutaFPC: string;
     function  RutaGDB: string;
     function  TraducirError(const S: string): string;
@@ -1064,7 +1071,7 @@ begin
     mGuardarComo: DoGuardarComo(nil);
     mOpciones: MostrarOpcionesProyecto;
     mEntrar: if FDepurador <> nil then FDepurador.Entrar else Accion('Entrar con el depurador');
-    mPaso: if FDepurador <> nil then FDepurador.Paso else Accion('Saltar con el depurador');
+    mPaso: if FDepurador <> nil then DoPasoDebug else Accion('Saltar con el depurador');
     mConfig: Accion('Configuracion');
     mEditorTemas: Accion('Editor de temas');
     mDocs: Accion('Documentacion');
@@ -2642,14 +2649,14 @@ begin
     begin
       linea := resto;
       resto := '';
-      if Pos('Internal error: pc', linea) = 0 then
+      if (Pos('Internal error: pc', linea) = 0) and (Trim(linea) <> '[DESART-PASO]') then
         Result := Result + linea;
     end
     else
     begin
       linea := Copy(resto, 1, p - 1);
       resto := Copy(resto, p + 1, MaxInt);
-      if Pos('Internal error: pc', linea) = 0 then
+      if (Pos('Internal error: pc', linea) = 0) and (Trim(linea) <> '[DESART-PASO]') then
         Result := Result + linea + #10;
     end;
   end;
@@ -2693,10 +2700,9 @@ end;
 
 procedure TFormPrincipal.ProcesarSalidaTexto(const S: string);
 var
-  p, hit, k: Integer;
+  p, hit: Integer;
   linea: string;
   esParada: Boolean;
-  vars: TStringList;
 begin
   FMensajesBuf := FMensajesBuf + S;
   repeat
@@ -2704,12 +2710,16 @@ begin
     if p = 0 then Break;
     linea := Copy(FMensajesBuf, 1, p - 1);
     Delete(FMensajesBuf, 1, p);
+    if Trim(linea) = '[DESART-PASO]' then
+      FinPasoAuto;
     if FDepurando then
     begin
       if (Pos('exited normally', linea) > 0) or (Pos('exited with code', linea) > 0) then
         FDebugFin := True;
       esParada := Pos('hit Breakpoint', linea) > 0;
       hit := LineaDeParada(linea);
+      if (hit > 0) or ((Copy(TrimLeft(linea), 1, 2) = '0x') and (Pos(' in ', linea) > 0)) then
+        FUltimaUbicacion := linea;
       if hit > 0 then
       begin
         hit := MapearOriginal(FMapaLineas, hit);
@@ -2723,29 +2733,14 @@ begin
         end;
         if FEstado <> nil then
           FEstado.Poner(4, 'Detalles: parada en linea ' + IntToStr(hit));
-        if esParada and (FDepurador <> nil) then
+        if esParada then
         begin
-          EscribirConsola('[DEPURADOR] Parada en linea ' + IntToStr(hit) + '. Locales:');
-          if FEditor <> nil then
-          begin
-            vars := VariablesDeRutina(FEditor.Lines, hit);
-            try
-              for k := 0 to vars.Count - 1 do
-              begin
-                if k >= 30 then Break;
-                FDepurador.Comando('printf "' + vars[k] + ' = "');
-                FDepurador.Comando('output ' + vars[k]);
-                FDepurador.Comando('printf "\n"');
-              end;
-            finally
-              vars.Free;
-            end;
-          end;
-          FDepurador.Comando('bt 3');
+          FUltimoFueBreakpoint := True;
+          MostrarLocales(hit);
         end;
       end;
     end;
-    if Pos('Internal error: pc', linea) = 0 then
+    if (Trim(linea) <> '[DESART-PASO]') and (Pos('Internal error: pc', linea) = 0) then
       AgregarMensaje(linea);
   until False;
 end;
@@ -3010,6 +3005,7 @@ begin
   FDepurador.Ejecutar;
   FDepurando := True;
   FDebugFin := False;
+  FPasoAuto := False;
   Result := True;
 end;
 
@@ -3266,10 +3262,84 @@ begin
   if FDebugFin then
   begin
     FDepurando := False;
+    FPasoAuto := False;
     FreeAndNil(FDepurador);
     EscribirConsola('Depuración finalizada.');
     if FEstado <> nil then FEstado.Poner(4, 'Detalles: depuración finalizada');
   end;
+end;
+
+procedure TFormPrincipal.MostrarLocales(Linea: Integer);
+var
+  vars: TStringList;
+  k: Integer;
+begin
+  if FDepurador = nil then Exit;
+  EscribirConsola('[DEPURADOR] Parada en linea ' + IntToStr(Linea) + '. Locales:');
+  if FEditor <> nil then
+  begin
+    vars := VariablesDeRutina(FEditor.Lines, Linea);
+    try
+      for k := 0 to vars.Count - 1 do
+      begin
+        if k >= 30 then Break;
+        FDepurador.Comando('printf "' + vars[k] + ' = "');
+        FDepurador.Comando('output ' + vars[k]);
+        FDepurador.Comando('printf "\n"');
+      end;
+    finally
+      vars.Free;
+    end;
+  end;
+  FDepurador.Comando('bt 3');
+end;
+
+procedure TFormPrincipal.DoPasoDebug;
+begin
+  if FDepurador = nil then Exit;
+  FPasoAuto := True;
+  FPasoIntentos := 0;
+  FUltimaUbicacion := '';
+  FUltimoFueBreakpoint := False;
+  FDepurador.Comando('next');
+  FDepurador.Comando('echo [DESART-PASO]\n');
+end;
+
+procedure TFormPrincipal.FinPasoAuto;
+var
+  ub: string;
+  enProyecto: Boolean;
+begin
+  if not FPasoAuto then Exit;
+  if FDepurador = nil then
+  begin
+    FPasoAuto := False;
+    Exit;
+  end;
+  ub := FUltimaUbicacion;
+  if FDebugFin or (Trim(ub) = '') then
+  begin
+    FPasoAuto := False;
+    Exit;
+  end;
+  enProyecto := (Pos('proyecto.pas', ub) > 0) or
+                ((LineaDeParada(ub) > 0) and (Pos(' at ', ub) = 0));
+  if enProyecto then
+  begin
+    FPasoAuto := False;
+    if not FUltimoFueBreakpoint then
+      MostrarLocales(FLineaDebug);
+    Exit;
+  end;
+  if FPasoIntentos >= 40 then
+  begin
+    FPasoAuto := False;
+    EscribirConsola('[DEPURADOR] Paso detenido fuera del codigo del proyecto.');
+    Exit;
+  end;
+  Inc(FPasoIntentos);
+  FDepurador.Comando('next');
+  FDepurador.Comando('echo [DESART-PASO]\n');
 end;
 
 procedure TFormPrincipal.DoAyuda(Sender: TObject);
@@ -3877,6 +3947,7 @@ begin
   begin
     FreeAndNil(FDepurador);
     FDepurando := False;
+    FPasoAuto := False;
     EscribirConsola('Depuración detenida.');
     if FEstado <> nil then FEstado.Poner(4, 'Detalles: depuración detenida');
     Exit;
