@@ -1986,10 +1986,10 @@ begin
     if FLblZoom <> nil then FLblZoom.Visible := False;
     if FZoomSpin <> nil then FZoomSpin.Visible := False;
     if FChkFormCentrado <> nil then FChkFormCentrado.Visible := False;
-    FBtnsDer[0].Caption := 'Ôëí'; FBtnsDer[0].Hint := 'Estructura'; FBtnsDer[0].Font.Name := 'Segoe UI Symbol';
-    FBtnsDer[1].Caption := 'Ôîò'; FBtnsDer[1].Hint := 'Buscar'; FBtnsDer[1].Font.Name := 'Segoe UI Symbol';
-    FBtnsDer[2].Caption := 'Ôå╗'; FBtnsDer[2].Hint := 'Recargar'; FBtnsDer[2].Font.Name := 'Segoe UI Symbol';
-    FBtnsDer[3].Caption := 'Ôï»'; FBtnsDer[3].Hint := 'M├ís acciones'; FBtnsDer[3].Font.Name := 'Segoe UI Symbol';
+    FBtnsDer[0].Caption := '='; FBtnsDer[0].Hint := 'Estructura'; FBtnsDer[0].Font.Name := 'Segoe UI';
+    FBtnsDer[1].Caption := '?'; FBtnsDer[1].Hint := 'Buscar'; FBtnsDer[1].Font.Name := 'Segoe UI';
+    FBtnsDer[2].Caption := 'R'; FBtnsDer[2].Hint := 'Recargar'; FBtnsDer[2].Font.Name := 'Segoe UI';
+    FBtnsDer[3].Caption := '...'; FBtnsDer[3].Hint := 'Mas acciones'; FBtnsDer[3].Font.Name := 'Segoe UI';
   end
   else
   begin
@@ -2002,10 +2002,10 @@ begin
       if FHoja <> nil then FZoomSpin.Value := Round(FHoja.Zoom * 100);
     end;
     if FChkFormCentrado <> nil then FChkFormCentrado.Visible := True;
-    FBtnsDer[0].Caption := 'Ôûó'; FBtnsDer[0].Hint := 'Seleccionar'; FBtnsDer[0].Font.Name := 'Segoe UI Symbol';
-    FBtnsDer[1].Caption := 'Ôè×'; FBtnsDer[1].Hint := 'Alinear'; FBtnsDer[1].Font.Name := 'Segoe UI Symbol';
-    FBtnsDer[2].Caption := 'Ôå╗'; FBtnsDer[2].Hint := 'Actualizar'; FBtnsDer[2].Font.Name := 'Segoe UI Symbol';
-    FBtnsDer[3].Caption := 'Ôï»'; FBtnsDer[3].Hint := 'M├ís acciones'; FBtnsDer[3].Font.Name := 'Segoe UI Symbol';
+    FBtnsDer[0].Caption := 'S'; FBtnsDer[0].Hint := 'Seleccionar'; FBtnsDer[0].Font.Name := 'Segoe UI';
+    FBtnsDer[1].Caption := 'A'; FBtnsDer[1].Hint := 'Alinear'; FBtnsDer[1].Font.Name := 'Segoe UI';
+    FBtnsDer[2].Caption := 'R'; FBtnsDer[2].Hint := 'Actualizar'; FBtnsDer[2].Font.Name := 'Segoe UI';
+    FBtnsDer[3].Caption := '...'; FBtnsDer[3].Hint := 'Mas acciones'; FBtnsDer[3].Font.Name := 'Segoe UI';
   end;
   FBtnsDer[0].Invalidate; FBtnsDer[1].Invalidate;
   FBtnsDer[2].Invalidate; FBtnsDer[3].Invalidate;
@@ -2783,19 +2783,64 @@ begin
 
     sl := TStringList.Create;
     try
-      sl.Add('program ' + LowerCase(nombre) + ';');
-      sl.Add('{$mode objfpc}{$H+}');
-      sl.Add('');
-      sl.Add('uses');
-      sl.Add('  SysUtils;');
-      sl.Add('');
-      sl.Add('begin');
       if conForm then
-        sl.Add('  // Proyecto con formulario: usa "Generar codigo de formulario" para la unidad del form.')
+      begin
+        { programa principal (.lpr) }
+        sl.Add('program ' + LowerCase(nombre) + ';');
+        sl.Add('{ objfpc}{+}');
+        sl.Add('');
+        sl.Add('uses');
+        sl.Add('  Interfaces, Forms, u' + LowerCase(nombre) + ';');
+        sl.Add('');
+        sl.Add('begin');
+        sl.Add('  RequireDerivedFormResource := True;');
+        sl.Add('  Application.Scaled := True;');
+        sl.Add('  Application.Initialize;');
+        sl.Add('  Application.CreateForm(TF' + nombre + ', F' + nombre + ');');
+        sl.Add('  Application.Run;');
+        sl.Add('end.');
+        sl.SaveToFile(dirProy + LowerCase(nombre) + '.lpr');
+        sl.Clear;
+        { unidad del formulario (.pas) - estructura LCL }
+        sl.Add('unit u' + LowerCase(nombre) + ';');
+        sl.Add('{ objfpc}{+}');
+        sl.Add('');
+        sl.Add('interface');
+        sl.Add('');
+        sl.Add('uses');
+        sl.Add('  Classes, SysUtils, Forms, Controls, Graphics, Dialogs;');
+        sl.Add('');
+        sl.Add('type');
+        sl.Add('  TF' + nombre + ' = class(TForm)');
+        sl.Add('  private');
+        sl.Add('');
+        sl.Add('  public');
+        sl.Add('');
+        sl.Add('  end;');
+        sl.Add('');
+        sl.Add('var');
+        sl.Add('  F' + nombre + ': TF' + nombre + ';');
+        sl.Add('');
+        sl.Add('implementation');
+        sl.Add('');
+        sl.Add('{ *.lfm}');
+        sl.Add('');
+        sl.Add('end.');
+        sl.SaveToFile(rutaMain);
+      end
       else
+      begin
+        sl.Add('program ' + LowerCase(nombre) + ';');
+        sl.Add('{ objfpc}{+}');
+        sl.Add('');
+        sl.Add('uses');
+        sl.Add('  SysUtils;');
+        sl.Add('');
+        sl.Add('begin');
         sl.Add('  WriteLn(''Hola desde ' + nombre + ''');');
-      sl.Add('end.');
-      sl.SaveToFile(rutaMain);
+        sl.Add('end.');
+        sl.SaveToFile(rutaMain);
+      end;
     finally
       sl.Free;
     end;
@@ -2811,7 +2856,7 @@ begin
     if conForm then
     begin
       if (DocumentoActual <> nil) and (DocumentoActual.Hoja <> nil) then
-        DocumentoActual.Hoja.Titulo := nombre;
+        DocumentoActual.Hoja.Titulo := 'F' + nombre;
       MostrarDocumento(1);
     end;
     if FEstado <> nil then FEstado.Poner(4, 'Detalles: proyecto creado ' + nombre);
