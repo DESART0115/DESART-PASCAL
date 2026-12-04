@@ -521,8 +521,8 @@ begin
   FBtEjecutar.OnClick := DoEjecutar;
   FBtCompilar.OnClick := DoCompilar;
   FBtDetener.OnClick  := DoDetener;
-  FBtExportar := NuevoSpeed(FBarra, 'T', 'Exportar trazas', 'Segoe UI', 10);
-  FBtExportar.SetBounds(214, 5, 30, 26);
+  FBtExportar := NuevoSpeed(FBarra, 'Exportar trazas', 'Exportar trazas', 'Segoe UI', 9);
+  FBtExportar.SetBounds(214, 5, 96, 26);
   FBtExportar.OnClick := DoExportarTrazas;
 
   FDesTema := TDesplegable.Create(Self);
@@ -1447,13 +1447,12 @@ begin
   FBtEjecutar.SetBounds(106, 5, 30, 26);
   FBtCompilar.SetBounds(142, 5, 30, 26);
   FBtDetener.SetBounds(178, 5, 30, 26);
-  FBtExportar.SetBounds(214, 5, 30, 26);
+  FBtExportar.SetBounds(214, 5, 96, 26);
+  FBtExportar.Visible := True;
 
   FBtGuardarSesion.SetBounds(320, 5, 30, 26);
   if FLblSesionBar <> nil then FLblSesionBar.SetBounds(354, 9, 44, 18);
   FDesSesion.SetBounds(400, 5, 118, 26);
-
-  if FBtAyuda <> nil then begin FBtAyuda.SetBounds(w - 38, 5, 30, 26); FBtAyuda.Visible := True; FBtAyuda.BringToFront; end;
   if FLblModoBar <> nil then FLblModoBar.SetBounds(w - 234, 9, 102, 18);
   FDesModo.SetBounds(w - 128, 5, 84, 26);
   if FLblTemaBar <> nil then FLblTemaBar.SetBounds(w - 374, 9, 38, 18);
