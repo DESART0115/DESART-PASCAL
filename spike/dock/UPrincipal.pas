@@ -1460,6 +1460,7 @@ begin
   FBtGuardarSesion.SetBounds(320, 5, 30, 26);
   if FLblSesionBar <> nil then FLblSesionBar.SetBounds(354, 9, 44, 18);
   FDesSesion.SetBounds(400, 5, 118, 26);
+  if FBtAyuda <> nil then begin FBtAyuda.SetBounds(w - 38, 5, 30, 26); FBtAyuda.Visible := True; FBtAyuda.BringToFront; end;
   if FLblModoBar <> nil then FLblModoBar.SetBounds(w - 234, 9, 102, 18);
   FDesModo.SetBounds(w - 128, 5, 84, 26);
   if FLblTemaBar <> nil then FLblTemaBar.SetBounds(w - 374, 9, 38, 18);
