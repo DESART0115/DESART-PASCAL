@@ -810,7 +810,8 @@ begin
   FInspector.FixedCols := 0;
   FInspector.ColCount := 2;
   FInspector.RowCount := 2;
-  FInspector.Options := FInspector.Options + [goEditing, goColSizing, goThumbTracking];
+  FInspector.Options := FInspector.Options + [goEditing, goColSizing, goThumbTracking, goDblClickAutoSize];
+  FInspector.DefaultColWidth := 120;
   FInspector.TitleCaptions.Text := 'Propiedad' + LineEnding + 'Valor';
   FInspector.Strings.Clear;
   FInspector.OnValidate := nil;
@@ -5144,10 +5145,20 @@ begin
           end;
         rIzqMid:
           begin
-            n := p.X - FZonaIzq1Sup.Tamano - 5;
-            if n < 120 then n := 120;
-            if n > ClientWidth - 500 then n := ClientWidth - 500;
-            FZonaIzq2Sup.Tamano := n; FZonaIzq2Inf.Tamano := n;
+            if (FZonaIzq2Sup <> nil) and FZonaIzq2Sup.Visible then
+            begin
+              n := p.X - FZonaIzq1Sup.Tamano - 5;
+              if n < 120 then n := 120;
+              if n > ClientWidth - 500 then n := ClientWidth - 500;
+              FZonaIzq2Sup.Tamano := n; FZonaIzq2Inf.Tamano := n;
+            end
+            else
+            begin
+              n := p.X;
+              if n < 120 then n := 120;
+              if n > ClientWidth - 500 then n := ClientWidth - 500;
+              FZonaIzq1Sup.Tamano := n; FZonaIzq1Inf.Tamano := n;
+            end;
           end;
         rDer:
           begin
@@ -5158,10 +5169,20 @@ begin
           end;
         rDerMid:
           begin
-            n := ClientWidth - p.X - FZonaDer1Sup.Tamano - 5;
-            if n < 120 then n := 120;
-            if n > ClientWidth - 500 then n := ClientWidth - 500;
-            FZonaDer2Sup.Tamano := n; FZonaDer2Inf.Tamano := n;
+            if (FZonaDer2Sup <> nil) and FZonaDer2Sup.Visible then
+            begin
+              n := ClientWidth - p.X - FZonaDer1Sup.Tamano - 5;
+              if n < 120 then n := 120;
+              if n > ClientWidth - 500 then n := ClientWidth - 500;
+              FZonaDer2Sup.Tamano := n; FZonaDer2Inf.Tamano := n;
+            end
+            else
+            begin
+              n := ClientWidth - p.X;
+              if n < 120 then n := 120;
+              if n > ClientWidth - 500 then n := ClientWidth - 500;
+              FZonaDer1Sup.Tamano := n; FZonaDer1Inf.Tamano := n;
+            end;
           end;
         rAbajo:
           begin
