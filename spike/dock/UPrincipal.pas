@@ -1448,11 +1448,11 @@ begin
   FBtEjecutar.SetBounds(106, 5, 30, 26);
   FBtCompilar.SetBounds(142, 5, 30, 26);
   FBtDetener.SetBounds(178, 5, 30, 26);
-  FBtExportar.SetBounds(214, 5, 100, 26);
+  FBtExportar.SetBounds(214, 5, 96, 26);
 
-  FBtGuardarSesion.SetBounds(220, 5, 30, 26);
-  if FLblSesionBar <> nil then FLblSesionBar.SetBounds(256, 9, 44, 18);
-  FDesSesion.SetBounds(302, 5, 118, 26);
+  FBtGuardarSesion.SetBounds(320, 5, 30, 26);
+  if FLblSesionBar <> nil then FLblSesionBar.SetBounds(354, 9, 44, 18);
+  FDesSesion.SetBounds(400, 5, 118, 26);
 
   if FBtAyuda <> nil then begin FBtAyuda.SetBounds(w - 38, 5, 30, 26); FBtAyuda.Visible := True; FBtAyuda.BringToFront; end;
   if FLblModoBar <> nil then FLblModoBar.SetBounds(w - 234, 9, 102, 18);
