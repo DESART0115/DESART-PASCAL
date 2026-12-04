@@ -150,6 +150,18 @@ type
     Hint: string;
     TabOrder: Integer;
     Color: TColor;
+    { propiedades extra (OI) }
+    AutoSizeC: Boolean;
+    WordWrapC: Boolean;
+    ReadOnlyC: Boolean;
+    TransparentC: Boolean;
+    DefaultC: Boolean;
+    CancelC: Boolean;
+    Alignment: string;
+    TextHint: string;
+    MaxLength: Integer;
+    ModalResult: Integer;
+    ActionName: string;
   end;
 
   { Hoja del disenador }
@@ -806,6 +818,17 @@ begin
   FComps[FCompCount].Hint := '';
   FComps[FCompCount].TabOrder := FCompCount;
   FComps[FCompCount].Color := clDefault;
+  FComps[FCompCount].AutoSizeC := (Tipo = 'Label');
+  FComps[FCompCount].WordWrapC := False;
+  FComps[FCompCount].ReadOnlyC := False;
+  FComps[FCompCount].TransparentC := (Tipo = 'Label');
+  FComps[FCompCount].DefaultC := False;
+  FComps[FCompCount].CancelC := False;
+  FComps[FCompCount].Alignment := 'taLeftJustify';
+  FComps[FCompCount].TextHint := '';
+  FComps[FCompCount].MaxLength := 0;
+  FComps[FCompCount].ModalResult := 0;
+  FComps[FCompCount].ActionName := '';
   Result := FCompCount;
   Inc(FCompCount);
 end;

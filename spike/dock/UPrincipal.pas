@@ -6001,8 +6001,12 @@ begin
         else if (t = 'Button') then
         begin
           Add('Caption', c.Caption);
+          Add('Action', c.ActionName);
           Add('Left', IntToStr(c.R.Left)); Add('Top', IntToStr(c.R.Top));
           Add('Width', IntToStr(c.R.Right - c.R.Left)); Add('Height', IntToStr(c.R.Bottom - c.R.Top));
+          Add('Default', BoolToStr(c.DefaultC, True));
+          Add('Cancel', BoolToStr(c.CancelC, True));
+          Add('ModalResult', IntToStr(c.ModalResult));
           Add('Enabled', BoolToStr(c.Enabled, True)); Add('Visible', BoolToStr(c.Visible, True));
           Add('TabOrder', IntToStr(c.TabOrder)); Add('Hint', c.Hint);
           Add('Color', IntToStr(Integer(c.Color)));
@@ -6010,6 +6014,10 @@ begin
         else if (t = 'Label') then
         begin
           Add('Caption', c.Caption);
+          Add('Alignment', c.Alignment);
+          Add('AutoSize', BoolToStr(c.AutoSizeC, True));
+          Add('WordWrap', BoolToStr(c.WordWrapC, True));
+          Add('Transparent', BoolToStr(c.TransparentC, True));
           Add('Left', IntToStr(c.R.Left)); Add('Top', IntToStr(c.R.Top));
           Add('Width', IntToStr(c.R.Right - c.R.Left)); Add('Height', IntToStr(c.R.Bottom - c.R.Top));
           Add('Enabled', BoolToStr(c.Enabled, True)); Add('Visible', BoolToStr(c.Visible, True));
@@ -6018,6 +6026,10 @@ begin
         else if (t = 'Edit') then
         begin
           Add('Text', c.Texto);
+          Add('TextHint', c.TextHint);
+          Add('Alignment', c.Alignment);
+          Add('ReadOnly', BoolToStr(c.ReadOnlyC, True));
+          Add('MaxLength', IntToStr(c.MaxLength));
           Add('Left', IntToStr(c.R.Left)); Add('Top', IntToStr(c.R.Top));
           Add('Width', IntToStr(c.R.Right - c.R.Left)); Add('Height', IntToStr(c.R.Bottom - c.R.Top));
           Add('Enabled', BoolToStr(c.Enabled, True)); Add('Visible', BoolToStr(c.Visible, True));
@@ -6094,6 +6106,56 @@ begin
         FInspector.ItemProps['AutoPopup'].PickList.Clear;
         FInspector.ItemProps['AutoPopup'].PickList.Add('True');
         FInspector.ItemProps['AutoPopup'].PickList.Add('False');
+      end;
+      if FInspector.ItemProps['AutoSize'] <> nil then
+      begin
+        FInspector.ItemProps['AutoSize'].EditStyle := esPickList;
+        FInspector.ItemProps['AutoSize'].PickList.Clear;
+        FInspector.ItemProps['AutoSize'].PickList.Add('True');
+        FInspector.ItemProps['AutoSize'].PickList.Add('False');
+      end;
+      if FInspector.ItemProps['WordWrap'] <> nil then
+      begin
+        FInspector.ItemProps['WordWrap'].EditStyle := esPickList;
+        FInspector.ItemProps['WordWrap'].PickList.Clear;
+        FInspector.ItemProps['WordWrap'].PickList.Add('True');
+        FInspector.ItemProps['WordWrap'].PickList.Add('False');
+      end;
+      if FInspector.ItemProps['ReadOnly'] <> nil then
+      begin
+        FInspector.ItemProps['ReadOnly'].EditStyle := esPickList;
+        FInspector.ItemProps['ReadOnly'].PickList.Clear;
+        FInspector.ItemProps['ReadOnly'].PickList.Add('True');
+        FInspector.ItemProps['ReadOnly'].PickList.Add('False');
+      end;
+      if FInspector.ItemProps['Transparent'] <> nil then
+      begin
+        FInspector.ItemProps['Transparent'].EditStyle := esPickList;
+        FInspector.ItemProps['Transparent'].PickList.Clear;
+        FInspector.ItemProps['Transparent'].PickList.Add('True');
+        FInspector.ItemProps['Transparent'].PickList.Add('False');
+      end;
+      if FInspector.ItemProps['Default'] <> nil then
+      begin
+        FInspector.ItemProps['Default'].EditStyle := esPickList;
+        FInspector.ItemProps['Default'].PickList.Clear;
+        FInspector.ItemProps['Default'].PickList.Add('True');
+        FInspector.ItemProps['Default'].PickList.Add('False');
+      end;
+      if FInspector.ItemProps['Cancel'] <> nil then
+      begin
+        FInspector.ItemProps['Cancel'].EditStyle := esPickList;
+        FInspector.ItemProps['Cancel'].PickList.Clear;
+        FInspector.ItemProps['Cancel'].PickList.Add('True');
+        FInspector.ItemProps['Cancel'].PickList.Add('False');
+      end;
+      if FInspector.ItemProps['Alignment'] <> nil then
+      begin
+        FInspector.ItemProps['Alignment'].EditStyle := esPickList;
+        FInspector.ItemProps['Alignment'].PickList.Clear;
+        FInspector.ItemProps['Alignment'].PickList.Add('taLeftJustify');
+        FInspector.ItemProps['Alignment'].PickList.Add('taRightJustify');
+        FInspector.ItemProps['Alignment'].PickList.Add('taCenter');
       end;
     end;
   finally
@@ -6216,6 +6278,17 @@ begin
   if Has('Enabled') then c.Enabled := LowerCase(Trim(SVal('Enabled'))) <> 'false';
   if Has('AutoPopup') then c.Enabled := LowerCase(Trim(SVal('AutoPopup'))) <> 'false';
   if Has('Visible') then c.Visible := LowerCase(Trim(SVal('Visible'))) <> 'false';
+  if Has('AutoSize') then c.AutoSizeC := LowerCase(Trim(SVal('AutoSize'))) = 'true';
+  if Has('WordWrap') then c.WordWrapC := LowerCase(Trim(SVal('WordWrap'))) = 'true';
+  if Has('ReadOnly') then c.ReadOnlyC := LowerCase(Trim(SVal('ReadOnly'))) = 'true';
+  if Has('Transparent') then c.TransparentC := LowerCase(Trim(SVal('Transparent'))) = 'true';
+  if Has('Default') then c.DefaultC := LowerCase(Trim(SVal('Default'))) = 'true';
+  if Has('Cancel') then c.CancelC := LowerCase(Trim(SVal('Cancel'))) = 'true';
+  if Has('Alignment') then c.Alignment := SVal('Alignment');
+  if Has('TextHint') then c.TextHint := SVal('TextHint');
+  if Has('Action') then c.ActionName := SVal('Action');
+  if Has('MaxLength') and TryStrToInt(SVal('MaxLength'), n) then c.MaxLength := n;
+  if Has('ModalResult') and TryStrToInt(SVal('ModalResult'), n) then c.ModalResult := n;
   if Has('Left') and TryStrToInt(SVal('Left'), n) then c.R.Left := n;
   if Has('Top') and TryStrToInt(SVal('Top'), n) then c.R.Top := n;
   if Has('Width') and TryStrToInt(SVal('Width'), n) then c.R.Right := c.R.Left + n;

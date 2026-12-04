@@ -269,6 +269,17 @@ begin
         cc.Hint := ini.ReadString('Comp' + IntToStr(i), 'Hint', '');
         cc.TabOrder := ini.ReadInteger('Comp' + IntToStr(i), 'TabOrder', i);
         cc.Color := TColor(ini.ReadInteger('Comp' + IntToStr(i), 'Color', Integer(clDefault)));
+        cc.AutoSizeC := ini.ReadBool('Comp' + IntToStr(i), 'AutoSizeC', cc.Tipo = 'Label');
+        cc.WordWrapC := ini.ReadBool('Comp' + IntToStr(i), 'WordWrapC', False);
+        cc.ReadOnlyC := ini.ReadBool('Comp' + IntToStr(i), 'ReadOnlyC', False);
+        cc.TransparentC := ini.ReadBool('Comp' + IntToStr(i), 'TransparentC', cc.Tipo = 'Label');
+        cc.DefaultC := ini.ReadBool('Comp' + IntToStr(i), 'DefaultC', False);
+        cc.CancelC := ini.ReadBool('Comp' + IntToStr(i), 'CancelC', False);
+        cc.Alignment := ini.ReadString('Comp' + IntToStr(i), 'Alignment', 'taLeftJustify');
+        cc.TextHint := ini.ReadString('Comp' + IntToStr(i), 'TextHint', '');
+        cc.MaxLength := ini.ReadInteger('Comp' + IntToStr(i), 'MaxLength', 0);
+        cc.ModalResult := ini.ReadInteger('Comp' + IntToStr(i), 'ModalResult', 0);
+        cc.ActionName := ini.ReadString('Comp' + IntToStr(i), 'ActionName', '');
         Hoja.Comps[ciComp] := cc;
       end;
     end;
@@ -332,6 +343,17 @@ begin
         ini.WriteString('Comp' + IntToStr(i), 'Hint', Hoja.Comps[i].Hint);
         ini.WriteInteger('Comp' + IntToStr(i), 'TabOrder', Hoja.Comps[i].TabOrder);
         ini.WriteInteger('Comp' + IntToStr(i), 'Color', Integer(Hoja.Comps[i].Color));
+        ini.WriteBool('Comp' + IntToStr(i), 'AutoSizeC', Hoja.Comps[i].AutoSizeC);
+        ini.WriteBool('Comp' + IntToStr(i), 'WordWrapC', Hoja.Comps[i].WordWrapC);
+        ini.WriteBool('Comp' + IntToStr(i), 'ReadOnlyC', Hoja.Comps[i].ReadOnlyC);
+        ini.WriteBool('Comp' + IntToStr(i), 'TransparentC', Hoja.Comps[i].TransparentC);
+        ini.WriteBool('Comp' + IntToStr(i), 'DefaultC', Hoja.Comps[i].DefaultC);
+        ini.WriteBool('Comp' + IntToStr(i), 'CancelC', Hoja.Comps[i].CancelC);
+        ini.WriteString('Comp' + IntToStr(i), 'Alignment', Hoja.Comps[i].Alignment);
+        ini.WriteString('Comp' + IntToStr(i), 'TextHint', Hoja.Comps[i].TextHint);
+        ini.WriteInteger('Comp' + IntToStr(i), 'MaxLength', Hoja.Comps[i].MaxLength);
+        ini.WriteInteger('Comp' + IntToStr(i), 'ModalResult', Hoja.Comps[i].ModalResult);
+        ini.WriteString('Comp' + IntToStr(i), 'ActionName', Hoja.Comps[i].ActionName);
       end;
     end;
   finally
