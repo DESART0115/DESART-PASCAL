@@ -211,7 +211,9 @@ type
     procedure LeerSalidaProceso;
     procedure LeerSalidaDepurador;
     procedure MostrarLocales(Linea: Integer);
+    procedure IniciarPaso(const Cmd: string);
     procedure DoPasoDebug;
+    procedure DoEntrarDebug;
     procedure FinPasoAuto;
     function  RutaFPC: string;
     function  RutaGDB: string;
@@ -1070,7 +1072,7 @@ begin
     mGuardar: DoGuardar(nil);
     mGuardarComo: DoGuardarComo(nil);
     mOpciones: MostrarOpcionesProyecto;
-    mEntrar: if FDepurador <> nil then FDepurador.Entrar else Accion('Entrar con el depurador');
+    mEntrar: if FDepurador <> nil then DoEntrarDebug else Accion('Entrar con el depurador');
     mPaso: if FDepurador <> nil then DoPasoDebug else Accion('Saltar con el depurador');
     mConfig: Accion('Configuracion');
     mEditorTemas: Accion('Editor de temas');
@@ -3294,15 +3296,25 @@ begin
   FDepurador.Comando('bt 3');
 end;
 
-procedure TFormPrincipal.DoPasoDebug;
+procedure TFormPrincipal.IniciarPaso(const Cmd: string);
 begin
   if FDepurador = nil then Exit;
   FPasoAuto := True;
   FPasoIntentos := 0;
   FUltimaUbicacion := '';
   FUltimoFueBreakpoint := False;
-  FDepurador.Comando('next');
+  FDepurador.Comando(Cmd);
   FDepurador.Comando('echo [DESART-PASO]\n');
+end;
+
+procedure TFormPrincipal.DoPasoDebug;
+begin
+  IniciarPaso('next');
+end;
+
+procedure TFormPrincipal.DoEntrarDebug;
+begin
+  IniciarPaso('step');
 end;
 
 procedure TFormPrincipal.FinPasoAuto;
