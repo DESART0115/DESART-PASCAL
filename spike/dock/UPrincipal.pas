@@ -5966,8 +5966,10 @@ begin
 end;
 
 procedure TFormPrincipal.RefrescarInspectorLateral;
+  procedure Add(const K, V: string); begin FInspector.Strings.Values[K] := V; end;
 var
   c: TDesComp;
+  t: string;
 begin
   if FInspector = nil then Exit;
   FActualizandoInspector := True;
@@ -5978,38 +5980,73 @@ begin
       if (FHoja <> nil) and (FHoja.SelComp >= 0) and (FHoja.SelComp < FHoja.CompCount) then
       begin
         c := FHoja.Comps[FHoja.SelComp];
-        FInspector.Strings.Values['Name'] := c.Nombre;
-        FInspector.Strings.Values['Type'] := c.Tipo;
-        FInspector.Strings.Values['Caption'] := c.Caption;
-        FInspector.Strings.Values['Text'] := c.Texto;
-        FInspector.Strings.Values['Left'] := IntToStr(c.R.Left);
-        FInspector.Strings.Values['Top'] := IntToStr(c.R.Top);
-        FInspector.Strings.Values['Width'] := IntToStr(c.R.Right - c.R.Left);
-        FInspector.Strings.Values['Height'] := IntToStr(c.R.Bottom - c.R.Top);
-        FInspector.Strings.Values['Hint'] := c.Hint;
-        FInspector.Strings.Values['Enabled'] := BoolToStr(c.Enabled, True);
-        FInspector.Strings.Values['Visible'] := BoolToStr(c.Visible, True);
-        FInspector.Strings.Values['TabOrder'] := IntToStr(c.TabOrder);
-        FInspector.Strings.Values['Color'] := IntToStr(Integer(c.Color));
-        FInspector.Strings.Values['Checked'] := BoolToStr(c.Marcado, True);
-        FInspector.Strings.Values['Items'] := c.Items;
+        t := c.Tipo;
+        Add('Name', c.Nombre);
+        Add('Type', c.Tipo);
+        { propiedades por tipo (5 primeros + generico) }
+        if (t = 'Button') then
+        begin
+          Add('Caption', c.Caption);
+          Add('Left', IntToStr(c.R.Left)); Add('Top', IntToStr(c.R.Top));
+          Add('Width', IntToStr(c.R.Right - c.R.Left)); Add('Height', IntToStr(c.R.Bottom - c.R.Top));
+          Add('Enabled', BoolToStr(c.Enabled, True)); Add('Visible', BoolToStr(c.Visible, True));
+          Add('TabOrder', IntToStr(c.TabOrder)); Add('Hint', c.Hint);
+        end
+        else if (t = 'Label') then
+        begin
+          Add('Caption', c.Caption);
+          Add('Left', IntToStr(c.R.Left)); Add('Top', IntToStr(c.R.Top));
+          Add('Width', IntToStr(c.R.Right - c.R.Left)); Add('Height', IntToStr(c.R.Bottom - c.R.Top));
+          Add('Enabled', BoolToStr(c.Enabled, True)); Add('Visible', BoolToStr(c.Visible, True));
+          Add('Color', IntToStr(Integer(c.Color))); Add('Hint', c.Hint);
+        end
+        else if (t = 'Edit') then
+        begin
+          Add('Text', c.Texto);
+          Add('Left', IntToStr(c.R.Left)); Add('Top', IntToStr(c.R.Top));
+          Add('Width', IntToStr(c.R.Right - c.R.Left)); Add('Height', IntToStr(c.R.Bottom - c.R.Top));
+          Add('Enabled', BoolToStr(c.Enabled, True)); Add('Visible', BoolToStr(c.Visible, True));
+          Add('TabOrder', IntToStr(c.TabOrder)); Add('Hint', c.Hint);
+        end
+        else if (t = 'CheckBox') then
+        begin
+          Add('Caption', c.Caption);
+          Add('Checked', BoolToStr(c.Marcado, True));
+          Add('Left', IntToStr(c.R.Left)); Add('Top', IntToStr(c.R.Top));
+          Add('Width', IntToStr(c.R.Right - c.R.Left)); Add('Height', IntToStr(c.R.Bottom - c.R.Top));
+          Add('Enabled', BoolToStr(c.Enabled, True)); Add('Visible', BoolToStr(c.Visible, True));
+          Add('TabOrder', IntToStr(c.TabOrder)); Add('Hint', c.Hint);
+        end
+        else if (t = 'ComboBox') then
+        begin
+          Add('Text', c.Texto);
+          Add('Items', c.Items);
+          Add('Left', IntToStr(c.R.Left)); Add('Top', IntToStr(c.R.Top));
+          Add('Width', IntToStr(c.R.Right - c.R.Left)); Add('Height', IntToStr(c.R.Bottom - c.R.Top));
+          Add('Enabled', BoolToStr(c.Enabled, True)); Add('Visible', BoolToStr(c.Visible, True));
+          Add('TabOrder', IntToStr(c.TabOrder)); Add('Hint', c.Hint);
+        end
+        else
+        begin
+          Add('Caption', c.Caption); Add('Text', c.Texto);
+          Add('Left', IntToStr(c.R.Left)); Add('Top', IntToStr(c.R.Top));
+          Add('Width', IntToStr(c.R.Right - c.R.Left)); Add('Height', IntToStr(c.R.Bottom - c.R.Top));
+          Add('Hint', c.Hint); Add('Enabled', BoolToStr(c.Enabled, True));
+          Add('Visible', BoolToStr(c.Visible, True)); Add('TabOrder', IntToStr(c.TabOrder));
+          Add('Color', IntToStr(Integer(c.Color))); Add('Checked', BoolToStr(c.Marcado, True));
+          Add('Items', c.Items);
+        end;
       end
       else if FHoja <> nil then
       begin
-        FInspector.Strings.Values['Name'] := 'Form1';
-        FInspector.Strings.Values['Type'] := 'TForm';
-        FInspector.Strings.Values['Caption'] := FHoja.Titulo;
-        FInspector.Strings.Values['Left'] := IntToStr(FColocRect.Left);
-        FInspector.Strings.Values['Top'] := IntToStr(FColocRect.Top);
-        FInspector.Strings.Values['Width'] := IntToStr(FColocRect.Right - FColocRect.Left);
-        FInspector.Strings.Values['Height'] := IntToStr(FColocRect.Bottom - FColocRect.Top);
-        FInspector.Strings.Values['Color'] := '';
-        FInspector.Strings.Values['Hint'] := '';
+        Add('Name', 'Form1'); Add('Type', 'TForm'); Add('Caption', FHoja.Titulo);
+        Add('Left', IntToStr(FColocRect.Left)); Add('Top', IntToStr(FColocRect.Top));
+        Add('Width', IntToStr(FColocRect.Right - FColocRect.Left));
+        Add('Height', IntToStr(FColocRect.Bottom - FColocRect.Top));
+        Add('Hint', ''); Add('Color', '');
       end
       else
-      begin
-        FInspector.Strings.Values['(sin seleccion)'] := '';
-      end;
+        Add('(sin seleccion)', '');
     finally
       FInspector.Strings.EndUpdate;
     end;
@@ -6023,36 +6060,36 @@ var
   c: TDesComp;
   v: string;
   n: Integer;
+  function Has(const K: string): Boolean; begin Result := FInspector.Strings.IndexOfName(K) >= 0; end;
+  function SVal(const K: string): string; begin Result := FInspector.Values[K]; end;
 begin
   if FActualizandoInspector or (FHoja = nil) or (FInspector = nil) then Exit;
   if FHoja.SelComp < 0 then
   begin
-    { formulario }
-    v := FInspector.Values['Caption'];
-    if v <> '' then begin FHoja.Titulo := v; if FPropEdt[1] <> nil then FPropEdt[1].Text := v; end;
-    if TryStrToInt(FInspector.Values['Left'], n) then FColocRect.Left := n;
-    if TryStrToInt(FInspector.Values['Top'], n) then FColocRect.Top := n;
-    if TryStrToInt(FInspector.Values['Width'], n) then FColocRect.Right := FColocRect.Left + n;
-    if TryStrToInt(FInspector.Values['Height'], n) then FColocRect.Bottom := FColocRect.Top + n;
+    if Has('Caption') then begin v := SVal('Caption'); if v <> '' then begin FHoja.Titulo := v; if FPropEdt[1] <> nil then FPropEdt[1].Text := v; end; end;
+    if Has('Left') and TryStrToInt(SVal('Left'), n) then FColocRect.Left := n;
+    if Has('Top') and TryStrToInt(SVal('Top'), n) then FColocRect.Top := n;
+    if Has('Width') and TryStrToInt(SVal('Width'), n) then FColocRect.Right := FColocRect.Left + n;
+    if Has('Height') and TryStrToInt(SVal('Height'), n) then FColocRect.Bottom := FColocRect.Top + n;
     FHoja.FormRect := FColocRect;
     FHoja.Invalidate;
     Exit;
   end;
   c := FHoja.Comps[FHoja.SelComp];
-  c.Nombre := FInspector.Values['Name'];
-  c.Caption := FInspector.Values['Caption'];
-  c.Texto := FInspector.Values['Text'];
-  c.Items := FInspector.Values['Items'];
-  c.Hint := FInspector.Values['Hint'];
-  c.Marcado := LowerCase(Trim(FInspector.Values['Checked'])) = 'true';
-  c.Enabled := LowerCase(Trim(FInspector.Values['Enabled'])) <> 'false';
-  c.Visible := LowerCase(Trim(FInspector.Values['Visible'])) <> 'false';
-  if TryStrToInt(FInspector.Values['Left'], n) then c.R.Left := n;
-  if TryStrToInt(FInspector.Values['Top'], n) then c.R.Top := n;
-  if TryStrToInt(FInspector.Values['Width'], n) then c.R.Right := c.R.Left + n;
-  if TryStrToInt(FInspector.Values['Height'], n) then c.R.Bottom := c.R.Top + n;
-  if TryStrToInt(FInspector.Values['TabOrder'], n) then c.TabOrder := n;
-  if TryStrToInt(FInspector.Values['Color'], n) then c.Color := TColor(n);
+  if Has('Name') then c.Nombre := SVal('Name');
+  if Has('Caption') then c.Caption := SVal('Caption');
+  if Has('Text') then c.Texto := SVal('Text');
+  if Has('Items') then c.Items := SVal('Items');
+  if Has('Hint') then c.Hint := SVal('Hint');
+  if Has('Checked') then c.Marcado := LowerCase(Trim(SVal('Checked'))) = 'true';
+  if Has('Enabled') then c.Enabled := LowerCase(Trim(SVal('Enabled'))) <> 'false';
+  if Has('Visible') then c.Visible := LowerCase(Trim(SVal('Visible'))) <> 'false';
+  if Has('Left') and TryStrToInt(SVal('Left'), n) then c.R.Left := n;
+  if Has('Top') and TryStrToInt(SVal('Top'), n) then c.R.Top := n;
+  if Has('Width') and TryStrToInt(SVal('Width'), n) then c.R.Right := c.R.Left + n;
+  if Has('Height') and TryStrToInt(SVal('Height'), n) then c.R.Bottom := c.R.Top + n;
+  if Has('TabOrder') and TryStrToInt(SVal('TabOrder'), n) then c.TabOrder := n;
+  if Has('Color') and TryStrToInt(SVal('Color'), n) then c.Color := TColor(n);
   FHoja.Comps[FHoja.SelComp] := c;
   FHoja.Invalidate;
   ActualizarNavegacion;
