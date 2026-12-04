@@ -2628,6 +2628,33 @@ begin
   end;
 end;
 
+function FiltrarRuidoGDB(const S: string): string;
+var
+  resto, linea: string;
+  p: Integer;
+begin
+  Result := '';
+  resto := S;
+  while resto <> '' do
+  begin
+    p := Pos(#10, resto);
+    if p = 0 then
+    begin
+      linea := resto;
+      resto := '';
+      if Pos('Internal error: pc', linea) = 0 then
+        Result := Result + linea;
+    end
+    else
+    begin
+      linea := Copy(resto, 1, p - 1);
+      resto := Copy(resto, p + 1, MaxInt);
+      if Pos('Internal error: pc', linea) = 0 then
+        Result := Result + linea + #10;
+    end;
+  end;
+end;
+
 function MapearOriginal(Mapa: TStringList; LineaInstr: Integer): Integer;
 var
   j, v, sig, ant: Integer;
@@ -2718,7 +2745,8 @@ begin
         end;
       end;
     end;
-    AgregarMensaje(linea);
+    if Pos('Internal error: pc', linea) = 0 then
+      AgregarMensaje(linea);
   until False;
 end;
 
@@ -3222,14 +3250,18 @@ end;
 
 procedure TFormPrincipal.LeerSalidaDepurador;
 var
-  s: string;
+  s, limpio: string;
 begin
   if FDepurador = nil then Exit;
   s := FDepurador.Leer;
   if s = '' then Exit;
-  FConsola.Text := FConsola.Text + s;
-  FConsola.SelStart := Length(FConsola.Text);
-  FConsola.SelLength := 0;
+  limpio := FiltrarRuidoGDB(s);
+  if limpio <> '' then
+  begin
+    FConsola.Text := FConsola.Text + limpio;
+    FConsola.SelStart := Length(FConsola.Text);
+    FConsola.SelLength := 0;
+  end;
   ProcesarSalidaTexto(s);
   if FDebugFin then
   begin
