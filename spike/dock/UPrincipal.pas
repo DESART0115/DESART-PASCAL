@@ -2627,7 +2627,7 @@ begin
     sl.Free;
   end;
 
-  conForm := FileExists(ChangeFileExt(Ruta, '.lfm'));
+  conForm := FileExists(ChangeFileExt(Ruta, '.lfm')) or (Pos('class(TForm)', texto) > 0);
   idx := NuevoDocumento(conForm, texto, ExtractFileName(Ruta),
     Rect(120, 80, 620, 430));
   doc := TDocumento(FDocumentos[idx]);
@@ -2681,8 +2681,27 @@ procedure TFormPrincipal.AbrirArchivoProyecto(const Ruta: string);
 var
   ini: TIniFile;
   main: string;
+  i, r: Integer;
+  hayMod: Boolean;
 begin
   if (Ruta = '') or (not FileExists(Ruta)) then Exit;
+  { cerrar proyecto/documentos anteriores }
+  if FDocumentos <> nil then
+  begin
+    hayMod := False;
+    for i := 0 to FDocumentos.Count - 1 do
+      if TDocumento(FDocumentos[i]).Modificado then begin hayMod := True; Break; end;
+    if hayMod then
+    begin
+      r := MessageDlg('Hay archivos sin guardar. Guardar antes de abrir otro proyecto?',
+        mtConfirmation, [mbYes, mbNo, mbCancel], 0);
+      if r = mrCancel then Exit;
+      if r = mrYes then GuardarTodos;
+    end;
+    while FDocumentos.Count > 0 do
+      CerrarDocumento(FDocumentos.Count - 1);
+  end;
+  FProyectoArchivo := '';
   FProyectoArchivo := Ruta;
   CargarProyecto;
   ini := TIniFile.Create(Ruta);
@@ -2696,6 +2715,8 @@ begin
   else if (main <> '') and FileExists(IncludeTrailingPathDelimiter(ExtractFileDir(Ruta)) + ExtractFileName(main)) then
     AbrirRuta(IncludeTrailingPathDelimiter(ExtractFileDir(Ruta)) + ExtractFileName(main));
   if FEstado <> nil then
+  if (DocumentoActual <> nil) and (DocumentoActual.Hoja <> nil) then
+    MostrarDocumento(1);
     FEstado.Poner(4, 'Detalles: proyecto abierto ' + ExtractFileName(Ruta));
 end;
 
@@ -2731,6 +2752,8 @@ var
   bOk, bCancel: TBotonTema;
   nombre, dirBase, dirProy, rutaProj, rutaMain, codigo: string;
   conForm: Boolean;
+  i, r: Integer;
+  hayMod: Boolean;
   sl: TStringList;
 begin
   f := TForm.CreateNew(Self);
@@ -2774,6 +2797,24 @@ begin
     if dirBase = '' then dirBase := FDirProyecto;
     dirProy := IncludeTrailingPathDelimiter(IncludeTrailingPathDelimiter(dirBase) + nombre);
     ForceDirectories(dirProy);
+
+    { cerrar proyecto/documentos anteriores }
+    if FDocumentos <> nil then
+    begin
+      hayMod := False;
+      for i := 0 to FDocumentos.Count - 1 do
+        if TDocumento(FDocumentos[i]).Modificado then begin hayMod := True; Break; end;
+      if hayMod then
+      begin
+        r := MessageDlg('Hay archivos sin guardar. Guardar antes de crear el nuevo proyecto?',
+          mtConfirmation, [mbYes, mbNo, mbCancel], 0);
+        if r = mrCancel then Exit;
+        if r = mrYes then GuardarTodos;
+      end;
+      while FDocumentos.Count > 0 do
+        CerrarDocumento(FDocumentos.Count - 1);
+    end;
+    FProyectoArchivo := '';
 
     rutaProj := dirProy + 'proyecto.desart';
     rutaMain := dirProy + LowerCase(nombre) + '.pas';
