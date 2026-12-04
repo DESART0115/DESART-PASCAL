@@ -1,4 +1,4 @@
-﻿{ Desart Pascal IDE
+{ Desart Pascal IDE
   Copyright (C) 2026 DESART0115
 
   This program is free software: you can redistribute it and/or modify
@@ -142,9 +142,14 @@ type
 
   TDesComp = record
     Tipo, Nombre, Caption, Texto: string;
-    R: TRect; { coords dentro del form, relativas al Ã¡rea cliente del form }
+    R: TRect; { coords dentro del area cliente del form }
     Marcado: Boolean;
     Items: string; { items separados por | }
+    Visible: Boolean;
+    Enabled: Boolean;
+    Hint: string;
+    TabOrder: Integer;
+    Color: TColor;
   end;
 
   { Hoja del disenador }
@@ -784,6 +789,11 @@ begin
   FComps[FCompCount].Marcado := False;
   FComps[FCompCount].Items := '';
   FComps[FCompCount].R := R;
+  FComps[FCompCount].Visible := True;
+  FComps[FCompCount].Enabled := True;
+  FComps[FCompCount].Hint := '';
+  FComps[FCompCount].TabOrder := FCompCount;
+  FComps[FCompCount].Color := clDefault;
   Result := FCompCount;
   Inc(FCompCount);
 end;

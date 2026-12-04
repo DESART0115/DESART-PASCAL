@@ -2380,9 +2380,9 @@ begin
     bmp.Canvas.Brush.Style := bsSolid;
     bmp.Canvas.Brush.Color := clFuchsia; { transparente }
     bmp.Canvas.FillRect(Rect(0,0,24,24));
-    bmp.Canvas.Brush.Color := AColor;
+    bmp.Canvas.Brush.Color := TemaActual.PanelAlt;
     bmp.Canvas.Pen.Color := TemaActual.Borde;
-    bmp.Canvas.RoundRect(1, 1, 23, 23, 6, 6);
+    bmp.Canvas.RoundRect(1, 1, 23, 23, 4, 4);
     bmp.Canvas.Brush.Style := bsClear;
     bmp.Canvas.Font.Name := 'Segoe UI';
     bmp.Canvas.Font.Size := 7;
@@ -5943,26 +5943,33 @@ begin
       if (FHoja <> nil) and (FHoja.SelComp >= 0) and (FHoja.SelComp < FHoja.CompCount) then
       begin
         c := FHoja.Comps[FHoja.SelComp];
-        FInspector.Strings.Values['Nombre'] := c.Nombre;
-        FInspector.Strings.Values['Tipo'] := c.Tipo;
+        FInspector.Strings.Values['Name'] := c.Nombre;
+        FInspector.Strings.Values['Type'] := c.Tipo;
         FInspector.Strings.Values['Caption'] := c.Caption;
-        FInspector.Strings.Values['Texto'] := c.Texto;
+        FInspector.Strings.Values['Text'] := c.Texto;
+        FInspector.Strings.Values['Left'] := IntToStr(c.R.Left);
+        FInspector.Strings.Values['Top'] := IntToStr(c.R.Top);
+        FInspector.Strings.Values['Width'] := IntToStr(c.R.Right - c.R.Left);
+        FInspector.Strings.Values['Height'] := IntToStr(c.R.Bottom - c.R.Top);
+        FInspector.Strings.Values['Hint'] := c.Hint;
+        FInspector.Strings.Values['Enabled'] := BoolToStr(c.Enabled, True);
+        FInspector.Strings.Values['Visible'] := BoolToStr(c.Visible, True);
+        FInspector.Strings.Values['TabOrder'] := IntToStr(c.TabOrder);
+        FInspector.Strings.Values['Color'] := IntToStr(Integer(c.Color));
+        FInspector.Strings.Values['Checked'] := BoolToStr(c.Marcado, True);
         FInspector.Strings.Values['Items'] := c.Items;
-        FInspector.Strings.Values['Izquierda'] := IntToStr(c.R.Left);
-        FInspector.Strings.Values['Arriba'] := IntToStr(c.R.Top);
-        FInspector.Strings.Values['Ancho'] := IntToStr(c.R.Right - c.R.Left);
-        FInspector.Strings.Values['Alto'] := IntToStr(c.R.Bottom - c.R.Top);
-        FInspector.Strings.Values['Marcado'] := BoolToStr(c.Marcado, True);
       end
       else if FHoja <> nil then
       begin
-        FInspector.Strings.Values['Nombre'] := 'Formulario1';
-        FInspector.Strings.Values['Tipo'] := 'TForm';
+        FInspector.Strings.Values['Name'] := 'Form1';
+        FInspector.Strings.Values['Type'] := 'TForm';
         FInspector.Strings.Values['Caption'] := FHoja.Titulo;
-        FInspector.Strings.Values['Izquierda'] := IntToStr(FColocRect.Left);
-        FInspector.Strings.Values['Arriba'] := IntToStr(FColocRect.Top);
-        FInspector.Strings.Values['Ancho'] := IntToStr(FColocRect.Right - FColocRect.Left);
-        FInspector.Strings.Values['Alto'] := IntToStr(FColocRect.Bottom - FColocRect.Top);
+        FInspector.Strings.Values['Left'] := IntToStr(FColocRect.Left);
+        FInspector.Strings.Values['Top'] := IntToStr(FColocRect.Top);
+        FInspector.Strings.Values['Width'] := IntToStr(FColocRect.Right - FColocRect.Left);
+        FInspector.Strings.Values['Height'] := IntToStr(FColocRect.Bottom - FColocRect.Top);
+        FInspector.Strings.Values['Color'] := '';
+        FInspector.Strings.Values['Hint'] := '';
       end
       else
       begin
@@ -5988,28 +5995,33 @@ begin
     { formulario }
     v := FInspector.Values['Caption'];
     if v <> '' then begin FHoja.Titulo := v; if FPropEdt[1] <> nil then FPropEdt[1].Text := v; end;
-    if TryStrToInt(FInspector.Values['Izquierda'], n) then FColocRect.Left := n;
-    if TryStrToInt(FInspector.Values['Arriba'], n) then FColocRect.Top := n;
-    if TryStrToInt(FInspector.Values['Ancho'], n) then FColocRect.Right := FColocRect.Left + n;
-    if TryStrToInt(FInspector.Values['Alto'], n) then FColocRect.Bottom := FColocRect.Top + n;
+    if TryStrToInt(FInspector.Values['Left'], n) then FColocRect.Left := n;
+    if TryStrToInt(FInspector.Values['Top'], n) then FColocRect.Top := n;
+    if TryStrToInt(FInspector.Values['Width'], n) then FColocRect.Right := FColocRect.Left + n;
+    if TryStrToInt(FInspector.Values['Height'], n) then FColocRect.Bottom := FColocRect.Top + n;
     FHoja.FormRect := FColocRect;
     FHoja.Invalidate;
     Exit;
   end;
   c := FHoja.Comps[FHoja.SelComp];
-  c.Nombre := FInspector.Values['Nombre'];
+  c.Nombre := FInspector.Values['Name'];
   c.Caption := FInspector.Values['Caption'];
-  c.Texto := FInspector.Values['Texto'];
+  c.Texto := FInspector.Values['Text'];
   c.Items := FInspector.Values['Items'];
-  c.Marcado := LowerCase(Trim(FInspector.Values['Marcado'])) = 'true';
-  if TryStrToInt(FInspector.Values['Izquierda'], n) then c.R.Left := n;
-  if TryStrToInt(FInspector.Values['Arriba'], n) then c.R.Top := n;
-  if TryStrToInt(FInspector.Values['Ancho'], n) then c.R.Right := c.R.Left + n;
-  if TryStrToInt(FInspector.Values['Alto'], n) then c.R.Bottom := c.R.Top + n;
+  c.Hint := FInspector.Values['Hint'];
+  c.Marcado := LowerCase(Trim(FInspector.Values['Checked'])) = 'true';
+  c.Enabled := LowerCase(Trim(FInspector.Values['Enabled'])) <> 'false';
+  c.Visible := LowerCase(Trim(FInspector.Values['Visible'])) <> 'false';
+  if TryStrToInt(FInspector.Values['Left'], n) then c.R.Left := n;
+  if TryStrToInt(FInspector.Values['Top'], n) then c.R.Top := n;
+  if TryStrToInt(FInspector.Values['Width'], n) then c.R.Right := c.R.Left + n;
+  if TryStrToInt(FInspector.Values['Height'], n) then c.R.Bottom := c.R.Top + n;
+  if TryStrToInt(FInspector.Values['TabOrder'], n) then c.TabOrder := n;
+  if TryStrToInt(FInspector.Values['Color'], n) then c.Color := TColor(n);
   FHoja.Comps[FHoja.SelComp] := c;
   FHoja.Invalidate;
-  { sincronizar barra rapida }
-  DoHojaSelChange(nil);
+  ActualizarNavegacion;
+  RefrescarInspectorLateral;
 end;
 
 procedure TFormPrincipal.DoEditarItems(Sender: TObject);

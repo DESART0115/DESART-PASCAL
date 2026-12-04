@@ -1,4 +1,4 @@
-﻿{ Desart Pascal IDE
+{ Desart Pascal IDE
   Copyright (C) 2026 DESART0115
 
   This program is free software: you can redistribute it and/or modify
@@ -21,7 +21,7 @@ unit UDocumento;
 interface
 
 uses
-  Classes, SysUtils, Types, Contnrs, IniFiles, SynEdit, SynEditMarks, UWidgets, UEditor, UTraza;
+  Classes, SysUtils, Types, Contnrs, IniFiles, Graphics, SynEdit, SynEditMarks, UWidgets, UEditor, UTraza;
 
 type
   { Un archivo abierto en la IDE. Cada documento tiene su propio editor y,
@@ -264,6 +264,11 @@ begin
         cc.Texto := ini.ReadString('Comp' + IntToStr(i), 'Texto', cc.Caption);
         cc.Marcado := ini.ReadBool('Comp' + IntToStr(i), 'Marcado', False);
         cc.Items := ini.ReadString('Comp' + IntToStr(i), 'Items', '');
+        cc.Visible := ini.ReadBool('Comp' + IntToStr(i), 'Visible', True);
+        cc.Enabled := ini.ReadBool('Comp' + IntToStr(i), 'Enabled', True);
+        cc.Hint := ini.ReadString('Comp' + IntToStr(i), 'Hint', '');
+        cc.TabOrder := ini.ReadInteger('Comp' + IntToStr(i), 'TabOrder', i);
+        cc.Color := TColor(ini.ReadInteger('Comp' + IntToStr(i), 'Color', Integer(clDefault)));
         Hoja.Comps[ciComp] := cc;
       end;
     end;
@@ -322,6 +327,11 @@ begin
         ini.WriteInteger('Comp' + IntToStr(i), 'Bottom', Hoja.Comps[i].R.Bottom);
         ini.WriteBool('Comp' + IntToStr(i), 'Marcado', Hoja.Comps[i].Marcado);
         ini.WriteString('Comp' + IntToStr(i), 'Items', Hoja.Comps[i].Items);
+        ini.WriteBool('Comp' + IntToStr(i), 'Visible', Hoja.Comps[i].Visible);
+        ini.WriteBool('Comp' + IntToStr(i), 'Enabled', Hoja.Comps[i].Enabled);
+        ini.WriteString('Comp' + IntToStr(i), 'Hint', Hoja.Comps[i].Hint);
+        ini.WriteInteger('Comp' + IntToStr(i), 'TabOrder', Hoja.Comps[i].TabOrder);
+        ini.WriteInteger('Comp' + IntToStr(i), 'Color', Integer(Hoja.Comps[i].Color));
       end;
     end;
   finally
