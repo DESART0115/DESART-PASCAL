@@ -3306,7 +3306,10 @@ begin
       '== Barra superior ==' + LineEnding +
       'Ayuda: abre esta ventana (F1).' + LineEnding +
       'Ejecutar (F9): compila si hace falta y ejecuta el archivo activo.' + LineEnding +
-      'Compilar (Ctrl+F9): compila el archivo activo con el constructor seleccionado.' + LineEnding +
+      'Depuracion (F9 con breakpoints): compila con -gl -g y ejecuta bajo gdb.' + LineEnding +
+    'F9: continuar bajo el depurador. F7: entrar. F8: saltar. Ctrl+F2: detener.' + LineEnding +
+    'Al parar se muestran las variables locales de la rutina y la pila.' + LineEnding +
+    'Compilar (Ctrl+F9): compila el archivo activo con el constructor seleccionado.' + LineEnding +
       'Detener: termina el proceso en ejecución.' + LineEnding +
       'Sesión: guarda/carga la disposición y estado de trabajo.' + LineEnding +
       'Constructor: selecciona el modo de compilación.' + LineEnding +
