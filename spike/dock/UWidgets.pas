@@ -190,6 +190,7 @@ type
     function AgregarComponente(const Tipo, Nombre, Caption: string; const R: TRect): Integer;
     procedure EliminarComponente(Index: Integer);
     procedure EliminarSeleccionado;
+    function DuplicarSeleccionado: Integer;
     property Titulo: string read FTitulo write FTitulo;
     property Pista: string read FPista write FPista;
     property FormRect: TRect read FFormRect write FFormRect;
@@ -805,6 +806,26 @@ end;
 procedure THojaDiseno.EliminarSeleccionado;
 begin
   if FSelComp >= 0 then EliminarComponente(FSelComp);
+end;
+
+function THojaDiseno.DuplicarSeleccionado: Integer;
+var
+  c: TDesComp;
+  nombre: string;
+begin
+  Result := -1;
+  if (FSelComp < 0) or (FSelComp >= FCompCount) then Exit;
+  c := FComps[FSelComp];
+  nombre := c.Tipo + IntToStr(FCompCount + 1);
+  c.Nombre := nombre;
+  c.R := Rect(c.R.Left + 8, c.R.Top + 8, c.R.Right + 8, c.R.Bottom + 8);
+  Result := AgregarComponente(c.Tipo, c.Nombre, c.Caption, c.R);
+  FComps[Result].Texto := c.Texto;
+  FComps[Result].Marcado := c.Marcado;
+  FComps[Result].Items := c.Items;
+  FSelComp := Result;
+  Invalidate;
+  if Assigned(FOnSelChange) then FOnSelChange(Self);
 end;
 
 function THojaDiseno.FormRectPantalla(out fr: TRect; out scale: Double): Boolean;

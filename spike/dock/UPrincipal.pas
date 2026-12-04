@@ -1001,6 +1001,9 @@ begin
   MenuItem(m, '&Pegar', 65, 'Ctrl+V');
   Separador(m);
   MenuItem(m, 'Seleccionar &todo', 66, 'Ctrl+E');
+  Separador(m);
+  MenuItem(m, 'Duplicar componente', 67, 'Ctrl+D');
+  MenuItem(m, 'Eliminar componente', 68);
 
   m := MenuRaiz('&Ver');
   MenuItem(m, '&Codigo', mCodigo, 'Ctrl+F12');
@@ -1097,6 +1100,8 @@ begin
     mEditorTemas: Accion('Editor de temas');
     mGenForm: GenerarCodigoFormulario;
     mDocs: Accion('Documentacion');
+    67: if (FDoc = 1) and (FHoja <> nil) then begin FHoja.DuplicarSeleccionado; DoHojaSelChange(nil); end;
+    68: if (FDoc = 1) and (FHoja <> nil) then begin FHoja.EliminarSeleccionado; DoHojaSelChange(nil); end;
   else
     if (t >= 61) and (t <= 66) then
       Accion(it.Caption);
