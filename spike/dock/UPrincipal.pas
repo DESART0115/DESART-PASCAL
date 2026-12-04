@@ -2800,8 +2800,9 @@ begin
       if r = mrCancel then Exit;
       if r = mrYes then GuardarTodos;
     end;
-    while FDocumentos.Count > 0 do
-      CerrarDocumento(FDocumentos.Count - 1);
+    FEditor := nil;
+    FHoja := nil;
+    FActivo := -1;     while FDocumentos.Count > 0 do       FDocumentos.Delete(FDocumentos.Count - 1);     RefrescarPestanasArchivos;
   end;
   FProyectoArchivo := '';
   FProyectoArchivo := Ruta;
@@ -2913,8 +2914,9 @@ begin
         if r = mrCancel then Exit;
         if r = mrYes then GuardarTodos;
       end;
-      while FDocumentos.Count > 0 do
-        CerrarDocumento(FDocumentos.Count - 1);
+      FEditor := nil;
+      FHoja := nil;
+      FActivo := -1;       while FDocumentos.Count > 0 do         FDocumentos.Delete(FDocumentos.Count - 1);       RefrescarPestanasArchivos;
     end;
     FProyectoArchivo := '';
 
