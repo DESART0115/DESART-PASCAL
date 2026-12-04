@@ -126,6 +126,7 @@ type
     FPropEdt: array[0..1] of TEdit;
     FPropLblTexto: TLabel;
     FPropEdtTexto: TEdit;
+    FPropBtnItems: TBotonTema;
     FPropChkMarcado: TCheckBox;
     FPropSpin: array[2..5] of TSpinEdit;
     FEditor: TSynEdit;
@@ -189,6 +190,7 @@ type
     procedure DoHojaRectChange(Sender: TObject);
     procedure DoHojaSelChange(Sender: TObject);
     procedure DoPropChange(Sender: TObject);
+    procedure DoEditarItems(Sender: TObject);
     procedure DoCentradoChange(Sender: TObject);
     procedure DoZoomChange(Sender: TObject);
     procedure ColocPaint(Sender: TObject);
@@ -679,6 +681,7 @@ begin
   FPropSpin[5] := TSpinEdit.Create(Self); FPropSpin[5].Parent := FBarraSub; FPropSpin[5].MinValue := 0; FPropSpin[5].MaxValue := 9999; FPropSpin[5].Value := 300; FPropSpin[5].OnKeyDown := DoSpinEnter; FPropSpin[5].OnChange := DoPropChange;
   FPropLblTexto := TLabel.Create(Self); FPropLblTexto.Parent := FBarraSub; FPropLblTexto.Caption := 'Texto';
   FPropEdtTexto := TEdit.Create(Self); FPropEdtTexto.Parent := FBarraSub; FPropEdtTexto.Text := ''; FPropEdtTexto.OnChange := DoPropChange;
+  FPropBtnItems := TBotonTema.Create(Self); FPropBtnItems.Parent := FBarraSub; FPropBtnItems.Caption := '...'; FPropBtnItems.OnClick := DoEditarItems; FPropBtnItems.Hint := 'Editar items'; FPropBtnItems.ShowHint := True;
   FPropChkMarcado := TCheckBox.Create(Self); FPropChkMarcado.Parent := FBarraSub; FPropChkMarcado.Caption := 'Marcado'; FPropChkMarcado.OnClick := DoPropChange;
   FChkFormCentrado := TCheckBox.Create(Self); FChkFormCentrado.Parent := FBarraDoc; FChkFormCentrado.Caption := 'Centrado'; FChkFormCentrado.Checked := True; FChkFormCentrado.OnClick := DoCentradoChange;
 
@@ -1578,8 +1581,9 @@ begin
   FPropLbl[5].SetBounds(610, 7, 28, 18);
   FPropSpin[5].SetBounds(640, 3, 52, 24);
   if FPropLblTexto <> nil then FPropLblTexto.SetBounds(700, 7, 34, 18);
-  if FPropEdtTexto <> nil then FPropEdtTexto.SetBounds(736, 4, 120, 22);
-  if FPropChkMarcado <> nil then FPropChkMarcado.SetBounds(864, 6, 70, 18);
+  if FPropEdtTexto <> nil then FPropEdtTexto.SetBounds(736, 4, 110, 22);
+  if FPropBtnItems <> nil then FPropBtnItems.SetBounds(848, 4, 26, 22);
+  if FPropChkMarcado <> nil then FPropChkMarcado.SetBounds(880, 6, 70, 18);
   if FChkFormCentrado <> nil then FChkFormCentrado.SetBounds(310, 5, 80, 20);
 
   FBtnsSub[0].SetBounds(FCentro.Width - 8 - 26 - 26, 2, 26, AH_DOC - 4);
@@ -1927,6 +1931,7 @@ begin
   if FPropLblTexto <> nil then FPropLblTexto.Visible := Index = 1;
   if FPropEdtTexto <> nil then FPropEdtTexto.Visible := Index = 1;
   if FPropChkMarcado <> nil then FPropChkMarcado.Visible := Index = 1;
+  if FPropBtnItems <> nil then FPropBtnItems.Visible := Index = 1;
   if FChkFormCentrado <> nil then FChkFormCentrado.Visible := Index = 1;
 
   d := DocumentoActual;
@@ -5352,6 +5357,69 @@ begin
   if FPropSpin[2] <> nil then begin FPropSpin[2].OnChange := DoPropChange; FPropSpin[3].OnChange := DoPropChange; FPropSpin[4].OnChange := DoPropChange; FPropSpin[5].OnChange := DoPropChange; end;
   ActualizarNavegacion;
   FCtxLbl.Visible := (FDoc = 1) and (FHoja <> nil) and (FHoja.SelComp < 0);
+end;
+
+procedure TFormPrincipal.DoEditarItems(Sender: TObject);
+var
+  f: TForm;
+  memo: TMemo;
+  bOk, bCancel: TBotonTema;
+  c: TDesComp;
+  i: Integer;
+  s: string;
+  sl: TStringList;
+begin
+  if (FHoja = nil) or (FHoja.SelComp < 0) then Exit;
+  c := FHoja.Comps[FHoja.SelComp];
+  f := TForm.CreateNew(Self);
+  sl := TStringList.Create;
+  try
+    f.Caption := 'Editar items - ' + c.Nombre;
+    f.BorderStyle := bsDialog;
+    f.SetBounds(0, 0, 420, 360);
+    f.Position := poOwnerFormCenter;
+    f.Color := TemaActual.Panel;
+    f.Font.Name := 'Segoe UI';
+    f.Font.Size := 9;
+
+    memo := TMemo.Create(f);
+    memo.Parent := f;
+    memo.SetBounds(12, 12, 384, 260);
+    memo.Font.Name := 'Consolas';
+    memo.Font.Size := 9;
+    memo.ScrollBars := ssVertical;
+    memo.Color := TemaActual.PanelAlt;
+    memo.Font.Color := TemaActual.Texto;
+
+    s := c.Items;
+    if Pos('|', s) > 0 then
+    begin
+      sl.Delimiter := '|';
+      sl.StrictDelimiter := True;
+      sl.DelimitedText := s;
+      memo.Lines.Assign(sl);
+    end
+    else
+      memo.Lines.Text := s;
+
+    bOk := TBotonTema.Create(f); bOk.Parent := f; bOk.Caption := 'Aceptar'; bOk.SetBounds(206, 286, 90, 30); bOk.OnClick := DoModalOk; bOk.Destacado := True; bOk.Tag := 1;
+    bCancel := TBotonTema.Create(f); bCancel.Parent := f; bCancel.Caption := 'Cancelar'; bCancel.SetBounds(306, 286, 90, 30); bCancel.OnClick := DoModalOk; bCancel.Tag := 2;
+    if f.ShowModal = mrOk then
+    begin
+      sl.Clear;
+      for i := 0 to memo.Lines.Count - 1 do
+        sl.Add(memo.Lines[i]);
+      c.Items := StringReplace(memo.Lines.Text, sLineBreak, '|', [rfReplaceAll]);
+      while (Length(c.Items) > 0) and (c.Items[Length(c.Items)] = '|') do
+        Delete(c.Items, Length(c.Items), 1);
+      FHoja.Comps[FHoja.SelComp] := c;
+      if FPropEdtTexto <> nil then FPropEdtTexto.Text := c.Items;
+      FHoja.Invalidate;
+    end;
+  finally
+    sl.Free;
+    f.Free;
+  end;
 end;
 
 procedure TFormPrincipal.DoPropChange(Sender: TObject);
