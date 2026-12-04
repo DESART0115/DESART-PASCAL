@@ -50,7 +50,7 @@ type
   private
     FBarra, FPaleta, FContexto: TPanel;
     FPaletaTabs: TPestanas;
-    FCompBtns: array[0..7] of TSpeedButton;
+    FCompBtns: array[0..11] of TSpeedButton;
     FTitulo, FCtxLbl: TLabel;
     FBtAyuda, FBtEjecutar, FBtCompilar, FBtDetener, FBtExportar: TSpeedButton;
     FDesTema, FDesModo, FDesSesion, FDesComp: TDesplegable;
@@ -581,10 +581,12 @@ begin
 
   FPaletaTabs := TPestanas.Create(Self);
   FPaletaTabs.Parent := FPaleta;
-  FPaletaTabs.Paginas.Add('Estindar');
-  FPaletaTabs.Paginas.Add('Adicional');
-  FPaletaTabs.Paginas.Add('Datos');
-  FPaletaTabs.Paginas.Add('Diilogos');
+  FPaletaTabs.Paginas.Add('Standard');
+  FPaletaTabs.Paginas.Add('Additional');
+  FPaletaTabs.Paginas.Add('Common Controls');
+  FPaletaTabs.Paginas.Add('Dialogs');
+  FPaletaTabs.Paginas.Add('Menus');
+  FPaletaTabs.Paginas.Add('System');
   FPaletaTabs.OnCambio := DoPaletaTab;
 
   FCompBtns[0] := TSpeedButton.Create(Self); FCompBtns[0].Parent := FPaleta; FCompBtns[0].OnClick := DoPaleta;
@@ -595,6 +597,10 @@ begin
   FCompBtns[5] := TSpeedButton.Create(Self); FCompBtns[5].Parent := FPaleta; FCompBtns[5].OnClick := DoPaleta;
   FCompBtns[6] := TSpeedButton.Create(Self); FCompBtns[6].Parent := FPaleta; FCompBtns[6].OnClick := DoPaleta;
   FCompBtns[7] := TSpeedButton.Create(Self); FCompBtns[7].Parent := FPaleta; FCompBtns[7].OnClick := DoPaleta;
+  FCompBtns[8] := TSpeedButton.Create(Self); FCompBtns[8].Parent := FPaleta; FCompBtns[8].OnClick := DoPaleta;
+  FCompBtns[9] := TSpeedButton.Create(Self); FCompBtns[9].Parent := FPaleta; FCompBtns[9].OnClick := DoPaleta;
+  FCompBtns[10] := TSpeedButton.Create(Self); FCompBtns[10].Parent := FPaleta; FCompBtns[10].OnClick := DoPaleta;
+  FCompBtns[11] := TSpeedButton.Create(Self); FCompBtns[11].Parent := FPaleta; FCompBtns[11].OnClick := DoPaleta;
   DoPaletaTab(nil);
 
   { fila contextual (segunda del panel superior) }
@@ -1337,7 +1343,7 @@ begin
   FBtGuardarSesion.Font.Color := TemaActual.Texto; FBtGuardarSesion.Invalidate;
   if FBtAyuda <> nil then begin FBtAyuda.Font.Color := TemaActual.Texto; FBtAyuda.Invalidate; end;
   if FBtExportar <> nil then begin FBtExportar.Font.Color := TemaActual.Texto; FBtExportar.Invalidate; end;
-  for i := 0 to 7 do
+  for i := 0 to 11 do
   begin
     FCompBtns[i].Flat := True;
     FCompBtns[i].Font.Color := TemaActual.Texto;
@@ -1473,7 +1479,7 @@ begin
   FPaleta.SetBounds(0, AH, w, PAL);
   FPaletaTabs.SetBounds(0, 0, w, 28);
   px := 2;
-  for i := 0 to 7 do
+  for i := 0 to 11 do
   begin
     FCompBtns[i].SetBounds(px, 30, 28, 28);
     Inc(px, 28);
@@ -2273,18 +2279,77 @@ begin
   else if Sender is TBotonTema then s := TBotonTema(Sender).Caption;
   if s = '' then Exit;
   tipo := '';
-  if s = 'Etiqueta' then tipo := 'Label'
-  else if s = 'Botn' then tipo := 'Button'
-  else if s = 'Campo' then tipo := 'Edit'
-  else if s = 'Lista' then tipo := 'ListBox'
+  { Standard }
+  if s = 'Label' then tipo := 'Label'
+  else if s = 'Edit' then tipo := 'Edit'
+  else if s = 'Memo' then tipo := 'Memo'
+  else if s = 'Button' then tipo := 'Button'
+  else if s = 'CheckBox' then tipo := 'CheckBox'
+  else if s = 'RadioButton' then tipo := 'RadioButton'
+  else if s = 'ListBox' then tipo := 'ListBox'
+  else if s = 'ComboBox' then tipo := 'ComboBox'
+  else if s = 'ScrollBar' then tipo := 'ScrollBar'
+  else if s = 'GroupBox' then tipo := 'GroupBox'
+  else if s = 'RadioGroup' then tipo := 'RadioGroup'
+  else if s = 'CheckGroup' then tipo := 'CheckGroup'
   else if s = 'Panel' then tipo := 'Panel'
-  else if s = 'Imagen' then tipo := 'Image'
-  else if s = 'Check' then tipo := 'CheckBox'
-  else if s = 'Radio' then tipo := 'RadioButton'
-  else if s = 'Combo' then tipo := 'ComboBox'
-  else if s = 'Calendario' then tipo := 'Calendar'
+  else if s = 'Frame' then tipo := 'Frame'
+  { Additional }
+  else if s = 'BitBtn' then tipo := 'Button'
+  else if s = 'SpeedButton' then tipo := 'Button'
+  else if s = 'StaticText' then tipo := 'Label'
+  else if s = 'Image' then tipo := 'Image'
+  else if s = 'Shape' then tipo := 'Shape'
   else if s = 'Bevel' then tipo := 'Bevel'
-  else if s = 'Memo' then tipo := 'Memo';
+  else if s = 'PaintBox' then tipo := 'Image'
+  else if s = 'Notebook' then tipo := 'Tabs'
+  else if s = 'LabeledEdit' then tipo := 'Edit'
+  else if s = 'Splitter' then tipo := 'Splitter'
+  else if s = 'TrayIcon' then tipo := 'TrayIcon'
+  else if s = 'TrackBar' then tipo := 'TrackBar'
+  else if s = 'ProgressBar' then tipo := 'Progress'
+  else if s = 'SpinEdit' then tipo := 'Spin'
+  else if s = 'FloatSpinEdit' then tipo := 'Spin'
+  { Common controls }
+  else if s = 'PageControl' then tipo := 'Tabs'
+  else if s = 'TabControl' then tipo := 'Tabs'
+  else if s = 'TreeView' then tipo := 'TreeView'
+  else if s = 'ListView' then tipo := 'ListView'
+  else if s = 'StatusBar' then tipo := 'StatusBar'
+  else if s = 'ToolBar' then tipo := 'ToolBar'
+  else if s = 'CoolBar' then tipo := 'ToolBar'
+  else if s = 'UpDown' then tipo := 'Spin'
+  else if s = 'HeaderControl' then tipo := 'ListView'
+  else if s = 'Calendar' then tipo := 'Calendar'
+  { Dialogs / misc }
+  else if s = 'OpenDialog' then tipo := 'OpenDialog'
+  else if s = 'SaveDialog' then tipo := 'SaveDialog'
+  else if s = 'SelectDirectoryDialog' then tipo := 'SelectDirDialog'
+  else if s = 'ColorDialog' then tipo := 'ColorDialog'
+  else if s = 'FontDialog' then tipo := 'FontDialog'
+  else if s = 'FindDialog' then tipo := 'FindDialog'
+  else if s = 'ReplaceDialog' then tipo := 'ReplaceDialog'
+  else if s = 'OpenPictureDialog' then tipo := 'OpenDialog'
+  else if s = 'SavePictureDialog' then tipo := 'SaveDialog'
+  else if s = 'Timer' then tipo := 'Timer'
+  else if s = 'IdleTimer' then tipo := 'Timer'
+  else if s = 'ActionList' then tipo := 'ActionList'
+  else if s = 'MainMenu' then tipo := 'MainMenu'
+  else if s = 'PopupMenu' then tipo := 'PopupMenu'
+  else if s = 'ValueListEditor' then tipo := 'ValueListEditor'
+  else if s = 'StringGrid' then tipo := 'StringGrid'
+  else if s = 'DrawGrid' then tipo := 'StringGrid'
+  else if s = 'PairSplitter' then tipo := 'Panel'
+  else if s = 'ColorBox' then tipo := 'ComboBox'
+  else if s = 'ColorListBox' then tipo := 'ListBox'
+  else if s = 'MaskEdit' then tipo := 'Edit'
+  else if s = 'ToggleBox' then tipo := 'Button'
+  else if s = 'ScrollBox' then tipo := 'Panel'
+  else if s = 'ApplicationProperties' then tipo := 'ApplicationProperties'
+  else if s = 'TaskDialog' then tipo := 'TaskDialog'
+  else
+    tipo := s; { componente LCL conocido: placeholder generico }
+
   if (tipo <> '') and (FHoja <> nil) then
   begin
     MostrarDocumento(1);
@@ -2332,43 +2397,79 @@ begin
 end;
 
 procedure TFormPrincipal.DoPaletaTab(Sender: TObject);
+var
+  k: Integer;
   procedure S(i: Integer; const Simbolo, Pista: string; C: TColor);
   begin
     PonerGlyph(FCompBtns[i], Simbolo, Pista, C);
   end;
-begin
-  case FPaletaTabs.Indice of
-    0:
-      begin
-        S(0,'A','Etiqueta',$FFB070); S(1,'P','Panel',$C0C0C0);
-        S(2,'E','Campo',$80D080);    S(3,'Cb','Combo',$D0B070);
-        S(4,'L','Lista',$D0A070);    S(5,'K','Check',$A0D070);
-        S(6,'R','Radio',$70C0D0);    S(7,'Bv','Bevel',$B0B0B0);
-      end;
-    1:
-      begin
-        S(0,'Ca','Calendario',$A0D0FF); S(1,'B','Botn',$70B0FF);
-        S(2,'M','Memo',$B0A0D0);        S(3,'G','Group',$A0C0A0);
-        S(4,'T','Tabs',$C0A070);        S(5,'I','Imagen',$D080B0);
-        S(6,'Pr','Progress',$70C070);   S(7,'Sp','Spin',$90C0C0);
-      end;
-    2:
-      begin
-        S(0,'Gr','Grid',$A0A0D0);    S(1,'Tr','Tree',$80B080);
-        S(2,'Lv','ListView',$B090B0);S(3,'Sr','Source',$D0A0A0);
-        S(4,'Qr','Query',$A0B0D0);   S(5,'Tb','Table',$B0C090);
-        S(6,'De','DBEdit',$90C0B0);  S(7,'Dn','DBNav',$C0B090);
-      end;
-  else
+  procedure Limpiar(desde: Integer);
+  var j: Integer;
+  begin
+    for j := desde to 11 do
     begin
-      S(0,'Op','Abrir',$A0C0FF);   S(1,'Sv','Guardar',$A0FFA0);
-        S(2,'Cl','Color',$FFA0A0);   S(3,'Fn','Fuente',$FFD0A0);
-        S(4,'Fd','Buscar',$D0D0A0);  S(5,'Dr','Carpeta',$C0D0FF);
-        S(6,'Pr','Imprimir',$D0C0D0);S(7,'Ms','Mensaje',$FFC0C0);
+      FCompBtns[j].Glyph.Clear;
+      FCompBtns[j].Caption := '';
+      FCompBtns[j].Hint := '';
+      FCompBtns[j].ShowHint := False;
+      FCompBtns[j].Enabled := False;
     end;
   end;
+begin
+  for k := 0 to 11 do begin FCompBtns[k].Enabled := True; FCompBtns[k].ShowHint := True; end;
+  case FPaletaTabs.Indice of
+    0: begin { Standard }
+      S(0,'Mn','MainMenu',$D0D0D0);  S(1,'Pm','PopupMenu',$D0D0D0);
+      S(2,'Bt','Button',$70B0FF);     S(3,'Lb','Label',$FFB070);
+      S(4,'Ed','Edit',$80D080);        S(5,'Me','Memo',$B0A0D0);
+      S(6,'Tg','ToggleBox',$A0C0FF);  S(7,'Ck','CheckBox',$A0D070);
+      S(8,'Rb','RadioButton',$70C0D0); S(9,'Ls','ListBox',$D0A070);
+      S(10,'Cb','ComboBox',$D0B070);   S(11,'Sb','ScrollBar',$C0C0C0);
+    end;
+    1: begin { Additional }
+      S(0,'Bb','BitBtn',$70B0FF);      S(1,'Sp','SpeedButton',$90B0D0);
+      S(2,'St','StaticText',$FFB070);  S(3,'Im','Image',$D080B0);
+      S(4,'Sh','Shape',$E0C0A0);       S(5,'Bv','Bevel',$B0B0B0);
+      S(6,'Pb','PaintBox',$D0D0A0);    S(7,'Nb','Notebook',$C0A070);
+      S(8,'Le','LabeledEdit',$80D080); S(9,'Sl','Splitter',$B0B0B0);
+      S(10,'Ty','TrayIcon',$C0D0FF);   S(11,'Pn','Panel',$C0C0C0);
+    end;
+    2: begin { Common Controls }
+      S(0,'Pc','PageControl',$C0A070); S(1,'Pr','ProgressBar',$70C070);
+      S(2,'Tk','TrackBar',$A0D0A0);    S(3,'Tv','TreeView',$80B080);
+      S(4,'Lv','ListView',$B090B0);    S(5,'Sb','StatusBar',$D0D0D0);
+      S(6,'Tb','ToolBar',$C0C8D0);     S(7,'Cb','CoolBar',$C0C8D0);
+      S(8,'Ud','UpDown',$90C0C0);      S(9,'Hc','HeaderControl',$B0C0D0);
+      S(10,'Tc','TabControl',$C0A070); S(11,'Cl','Calendar',$A0D0FF);
+    end;
+    3: begin { Dialogs }
+      S(0,'Od','OpenDialog',$A0C0FF);  S(1,'Sd','SaveDialog',$A0FFA0);
+      S(2,'Dd','SelectDirectoryDialog',$C0D0FF); S(3,'Cd','ColorDialog',$FFA0A0);
+      S(4,'Fd','FontDialog',$FFD0A0);  S(5,'Fi','FindDialog',$D0D0A0);
+      S(6,'Rd','ReplaceDialog',$D0D0A0); S(7,'Op','OpenPictureDialog',$A0C0FF);
+      S(8,'Sp','SavePictureDialog',$A0FFA0); S(9,'Td','TaskDialog',$FFC0C0);
+      Limpiar(10);
+    end;
+    4: begin { Menus / containers }
+      S(0,'Gb','GroupBox',$A0C0A0);    S(1,'Rg','RadioGroup',$90C0B0);
+      S(2,'Cg','CheckGroup',$A0D0A0);  S(3,'Sx','ScrollBox',$D0D0D0);
+      S(4,'Fr','Frame',$D8D0C0);       S(5,'Al','ActionList',$D0D0D0);
+      S(6,'Tm','Timer',$FFE0A0);       S(7,'It','IdleTimer',$FFE0A0);
+      S(8,'Ap','ApplicationProperties',$E0E0E0); S(9,'Vl','ValueListEditor',$D0C0E0);
+      Limpiar(10);
+    end;
+    5: begin { System / Data / Misc }
+      S(0,'Sg','StringGrid',$A0A0D0);  S(1,'Dg','DrawGrid',$A0A0D0);
+      S(2,'Ps','PairSplitter',$C0C0C0);S(3,'Cx','ColorBox',$FFA0A0);
+      S(4,'Cl','ColorListBox',$FFA0A0);S(5,'Mk','MaskEdit',$80D080);
+      S(6,'Se','SpinEdit',$90C0C0);    S(7,'Fs','FloatSpinEdit',$90C0C0);
+      S(8,'Ts','ToggleBox',$A0C0FF);   S(9,'Ce','ComboBoxEx',$D0B070);
+      Limpiar(10);
+    end;
+  else
+    Limpiar(0);
+  end;
 end;
-
 procedure TFormPrincipal.ActualizarUnidad;
 var
   d: TDocumento;
