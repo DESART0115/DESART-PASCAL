@@ -514,6 +514,7 @@ begin
   FTitulo.SetBounds(14, 9, 90, 20);
 
   FBtAyuda := NuevoSpeed(FBarra, '?', 'Ayuda (F1)', 'Segoe UI', 10);
+  FBtAyuda.Left := 9999;
   FBtAyuda.OnClick := DoAyuda;
   FBtEjecutar := NuevoSpeed(FBarra, '>', 'Ejecutar (F9)', 'Segoe UI', 10);
   FBtCompilar := NuevoSpeed(FBarra, 'C', 'Compilar (Ctrl+F9)', 'Segoe UI', 10);
