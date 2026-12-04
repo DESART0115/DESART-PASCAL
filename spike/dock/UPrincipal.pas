@@ -1695,6 +1695,17 @@ begin
 
   FEstado.SetBounds(0, FCentro.Height - EST, FCentro.Width, EST);
   FEstado.BringToFront;
+  if FGIzq <> nil then FGIzq.BringToFront;
+  if FGIzqMid <> nil then FGIzqMid.BringToFront;
+  if FGDEr <> nil then FGDEr.BringToFront;
+  if FGDerMid <> nil then FGDerMid.BringToFront;
+  if FGAbajo <> nil then FGAbajo.BringToFront;
+  if FGAbW1 <> nil then FGAbW1.BringToFront;
+  if FGAbW2 <> nil then FGAbW2.BringToFront;
+  if FGSepIzq1 <> nil then FGSepIzq1.BringToFront;
+  if FGSepIzq2 <> nil then FGSepIzq2.BringToFront;
+  if FGSepDer1 <> nil then FGSepDer1.BringToFront;
+  if FGSepDer2 <> nil then FGSepDer2.BringToFront;
   FArea.SetBounds(0, AH_TOP, FCentro.Width, FCentro.Height - AH_TOP - ctx - EST);
   FBarraDer.SetBounds(FArea.Width - 30, 0, 30, FArea.Height);
   FBtnsDer[0].SetBounds(2, 4, 26, 24);
