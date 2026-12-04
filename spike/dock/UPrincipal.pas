@@ -80,6 +80,7 @@ type
     FPasoAuto: Boolean;
     FPasoIntentos: Integer;
     FUltimoFueBreakpoint: Boolean;
+    FSenalPendiente: Boolean;
     FUltimaUbicacion: string;
     FMapaLineas: TStringList;
     FLineaDebug: Integer;
@@ -2512,7 +2513,7 @@ end;
 function VariablesDeRutina(Fuente: TStrings; Linea: Integer): TStringList;
 var
   i, inicio, cuerpo, p, q: Integer;
-  lt, s, decl: string;
+  lt, s, decl, hdr: string;
   tmp: TStringList;
 
   procedure AgregarDecl(const D: string);
@@ -2562,6 +2563,11 @@ begin
     end;
     if inicio > 0 then
     begin
+      hdr := LowerCase(Trim(Fuente[inicio - 1]));
+      if Pos('function ', hdr) = 1 then
+        if Result.IndexOf('Result') < 0 then Result.Add('Result');
+      if (Pos('.', hdr) > 0) or (Pos('constructor ', hdr) = 1) or (Pos('destructor ', hdr) = 1) then
+        if Result.IndexOf('Self') < 0 then Result.Add('Self');
       cuerpo := 0;
       for i := inicio to Fuente.Count do
       begin
@@ -2718,6 +2724,12 @@ begin
     begin
       if (Pos('exited normally', linea) > 0) or (Pos('exited with code', linea) > 0) then
         FDebugFin := True;
+      if Pos('received signal', linea) > 0 then
+      begin
+        FSenalPendiente := True;
+        EscribirConsola('[DEPURADOR] Senal: ' + Trim(linea));
+        if FEstado <> nil then FEstado.Poner(4, 'Detalles: senal del depurador');
+      end;
       esParada := Pos('hit Breakpoint', linea) > 0;
       hit := LineaDeParada(linea);
       if (hit > 0) or ((Copy(TrimLeft(linea), 1, 2) = '0x') and (Pos(' in ', linea) > 0)) then
@@ -2735,9 +2747,10 @@ begin
         end;
         if FEstado <> nil then
           FEstado.Poner(4, 'Detalles: parada en linea ' + IntToStr(hit));
-        if esParada then
+        if esParada or FSenalPendiente then
         begin
-          FUltimoFueBreakpoint := True;
+          FSenalPendiente := False;
+          FUltimoFueBreakpoint := esParada;
           MostrarLocales(hit);
         end;
       end;
@@ -3008,6 +3021,7 @@ begin
   FDepurando := True;
   FDebugFin := False;
   FPasoAuto := False;
+  FSenalPendiente := False;
   Result := True;
 end;
 
@@ -3265,6 +3279,7 @@ begin
   begin
     FDepurando := False;
     FPasoAuto := False;
+    FSenalPendiente := False;
     FreeAndNil(FDepurador);
     EscribirConsola('Depuración finalizada.');
     if FEstado <> nil then FEstado.Poner(4, 'Detalles: depuración finalizada');
@@ -3976,6 +3991,7 @@ begin
     FreeAndNil(FDepurador);
     FDepurando := False;
     FPasoAuto := False;
+    FSenalPendiente := False;
     EscribirConsola('Depuración detenida.');
     if FEstado <> nil then FEstado.Poner(4, 'Detalles: depuración detenida');
     Exit;
