@@ -74,6 +74,7 @@ type
     FCompilado: Boolean;
     FModoBuild: Integer;
   FDepurar: Boolean;
+    FDepurando: Boolean;
     FMapaLineas: TStringList;
     FLineaDebug: Integer;
     FArchivo: string;
@@ -207,7 +208,7 @@ type
     function  TraducirError(const S: string): string;
     function  EjecutarProceso(const Exe: string; const Args: array of string;
       out Salida: string; out Codigo: Integer): Boolean;
-    function  EjecutarDepurador: Boolean;
+    function  IniciarDepurador: Boolean;
     function  LineaDeBreak(const Salida: string): Integer;
     function  InstrumentarFuente(const Src: string; Doc: TDocumento): string;
     function  CompilarProyecto: Boolean;
@@ -2474,15 +2475,34 @@ end;
 
 procedure TFormPrincipal.ProcesarSalidaTexto(const S: string);
 var
-  p: Integer;
+  p, hit: Integer;
   linea: string;
+  marca: string;
 begin
+  marca := '[DESART] breakpoint linea ';
   FMensajesBuf := FMensajesBuf + S;
   repeat
     p := Pos(#10, FMensajesBuf);
     if p = 0 then Break;
     linea := Copy(FMensajesBuf, 1, p - 1);
     Delete(FMensajesBuf, 1, p);
+    if Copy(linea, 1, Length(marca)) = marca then
+    begin
+      hit := StrToIntDef(Copy(linea, Length(marca) + 1, MaxInt), 0);
+      if hit > 0 then
+      begin
+        FLineaDebug := hit;
+        if FEditor <> nil then
+        begin
+          FEditor.CaretY := hit;
+          FEditor.CaretX := 1;
+          FEditor.EnsureCursorPosVisible;
+          FEditor.Invalidate;
+        end;
+        if FEstado <> nil then
+          FEstado.Poner(4, 'Detalles: breakpoint linea ' + IntToStr(hit));
+      end;
+    end;
     AgregarMensaje(linea);
   until False;
 end;
@@ -2665,16 +2685,12 @@ begin
   end;
 end;
 
-function TFormPrincipal.EjecutarDepurador: Boolean;
+function TFormPrincipal.IniciarDepurador: Boolean;
 var
   gdb, exeGdb, src, rutaScript: string;
   script: TStringList;
-  salida: string;
-  exitcode: Integer;
-  ok: Boolean;
-  hit, lineaOrig, lineaMap, idx: Integer;
-  args: array[0..2] of string;
-  i, j: Integer;
+  lineaOrig, lineaMap, idx: Integer;
+  i: Integer;
 begin
   Result := False;
   gdb := RutaGDB;
@@ -2688,6 +2704,7 @@ begin
   script := TStringList.Create;
   try
     script.Add('set pagination off');
+    script.Add('set confirm off');
     script.Add('file ' + exeGdb);
     if (DocumentoActual <> nil) and (DocumentoActual.Breakpoints <> nil) then
     begin
@@ -2703,57 +2720,40 @@ begin
             if idx >= 0 then lineaMap := PtrInt(FMapaLineas.Objects[idx]);
           end;
           script.Add('break ' + src + ':' + IntToStr(lineaMap));
+          script.Add('commands');
+          script.Add('  silent');
+          script.Add('  printf "[DESART] breakpoint linea ' + IntToStr(lineaOrig) + '\n"');
+          script.Add('  info locals');
+          script.Add('  info args');
+          script.Add('  bt 3');
+          script.Add('  continue');
+          script.Add('end');
         end;
       end;
     end;
     script.Add('run');
-    script.Add('info locals');
-    script.Add('info args');
-    script.Add('bt');
     script.Add('quit');
     rutaScript := FDirProyecto + 'depurador.gdb';
     script.SaveToFile(rutaScript);
-    args[0] := '-batch';
-    args[1] := '-x';
-    args[2] := rutaScript;
-    ok := EjecutarProceso(gdb, args, salida, exitcode);
-    if salida <> '' then EscribirConsola(salida);
-    hit := LineaDeBreak(salida);
-    if hit > 0 then
-    begin
-      lineaOrig := hit;
-      if FMapaLineas <> nil then
+    FProc := TProcess.Create(nil);
+    FProc.Executable := gdb;
+    FProc.CurrentDirectory := FDirProyecto;
+    FProc.Parameters.Add('-batch');
+    FProc.Parameters.Add('-x');
+    FProc.Parameters.Add(rutaScript);
+    FProc.Options := [poUsePipes, poNoConsole];
+    FSalidaUltima := '';
+    try
+      FProc.Execute;
+      FDepurando := True;
+      Result := True;
+    except
+      on E: Exception do
       begin
-        for j := 0 to FMapaLineas.Count - 1 do
-          if PtrInt(FMapaLineas.Objects[j]) = hit then
-          begin
-            lineaOrig := StrToIntDef(FMapaLineas[j], hit);
-            Break;
-          end;
+        EscribirConsola('No se pudo iniciar el depurador: ' + E.Message);
+        FreeAndNil(FProc);
       end;
-      hit := lineaOrig;
     end;
-    if ok and (exitcode = 0) then
-    begin
-      if hit > 0 then
-      begin
-        FLineaDebug := hit;
-        if FEditor <> nil then
-        begin
-          FEditor.CaretY := hit;
-          FEditor.CaretX := 1;
-          FEditor.EnsureCursorPosVisible;
-          FEditor.Invalidate;
-        end;
-        EscribirConsola('Breakpoint alcanzado en la linea ' + IntToStr(hit) + '.');
-        FEstado.Poner(4, 'Detalles: breakpoint linea ' + IntToStr(hit) + ' alcanzado');
-        Result := True;
-      end
-      else
-        EscribirConsola('Depurador finalizo sin parar en un breakpoint.');
-    end
-    else
-      EscribirConsola('Depurador fallo (código ' + IntToStr(exitcode) + ').');
   finally
     script.Free;
   end;
@@ -2924,7 +2924,7 @@ begin
   if FDepurar then
   begin
     EscribirConsola('Ejecutando con depurador: ' + RutaGDB);
-    if not EjecutarDepurador then Exit;
+    if not IniciarDepurador then Exit;
     Exit;
   end;
   EscribirConsola('Ejecutando: ' + FExeSalida);
@@ -2974,7 +2974,11 @@ begin
       FMensajesBuf := '';
     end;
     EscribirConsola('');
-    EscribirConsola('Proceso terminado (código ' + IntToStr(FProc.ExitCode) + ').');
+    if FDepurando then
+      EscribirConsola('Depuración terminada (código ' + IntToStr(FProc.ExitCode) + ').')
+    else
+      EscribirConsola('Proceso terminado (código ' + IntToStr(FProc.ExitCode) + ').');
+    FDepurando := False;
     if FProc.ExitCode <> 0 then
     begin
       ParsearDiagnostico(FSalidaUltima);
@@ -3578,10 +3582,21 @@ end;
 
 
 procedure TFormPrincipal.DoDetener(Sender: TObject);
+var
+  pid, cod: Integer;
+  salida: string;
 begin
   if FProc <> nil then
   begin
-    FProc.Terminate(1);
+    pid := FProc.ProcessID;
+    if FDepurando and (pid > 0) then
+    begin
+      FDepurando := False;
+      EjecutarProceso(IncludeTrailingPathDelimiter(GetEnvironmentVariable('SystemRoot')) +
+        'System32\taskkill.exe', ['/F', '/T', '/PID', IntToStr(pid)], salida, cod);
+    end
+    else
+      FProc.Terminate(1);
     EscribirConsola('Deteniendo proceso...');
   end
   else
