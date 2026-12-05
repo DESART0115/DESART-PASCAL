@@ -2509,30 +2509,32 @@ begin
   else if s = 'Panel' then tipo := 'Panel'
   else if s = 'Frame' then tipo := 'Frame'
   { Additional }
-  else if s = 'BitBtn' then tipo := 'Button'
-  else if s = 'SpeedButton' then tipo := 'Button'
-  else if s = 'StaticText' then tipo := 'Label'
+  else if s = 'BitBtn' then tipo := 'BitBtn'
+  else if s = 'SpeedButton' then tipo := 'SpeedButton'
+  else if s = 'StaticText' then tipo := 'StaticText'
   else if s = 'Image' then tipo := 'Image'
   else if s = 'Shape' then tipo := 'Shape'
   else if s = 'Bevel' then tipo := 'Bevel'
-  else if s = 'PaintBox' then tipo := 'Image'
-  else if s = 'Notebook' then tipo := 'Tabs'
-  else if s = 'LabeledEdit' then tipo := 'Edit'
+  else if s = 'PaintBox' then tipo := 'PaintBox'
+  else if s = 'LabeledEdit' then tipo := 'LabeledEdit'
   else if s = 'Splitter' then tipo := 'Splitter'
   else if s = 'TrayIcon' then tipo := 'TrayIcon'
   else if s = 'TrackBar' then tipo := 'TrackBar'
-  else if s = 'ProgressBar' then tipo := 'Progress'
-  else if s = 'SpinEdit' then tipo := 'Spin'
-  else if s = 'FloatSpinEdit' then tipo := 'Spin'
+  else if s = 'ProgressBar' then tipo := 'ProgressBar'
+  else if s = 'SpinEdit' then tipo := 'SpinEdit'
+  else if s = 'FloatSpinEdit' then tipo := 'SpinEdit'
+  else if s = 'Notebook' then tipo := 'Notebook'
+  else if s = 'MaskEdit' then tipo := 'MaskEdit'
+  else if s = 'ScrollBox' then tipo := 'ScrollBox'
   { Common controls }
-  else if s = 'PageControl' then tipo := 'Tabs'
-  else if s = 'TabControl' then tipo := 'Tabs'
+  else if s = 'PageControl' then tipo := 'PageControl'
+  else if s = 'TabControl' then tipo := 'TabControl'
   else if s = 'TreeView' then tipo := 'TreeView'
   else if s = 'ListView' then tipo := 'ListView'
   else if s = 'StatusBar' then tipo := 'StatusBar'
   else if s = 'ToolBar' then tipo := 'ToolBar'
   else if s = 'CoolBar' then tipo := 'ToolBar'
-  else if s = 'UpDown' then tipo := 'Spin'
+  else if s = 'UpDown' then tipo := 'UpDown'
   else if s = 'HeaderControl' then tipo := 'ListView'
   else if s = 'Calendar' then tipo := 'Calendar'
   { Dialogs / misc }
@@ -2554,11 +2556,12 @@ begin
   else if s = 'StringGrid' then tipo := 'StringGrid'
   else if s = 'DrawGrid' then tipo := 'StringGrid'
   else if s = 'PairSplitter' then tipo := 'Panel'
-  else if s = 'ColorBox' then tipo := 'ComboBox'
-  else if s = 'ColorListBox' then tipo := 'ListBox'
-  else if s = 'MaskEdit' then tipo := 'Edit'
-  else if s = 'ToggleBox' then tipo := 'Button'
-  else if s = 'ScrollBox' then tipo := 'Panel'
+  else if s = 'ColorBox' then tipo := 'ColorBox'
+  else if s = 'ColorListBox' then tipo := 'ColorListBox'
+  else if s = 'MaskEdit' then tipo := 'MaskEdit'
+  else if s = 'ToggleBox' then tipo := 'ToggleBox'
+  else if s = 'ScrollBox' then tipo := 'ScrollBox'
+  else if s = 'CheckListBox' then tipo := 'CheckListBox'
   else if s = 'ApplicationProperties' then tipo := 'ApplicationProperties'
   else if s = 'TaskDialog' then tipo := 'TaskDialog'
   else
@@ -2632,7 +2635,8 @@ begin
     (S = 'MainMenu') or (S = 'PopupMenu') or (S = 'ValueListEditor') or
     (S = 'StringGrid') or (S = 'DrawGrid') or (S = 'PairSplitter') or
     (S = 'ColorBox') or (S = 'ColorListBox') or (S = 'MaskEdit') or
-    (S = 'ToggleBox') or (S = 'ScrollBox') or (S = 'ApplicationProperties') or
+    (S = 'ToggleBox') or (S = 'ScrollBox') or (S = 'CheckListBox') or
+    (S = 'ApplicationProperties') or
     (S = 'TaskDialog');
 end;
 

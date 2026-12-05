@@ -21,7 +21,7 @@ unit UWidgets;
 interface
 
 uses
-  Classes, SysUtils, Types, Forms, Graphics, Controls, LCLType, LCLIntf, StdCtrls, ExtCtrls, Menus, Math, UTema;
+  Classes, SysUtils, Types, Forms, Graphics, Controls, LCLType, LCLIntf, StdCtrls, ExtCtrls, Menus, Math, Buttons, ComCtrls, Spin, Grids, CheckLst, ColorBox, MaskEdit, UTema;
 
 type
   TBotonTema = class(TCustomControl)
@@ -936,6 +936,115 @@ begin
   begin
     FComps[FCompCount].Control := TScrollBar.Create(Self);
     TScrollBar(FComps[FCompCount].Control).Kind := sbVertical;
+  end
+  else if (Tipo = 'BitBtn') then
+  begin
+    FComps[FCompCount].Control := TBitBtn.Create(Self);
+    TBitBtn(FComps[FCompCount].Control).Caption := Caption;
+  end
+  else if (Tipo = 'SpeedButton') then
+  begin
+    FComps[FCompCount].Control := TSpeedButton.Create(Self);
+    TSpeedButton(FComps[FCompCount].Control).Caption := Caption;
+  end
+  else if (Tipo = 'StaticText') then
+  begin
+    FComps[FCompCount].Control := TStaticText.Create(Self);
+    TStaticText(FComps[FCompCount].Control).Caption := Caption;
+  end
+  else if (Tipo = 'Image') then
+  begin
+    FComps[FCompCount].Control := TImage.Create(Self);
+  end
+  else if (Tipo = 'Shape') then
+  begin
+    FComps[FCompCount].Control := TShape.Create(Self);
+  end
+  else if (Tipo = 'Bevel') then
+  begin
+    FComps[FCompCount].Control := TBevel.Create(Self);
+  end
+  else if (Tipo = 'PaintBox') then
+  begin
+    FComps[FCompCount].Control := TPaintBox.Create(Self);
+  end
+  else if (Tipo = 'ProgressBar') then
+  begin
+    FComps[FCompCount].Control := TProgressBar.Create(Self);
+  end
+  else if (Tipo = 'TrackBar') then
+  begin
+    FComps[FCompCount].Control := TTrackBar.Create(Self);
+  end
+  else if (Tipo = 'SpinEdit') then
+  begin
+    FComps[FCompCount].Control := TSpinEdit.Create(Self);
+  end
+  else if (Tipo = 'LabeledEdit') then
+  begin
+    FComps[FCompCount].Control := TLabeledEdit.Create(Self);
+    TLabeledEdit(FComps[FCompCount].Control).Text := Caption;
+  end
+  else if (Tipo = 'MaskEdit') then
+  begin
+    FComps[FCompCount].Control := TMaskEdit.Create(Self);
+    TMaskEdit(FComps[FCompCount].Control).Text := Caption;
+  end
+  else if (Tipo = 'ScrollBox') then
+  begin
+    FComps[FCompCount].Control := TScrollBox.Create(Self);
+  end
+  else if (Tipo = 'Notebook') then
+  begin
+    FComps[FCompCount].Control := TNotebook.Create(Self);
+  end
+  else if (Tipo = 'Splitter') then
+  begin
+    FComps[FCompCount].Control := TSplitter.Create(Self);
+  end
+  else if (Tipo = 'StringGrid') then
+  begin
+    FComps[FCompCount].Control := TStringGrid.Create(Self);
+  end
+  else if (Tipo = 'CheckListBox') then
+  begin
+    FComps[FCompCount].Control := TCheckListBox.Create(Self);
+  end
+  else if (Tipo = 'ColorBox') then
+  begin
+    FComps[FCompCount].Control := TColorBox.Create(Self);
+  end
+  else if (Tipo = 'ColorListBox') then
+  begin
+    FComps[FCompCount].Control := TColorListBox.Create(Self);
+  end
+  else if (Tipo = 'PageControl') then
+  begin
+    FComps[FCompCount].Control := TPageControl.Create(Self);
+  end
+  else if (Tipo = 'TabControl') then
+  begin
+    FComps[FCompCount].Control := TTabControl.Create(Self);
+  end
+  else if (Tipo = 'TreeView') then
+  begin
+    FComps[FCompCount].Control := TTreeView.Create(Self);
+  end
+  else if (Tipo = 'ListView') then
+  begin
+    FComps[FCompCount].Control := TListView.Create(Self);
+  end
+  else if (Tipo = 'StatusBar') then
+  begin
+    FComps[FCompCount].Control := TStatusBar.Create(Self);
+  end
+  else if (Tipo = 'ToolBar') then
+  begin
+    FComps[FCompCount].Control := TToolBar.Create(Self);
+  end
+  else if (Tipo = 'UpDown') then
+  begin
+    FComps[FCompCount].Control := TUpDown.Create(Self);
   end
   else if (Tipo = 'MainMenu') then
   begin
