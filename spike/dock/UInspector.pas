@@ -179,6 +179,8 @@ function WinGetPixel(hDC: PtrUInt; X, Y: Integer): Cardinal; stdcall; external '
 function WinGetAsyncKeyState(vKey: Integer): SmallInt; stdcall; external 'user32.dll' name 'GetAsyncKeyState';
 function WinSetCapture(hWnd: PtrUInt): PtrUInt; stdcall; external 'user32.dll' name 'SetCapture';
 function WinReleaseCapture: Integer; stdcall; external 'user32.dll' name 'ReleaseCapture';
+function WinBitBlt(DestDC: PtrUInt; X, Y, W, H: Integer; SrcDC: PtrUInt;
+  SrcX, SrcY: Integer; Rop: Cardinal): Integer; stdcall; external 'gdi32.dll' name 'BitBlt';
 
 type
   { Lupa de captura: sigue al raton, muestra 36x36 a 5x y permite coger el color. }
@@ -195,6 +197,28 @@ type
     procedure AlMostrar(Sender: TObject);
     procedure AlOcultar(Sender: TObject);
     procedure Tecla(Sender: TObject; var Key: Word; Shift: TShiftState);
+  public
+    constructor CreateNew(AOwner: TComponent; Num: Integer = 0); override;
+    destructor Destroy; override;
+  end;
+
+  { Captura de pantalla en una ventana modal: el usuario mueve el raton
+    sobre la imagen y hace clic para coger el color. Sin bucles globales. }
+  TDlgCaptura = class(TForm)
+  private
+    FImg: TImage;
+    FScroll: TScrollBox;
+    FLbl: TLabel;
+    FZoom: TComboBox;
+    FSwatch: TPanel;
+    FBmp: TBitmap;
+    FColor: TColor;
+    procedure ImgMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+    procedure ImgDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure ZoomChange(Sender: TObject);
+    procedure Tecla(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure AplicarZoom;
   public
     constructor CreateNew(AOwner: TComponent; Num: Integer = 0); override;
     destructor Destroy; override;
@@ -241,6 +265,7 @@ type
     procedure Mostrar(Sender: TObject);
     procedure AplicarHSV;
     procedure AplicarRGB;
+    function ColorEfectivo: TColor;
   public
     constructor CreateNew(AOwner: TComponent; Num: Integer = 0); override;
   end;
@@ -832,6 +857,186 @@ begin
   end;
 end;
 
+{ ---------------------------------------------------------------------------
+  Captura de pantalla (sin bucles globales: todo ocurre en una ventana modal)
+  --------------------------------------------------------------------------- }
+
+constructor TDlgCaptura.CreateNew(AOwner: TComponent; Num: Integer);
+var
+  top, bottom: TPanel;
+  bOk, bCancel: TButton;
+  hdc: PtrUInt;
+begin
+  inherited CreateNew(AOwner, Num);
+  Caption := 'Capturar color';
+  BorderStyle := bsSizeable;
+  Position := poScreenCenter;
+  ClientWidth := 900;
+  ClientHeight := 640;
+  Font.Name := 'Segoe UI';
+  Font.Size := 9;
+  KeyPreview := True;
+  OnKeyDown := Tecla;
+  FColor := clWhite;
+
+  FBmp := TBitmap.Create;
+  FBmp.Width := Screen.Width;
+  FBmp.Height := Screen.Height;
+  FBmp.PixelFormat := pf24bit;
+  hdc := WinGetDC(0);
+  try
+    WinBitBlt(FBmp.Canvas.Handle, 0, 0, FBmp.Width, FBmp.Height, hdc, 0, 0,
+      Cardinal($00CC0020));
+  finally
+    WinReleaseDC(0, hdc);
+  end;
+
+  top := TPanel.Create(Self);
+  top.Parent := Self;
+  top.Align := alTop;
+  top.Height := 32;
+  top.BevelOuter := bvNone;
+
+  FLbl := TLabel.Create(Self);
+  FLbl.Parent := top;
+  FLbl.SetBounds(8, 8, 700, 18);
+  FLbl.Caption := 'Mueve el raton sobre la imagen y haz clic para coger el color.';
+
+  FZoom := TComboBox.Create(Self);
+  FZoom.Parent := top;
+  FZoom.Style := csDropDownList;
+  FZoom.SetBounds(760, 4, 120, 24);
+  FZoom.Items.Add('1x');
+  FZoom.Items.Add('2x');
+  FZoom.Items.Add('4x');
+  FZoom.ItemIndex := 0;
+  FZoom.OnChange := ZoomChange;
+
+  bottom := TPanel.Create(Self);
+  bottom.Parent := Self;
+  bottom.Align := alBottom;
+  bottom.Height := 42;
+  bottom.BevelOuter := bvNone;
+
+  FSwatch := TPanel.Create(Self);
+  FSwatch.Parent := bottom;
+  FSwatch.SetBounds(8, 6, 60, 28);
+  FSwatch.Color := FColor;
+  FSwatch.BevelOuter := bvLowered;
+
+  bOk := TButton.Create(Self);
+  bOk.Parent := bottom;
+  bOk.Caption := 'Coger color';
+  bOk.ModalResult := mrOk;
+  bOk.SetBounds(600, 6, 100, 28);
+  bOk.Anchors := [akRight, akBottom];
+  bOk.Default := True;
+
+  bCancel := TButton.Create(Self);
+  bCancel.Parent := bottom;
+  bCancel.Caption := 'Cancelar';
+  bCancel.ModalResult := mrCancel;
+  bCancel.SetBounds(710, 6, 88, 28);
+  bCancel.Anchors := [akRight, akBottom];
+  bCancel.Cancel := True;
+
+  FScroll := TScrollBox.Create(Self);
+  FScroll.Parent := Self;
+  FScroll.Align := alClient;
+  FScroll.BorderStyle := bsNone;
+
+  FImg := TImage.Create(Self);
+  FImg.Parent := FScroll;
+  FImg.Picture.Bitmap.Assign(FBmp);
+  FImg.Stretch := True;
+  FImg.AutoSize := False;
+  FImg.OnMouseMove := ImgMove;
+  FImg.OnMouseDown := ImgDown;
+  FScroll.TabStop := True;
+  ActiveControl := FScroll;
+  AplicarZoom;
+end;
+
+destructor TDlgCaptura.Destroy;
+begin
+  FBmp.Free;
+  inherited Destroy;
+end;
+
+procedure TDlgCaptura.AplicarZoom;
+var
+  f: Integer;
+begin
+  if (FZoom = nil) or (FImg = nil) then Exit;
+  case FZoom.ItemIndex of
+    1: f := 2;
+    2: f := 4;
+  else
+    f := 1;
+  end;
+  FImg.SetBounds(0, 0, FBmp.Width * f, FBmp.Height * f);
+end;
+
+procedure TDlgCaptura.ZoomChange(Sender: TObject);
+begin
+  AplicarZoom;
+end;
+
+procedure TDlgCaptura.ImgMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+var
+  sx, sy: Integer;
+  c: TColor;
+begin
+  if (FImg.Width <= 0) or (FImg.Height <= 0) then Exit;
+  sx := X * FBmp.Width div FImg.Width;
+  sy := Y * FBmp.Height div FImg.Height;
+  if (sx < 0) or (sy < 0) or (sx >= FBmp.Width) or (sy >= FBmp.Height) then Exit;
+  c := FBmp.Canvas.Pixels[sx, sy];
+  FColor := c;
+  FSwatch.Color := c;
+  FLbl.Caption := Format('%d, %d   %s', [sx, sy, NombreColor(c)]);
+end;
+
+procedure TDlgCaptura.ImgDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+begin
+  if Button <> mbLeft then Exit;
+  ImgMove(Sender, Shift, X, Y);
+  ModalResult := mrOk;
+end;
+
+procedure TDlgCaptura.Tecla(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_ESCAPE then
+  begin
+    ModalResult := mrCancel;
+    Key := 0;
+  end;
+end;
+
+function CapturarColor(var C: TColor; ZoomInicial: Integer): Boolean;
+var
+  f: TDlgCaptura;
+begin
+  Result := False;
+  f := TDlgCaptura.CreateNew(nil);
+  try
+    if ZoomInicial >= 4 then f.FZoom.ItemIndex := 2
+    else if ZoomInicial >= 2 then f.FZoom.ItemIndex := 1
+    else f.FZoom.ItemIndex := 0;
+    f.AplicarZoom;
+    f.FColor := C;
+    f.FSwatch.Color := C;
+    if f.ShowModal = mrOk then
+    begin
+      C := f.FColor;
+      Result := True;
+    end;
+  finally
+    f.Free;
+  end;
+end;
+
 constructor TDlgColor.CreateNew(AOwner: TComponent; Num: Integer);
 var
   lbl: TLabel;
@@ -968,7 +1173,7 @@ begin
   FAlfaBar.Position := 255;
   FAlfaBar.OnChange := AlfaBarCambio;
 
-  lbl := NuevaEtiqueta('(alfa solo vista previa)', 12, 328);
+  lbl := NuevaEtiqueta('(alfa se aplica al color)', 12, 328);
   lbl.Width := 220;
 
   bOk := TButton.Create(Self);
@@ -1093,23 +1298,12 @@ begin
 end;
 
 procedure TDlgColor.PreviewPaint(Sender: TObject);
-var
-  x, y, a: Integer;
-  bg, c: TColor;
 begin
-  a := 255;
-  if FAlfa <> nil then a := FAlfa.Value;
   FPreview.Canvas.Brush.Style := bsSolid;
   FPreview.Canvas.Brush.Color := TColor(ColorToRGB(FOldColor));
   FPreview.Canvas.FillRect(Rect(0, 0, 84, FPreview.Height));
-  for y := 0 to FPreview.Height div 8 do
-    for x := 96 div 8 to 180 div 8 do
-    begin
-      if Odd(x + y) then bg := $00E0E0E0 else bg := clWhite;
-      c := MezclarColor(TColor(ColorToRGB(FColor)), bg, a);
-      FPreview.Canvas.Brush.Color := c;
-      FPreview.Canvas.FillRect(Rect(x * 8, y * 8, x * 8 + 8, y * 8 + 8));
-    end;
+  FPreview.Canvas.Brush.Color := ColorEfectivo;
+  FPreview.Canvas.FillRect(Rect(96, 0, 180, FPreview.Height));
   FPreview.Canvas.Brush.Style := bsClear;
   FPreview.Canvas.Pen.Color := TemaActual.Borde;
   FPreview.Canvas.Rectangle(0, 0, 84, FPreview.Height);
@@ -1261,6 +1455,8 @@ end;
 
 procedure TDlgColor.Aceptar(Sender: TObject);
 begin
+  { el alfa se aplica de verdad: se compone sobre el fondo del control }
+  FColor := ColorEfectivo;
   AgregarReciente(ColorHex(FColor));
   ModalResult := mrOk;
 end;
@@ -1285,13 +1481,15 @@ end;
 procedure TDlgColor.ActualizarSel;
 var
   nm: string;
+  c: TColor;
 begin
   if FLblSel = nil then Exit;
-  nm := NombreColor(FColor);
-  if nm = ColorHex(FColor) then
-    FLblSel.Caption := 'Sel: ' + ColorHex(FColor)
+  c := ColorEfectivo;
+  nm := NombreColor(c);
+  if nm = ColorHex(c) then
+    FLblSel.Caption := 'Sel: ' + ColorHex(c)
   else
-    FLblSel.Caption := 'Sel: ' + ColorHex(FColor) + '  (' + nm + ')';
+    FLblSel.Caption := 'Sel: ' + ColorHex(c) + '  (' + nm + ')';
 end;
 
 procedure TDlgColor.AlfaCambio(Sender: TObject);
@@ -1304,6 +1502,7 @@ begin
     FUpdating := False;
   end;
   if FPreview <> nil then FPreview.Invalidate;
+  ActualizarSel;
 end;
 
 procedure TDlgColor.AlfaBarCambio(Sender: TObject);
@@ -1316,6 +1515,7 @@ begin
     FUpdating := False;
   end;
   if FPreview <> nil then FPreview.Invalidate;
+  ActualizarSel;
 end;
 
 procedure TDlgColor.GuardarMemoria(Sender: TObject);
@@ -1340,81 +1540,28 @@ end;
 
 procedure TDlgColor.CuentaGotas(Sender: TObject);
 var
-  hdc: PtrUInt;
-  picked: Boolean;
+  c: TColor;
 begin
-  Hide;
-  picked := False;
-  try
-    Screen.Cursor := crCross;
-    while True do
-    begin
-      Application.ProcessMessages;
-      TThread.Sleep(15);
-      if WinGetAsyncKeyState(VK_ESCAPE) <> 0 then Break;
-      if WinGetAsyncKeyState(VK_LBUTTON) <> 0 then
-      begin
-        hdc := WinGetDC(0);
-        try
-          FColor := TColor(WinGetPixel(hdc, Mouse.CursorPos.X, Mouse.CursorPos.Y));
-        finally
-          WinReleaseDC(0, hdc);
-        end;
-        picked := True;
-        while WinGetAsyncKeyState(VK_LBUTTON) <> 0 do TThread.Sleep(10);
-        Break;
-      end;
-    end;
-  finally
-    Screen.Cursor := crDefault;
-    Show;
-    BringToFront;
-    SetFocus;
-  end;
-  if picked then SetColor(FColor);
+  c := FColor;
+  if CapturarColor(c, 1) then
+    SetColor(c);
 end;
 
 procedure TDlgColor.Lupa(Sender: TObject);
 var
-  f: TDlgLupa;
-  hdc: PtrUInt;
-  picked: Boolean;
+  c: TColor;
 begin
-  picked := False;
-  f := TDlgLupa.CreateNew(nil);
-  try
-    f.ShowOnTop;
-    Application.ProcessMessages;
-    Hide;
-    f.BringToFront;
-    Screen.Cursor := crCross;
-    while True do
-    begin
-      Application.ProcessMessages;
-      TThread.Sleep(15);
-      if WinGetAsyncKeyState(VK_ESCAPE) <> 0 then Break;
-      if WinGetAsyncKeyState(VK_LBUTTON) <> 0 then
-      begin
-        hdc := WinGetDC(0);
-        try
-          FColor := TColor(WinGetPixel(hdc, Mouse.CursorPos.X, Mouse.CursorPos.Y));
-        finally
-          WinReleaseDC(0, hdc);
-        end;
-        picked := True;
-        while WinGetAsyncKeyState(VK_LBUTTON) <> 0 do TThread.Sleep(10);
-        Break;
-      end;
-    end;
-  finally
-    Screen.Cursor := crDefault;
-    f.Close;
-    f.Free;
-    Show;
-    BringToFront;
-    SetFocus;
-  end;
-  if picked then SetColor(FColor);
+  c := FColor;
+  if CapturarColor(c, 4) then
+    SetColor(c);
+end;
+
+function TDlgColor.ColorEfectivo: TColor;
+begin
+  if FAlfa <> nil then
+    Result := MezclarColor(FColor, clBtnFace, FAlfa.Value)
+  else
+    Result := FColor;
 end;
 
 function DialogoColor(var Color: TColor): Boolean;
