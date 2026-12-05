@@ -206,6 +206,7 @@ type
     procedure RefrescarInspectorLateral;
     procedure DoInspectorEdit(Sender: TObject);
     procedure DoInspectorValidate(Sender: TObject; ACol, ARow: Longint; const KeyName, KeyValue: string);
+    procedure DoEventoDblClick(Sender: TObject);
     procedure DoInspectorButton(Sender: TObject; ACol, ARow: Integer);
     procedure DoPropChange(Sender: TObject);
     procedure DoTodoAgregar(Sender: TObject);
@@ -827,6 +828,7 @@ begin
   FEventosLista.BorderStyle := bsNone;
   FEventosLista.Items.Text := '(sin eventos)' + LineEnding + 'OnClick' + LineEnding + 'OnChange' + LineEnding + 'OnCreate';
   FEventosLista.Visible := False;
+  FEventosLista.OnDblClick := DoEventoDblClick;
 
   FNotas := TMemo.Create(Self);
   FNotas.Parent := FZonaAbajoIzq.Contenido;
@@ -6420,6 +6422,95 @@ begin
       dlg.Free;
     end;
   end;
+end;
+
+procedure TFormPrincipal.DoEventoDblClick(Sender: TObject);
+var
+  evName, compName, handlerName, procDecl, procImpl, unitName, s: string;
+  d: TDocumento;
+  ed: TSynEdit;
+  i, insertLine: Integer;
+  found: Boolean;
+begin
+  if (FEventosLista = nil) or (FEventosLista.ItemIndex < 0) then Exit;
+  if (FHoja = nil) or (FHoja.SelComp < 0) or (FHoja.SelComp >= FHoja.CompCount) then Exit;
+  evName := Trim(FEventosLista.Items[FEventosLista.ItemIndex]);
+  if (evName = '') or (Pos('(', evName) > 0) or (Pos('[', evName) > 0) then Exit;
+  compName := FHoja.Comps[FHoja.SelComp].Nombre;
+  if compName = '' then compName := FHoja.Comps[FHoja.SelComp].Tipo + '1';
+  if Pos('On', evName) = 1 then
+    handlerName := compName + Copy(evName, 3, MaxInt)
+  else
+    handlerName := compName + evName;
+
+  d := DocumentoActual;
+  if d = nil then Exit;
+  ed := d.Editor;
+  if ed = nil then Exit;
+
+  unitName := ChangeFileExt(ExtractFileName(d.Nombre), '');
+  if unitName = '' then unitName := 'Unit1';
+  { detectar nombre de clase form }
+  s := 'TForm1';
+  for i := 0 to ed.Lines.Count - 1 do
+    if Pos('= class(TForm)', ed.Lines[i]) > 0 then
+    begin
+      s := Trim(Copy(ed.Lines[i], 1, Pos('=', ed.Lines[i]) - 1));
+      Break;
+    end;
+  procDecl := '    procedure ' + handlerName + '(Sender: TObject);';
+  procImpl := 'procedure ' + s + '.' + handlerName + '(Sender: TObject);' + LineEnding +
+              'begin' + LineEnding +
+              '' + LineEnding +
+              'end;' + LineEnding;
+
+  { buscar si ya existe }
+  found := False;
+  for i := 0 to ed.Lines.Count - 1 do
+  begin
+    if Pos(LowerCase('procedure ' + s + '.' + handlerName + '('), LowerCase(ed.Lines[i])) > 0 then
+    begin
+      found := True;
+      ed.CaretY := i + 2;
+      ed.CaretX := 1;
+      Break;
+    end;
+  end;
+
+  if not found then
+  begin
+    { insertar declaracion en type (antes de private/public/end del form) simple: antes de "  private" o "  public" o "end;" }
+    insertLine := -1;
+    for i := 0 to ed.Lines.Count - 1 do
+      if Trim(LowerCase(ed.Lines[i])) = 'private' then begin insertLine := i; Break; end;
+    if insertLine < 0 then
+      for i := 0 to ed.Lines.Count - 1 do
+        if Trim(LowerCase(ed.Lines[i])) = 'public' then begin insertLine := i; Break; end;
+    if insertLine >= 0 then
+      ed.Lines.Insert(insertLine, procDecl);
+
+    { insertar implementacion antes de "end." }
+    insertLine := -1;
+    for i := ed.Lines.Count - 1 downto 0 do
+      if Trim(LowerCase(ed.Lines[i])) = 'end.' then begin insertLine := i; Break; end;
+    if insertLine >= 0 then
+    begin
+      ed.Lines.Insert(insertLine, procImpl);
+      ed.CaretY := insertLine + 3;
+      ed.CaretX := 3;
+    end
+    else
+    begin
+      ed.Lines.Add('');
+      ed.Lines.Add(procImpl);
+      ed.CaretY := ed.Lines.Count - 1;
+      ed.CaretX := 3;
+    end;
+    d.Modificado := True;
+  end;
+
+  MostrarDocumento(0);
+  ed.SetFocus;
 end;
 
 procedure TFormPrincipal.DoInspectorValidate(Sender: TObject; ACol, ARow: Longint;
