@@ -1266,6 +1266,12 @@ begin
     mEditorTemas: Accion('Editor de temas');
     mGenForm: GenerarCodigoFormulario;
     mDocs: Accion('Documentacion');
+    61: if FEditor <> nil then FEditor.Undo;
+    62: if FEditor <> nil then FEditor.Redo;
+    63: if FEditor <> nil then FEditor.CutToClipboard;
+    64: if FEditor <> nil then FEditor.CopyToClipboard;
+    65: if FEditor <> nil then FEditor.PasteFromClipboard;
+    66: if FEditor <> nil then FEditor.SelectAll;
     67: if (FDoc = 1) and (FHoja <> nil) then begin FHoja.DuplicarSeleccionado; DoHojaSelChange(nil); end;
     68: if (FDoc = 1) and (FHoja <> nil) then begin FHoja.EliminarSeleccionado; DoHojaSelChange(nil); end;
   else
