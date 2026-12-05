@@ -21,7 +21,7 @@ unit UPrincipal;
 interface
 
 uses
-  Classes, SysUtils, Types, Contnrs, LCLType, Graphics, Controls, Forms, ExtCtrls, StdCtrls,
+  Classes, SysUtils, Types, Contnrs, LCLType, LCLIntf, Graphics, Controls, Forms, ExtCtrls, StdCtrls,
   Buttons, Menus, IniFiles, Spin, Dialogs, Process, SynEdit, SynGutterLineNumber, SynEditTypes, SynEditMarks, LCLProc,
   ValEdit, Grids, CheckLst, TypInfo, UInspector,
   UTema, UWidgets, UDock, UEditor, UDocumento, UTraza, UInstrumentar, UDepurador;
@@ -241,6 +241,7 @@ type
     procedure DoPaletaTab(Sender: TObject);
     procedure DoComando(Sender: TObject);
     procedure CargarComandos;
+    procedure AjustarGlyphTema(B: TSpeedButton; const Ruta: string);
     procedure ReflowPaleta;
     procedure DoFiltroComp(Sender: TObject);
     procedure LimpiarFiltroComp(Sender: TObject);
@@ -1439,6 +1440,8 @@ begin
     FBtnsSub[i].Font.Color := TemaActual.Texto; FBtnsSub[i].Invalidate;
   end;
 
+  if (FComandos[0] <> nil) then CargarComandos;
+  if FPaletaTabs <> nil then DoPaletaTab(nil);
   if FHoja <> nil then FHoja.Repaint;
   Invalidate;
 end;
@@ -2373,6 +2376,57 @@ end;
 
 { -------------------------------------------------------------------- menus }
 
+procedure TFormPrincipal.AjustarGlyphTema(B: TSpeedButton; const Ruta: string);
+var
+  bmp: TBitmap;
+  x, y, lum, v: Integer;
+  c, bg: TColor;
+  vr: TColorRef;
+  oscuro: Boolean;
+begin
+  if (B = nil) or (not FileExists(Ruta)) then Exit;
+  bmp := TBitmap.Create;
+  try
+    bmp.LoadFromFile(Ruta);
+    if (bmp.Width <= 0) or (bmp.Height <= 0) then Exit;
+    bg := bmp.Canvas.Pixels[0, 0];
+    vr := ColorToRGB(TemaActual.Fondo);
+    oscuro := (GetRValue(vr) * 299 + GetGValue(vr) * 587 +
+      GetBValue(vr) * 114) div 1000 < 128;
+    if oscuro then
+    begin
+      for y := 0 to bmp.Height - 1 do
+        for x := 0 to bmp.Width - 1 do
+        begin
+          c := bmp.Canvas.Pixels[x, y];
+          if c = bg then
+            bmp.Canvas.Pixels[x, y] := TemaActual.Panel
+          else
+          begin
+            vr := ColorToRGB(c);
+            lum := (GetRValue(vr) * 299 + GetGValue(vr) * 587 +
+              GetBValue(vr) * 114) div 1000;
+            v := 255 - lum;
+            if v < 70 then v := 70;
+            if v > 220 then v := 220;
+            bmp.Canvas.Pixels[x, y] := TColor(v or (v shl 8) or (v shl 16));
+          end;
+        end;
+      B.Glyph.Assign(bmp);
+      B.Glyph.Transparent := False;
+    end
+    else
+    begin
+      B.Glyph.Assign(bmp);
+      B.Glyph.Transparent := True;
+      B.Glyph.TransparentColor := bg;
+    end;
+    B.NumGlyphs := 1;
+  finally
+    bmp.Free;
+  end;
+end;
+
 procedure TFormPrincipal.CargarComandos;
 var
   i: Integer;
@@ -2391,12 +2445,7 @@ begin
       if FileExists(ruta) then
       begin
         try
-          FComandos[i].Glyph.LoadFromFile(ruta);
-          FComandos[i].Glyph.Transparent := True;
-          if (FComandos[i].Glyph.Width > 0) and (FComandos[i].Glyph.Height > 0) then
-            FComandos[i].Glyph.TransparentColor :=
-              FComandos[i].Glyph.Canvas.Pixels[0, 0];
-          FComandos[i].NumGlyphs := 1;
+          AjustarGlyphTema(FComandos[i], ruta);
         except
           FComandos[i].Glyph.Clear;
         end;
@@ -2648,12 +2697,7 @@ begin
       if (hint <> '') and (hint[1] = 'T') then Delete(hint, 1, 1);
       ruta := IncludeTrailingPathDelimiter(carpeta) + sl[i];
       try
-        FCompBtns[i].Glyph.LoadFromFile(ruta);
-        FCompBtns[i].Glyph.Transparent := True;
-        if (FCompBtns[i].Glyph.Width > 0) and (FCompBtns[i].Glyph.Height > 0) then
-          FCompBtns[i].Glyph.TransparentColor :=
-            FCompBtns[i].Glyph.Canvas.Pixels[0, 0];
-        FCompBtns[i].NumGlyphs := 1;
+        AjustarGlyphTema(FCompBtns[i], ruta);
       except
         FCompBtns[i].Glyph.Clear;
       end;
