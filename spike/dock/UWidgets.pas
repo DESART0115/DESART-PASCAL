@@ -1046,6 +1046,31 @@ begin
   begin
     FComps[FCompCount].Control := TUpDown.Create(Self);
   end
+  else if (Tipo = 'HeaderControl') then
+  begin
+    FComps[FCompCount].Control := THeaderControl.Create(Self);
+  end
+  else if (Tipo = 'CoolBar') then
+  begin
+    FComps[FCompCount].Control := TCoolBar.Create(Self);
+  end
+  else if (Tipo = 'ControlBar') then
+  begin
+    FComps[FCompCount].Control := TControlBar.Create(Self);
+  end
+  else if (Tipo = 'TabSheet') then
+  begin
+    FComps[FCompCount].Control := TTabSheet.Create(Self);
+    TTabSheet(FComps[FCompCount].Control).Caption := Caption;
+  end
+  else if (Tipo = 'ToolButton') then
+  begin
+    FComps[FCompCount].Control := TToolButton.Create(Self);
+  end
+  else if (Tipo = 'ImageList') then
+  begin
+    FComps[FCompCount].Control := nil; { no visual }
+  end
   else if (Tipo = 'MainMenu') then
   begin
     FComps[FCompCount].Control := nil; { no visual }

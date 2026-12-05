@@ -46,6 +46,8 @@ type
     procedure Continuar;
     procedure Paso;
     procedure Entrar;
+procedure Salir;
+procedure Pausa;
     procedure Detener;
     function Leer: string;
     property Iniciado: Boolean read FIniciado;
@@ -174,6 +176,16 @@ end;
 procedure TDepuradorGDB.Entrar;
 begin
   Comando('step');
+end;
+
+procedure TDepuradorGDB.Salir;
+begin
+  Comando('finish');
+end;
+
+procedure TDepuradorGDB.Pausa;
+begin
+  Comando('interrupt');
 end;
 
 function TDepuradorGDB.Leer: string;

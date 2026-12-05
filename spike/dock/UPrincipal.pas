@@ -240,6 +240,7 @@ type
     procedure DoPaleta(Sender: TObject);
     procedure DoPaletaTab(Sender: TObject);
     procedure DoComando(Sender: TObject);
+    procedure DoVentanasCmd;
     procedure CargarComandos;
     procedure AjustarGlyphTema(B: TSpeedButton; const Ruta: string);
     procedure ReflowPaleta;
@@ -531,8 +532,8 @@ const
     'Compilar', 'Ejecutar', 'Pausa', 'Detener', 'Paso entrando',
     'Paso sobre', 'Paso saliendo');
   CMD_ON: array[0..15] of Boolean = (
-    True, True, True, True, True, True, False, True, True, True, True,
-    False, True, True, True, False);
+    True, True, True, True, True, True, True, True, True, True, True,
+    True, True, True, True, True);
   PALETA_LABELS: array[0..14] of string = (
     'Standard', 'Additional', 'Common', 'Dialogs', 'Data Access', 'Data Ctl',
     'Misc', 'System', 'Chart', 'IPro', 'OpenGL', 'Script', 'RTTI',
@@ -2467,16 +2468,67 @@ begin
     3: DoGuardar(nil);
     4: GuardarTodos;
     5: if FDoc = 1 then MostrarDocumento(0) else MostrarDocumento(1);
-    6: begin end; { Ventanas: pendiente }
+    6: DoVentanasCmd;
     7: MostrarDocumento(0);
     8: MostrarDocumento(1);
     9: DoCompilar(nil);
     10: DoEjecutar(nil);
-    11: begin end; { Pausa: pendiente }
+    11: if FDepurador <> nil then FDepurador.Pausa
+        else Accion('Pausa: inicia el depurador para usar esta opcion');
     12: DoDetener(nil);
     13: DoEntrarDebug;
     14: DoPasoDebug;
-    15: begin end; { Paso saliendo: pendiente }
+    15: if FDepurador <> nil then FDepurador.Salir
+        else Accion('Salir del procedimiento con el depurador');
+  end;
+end;
+
+procedure TFormPrincipal.DoVentanasCmd;
+var
+  f: TForm;
+  lb: TListBox;
+  bOk, bCancel: TButton;
+  i: Integer;
+begin
+  if FDocumentos = nil then Exit;
+  f := TForm.CreateNew(nil);
+  try
+    f.Caption := 'Ventanas del IDE';
+    f.BorderStyle := bsSizeable;
+    f.Position := poScreenCenter;
+    f.ClientWidth := 380;
+    f.ClientHeight := 320;
+    f.Font.Name := 'Segoe UI';
+    f.Font.Size := 9;
+    lb := TListBox.Create(f);
+    lb.Parent := f;
+    lb.SetBounds(12, 12, 356, 240);
+    lb.Anchors := [akLeft, akTop, akRight, akBottom];
+    for i := 0 to FDocumentos.Count - 1 do
+      lb.Items.Add(TDocumento(FDocumentos[i]).NombreMostrar);
+    if (FActivo >= 0) and (FActivo < lb.Items.Count) then
+      lb.ItemIndex := FActivo;
+    bOk := TButton.Create(f);
+    bOk.Parent := f;
+    bOk.Caption := 'Activar';
+    bOk.ModalResult := mrOk;
+    bOk.Default := True;
+    bOk.SetBounds(f.ClientWidth - 190, f.ClientHeight - 40, 84, 28);
+    bOk.Anchors := [akRight, akBottom];
+    bCancel := TButton.Create(f);
+    bCancel.Parent := f;
+    bCancel.Caption := 'Cancelar';
+    bCancel.ModalResult := mrCancel;
+    bCancel.Cancel := True;
+    bCancel.SetBounds(f.ClientWidth - 100, f.ClientHeight - 40, 84, 28);
+    bCancel.Anchors := [akRight, akBottom];
+    if f.ShowModal = mrOk then
+    begin
+      if (lb.ItemIndex >= 0) and (lb.ItemIndex < FDocumentos.Count) then
+        ActivarDocumento(lb.ItemIndex);
+    end;
+  finally
+    f.Free;
   end;
 end;
 
@@ -2535,7 +2587,12 @@ begin
   else if s = 'ToolBar' then tipo := 'ToolBar'
   else if s = 'CoolBar' then tipo := 'ToolBar'
   else if s = 'UpDown' then tipo := 'UpDown'
-  else if s = 'HeaderControl' then tipo := 'ListView'
+  else if s = 'HeaderControl' then tipo := 'HeaderControl'
+  else if s = 'CoolBar' then tipo := 'CoolBar'
+  else if s = 'ControlBar' then tipo := 'ControlBar'
+  else if s = 'TabSheet' then tipo := 'TabSheet'
+  else if s = 'ToolButton' then tipo := 'ToolButton'
+  else if s = 'ImageList' then tipo := 'ImageList'
   else if s = 'Calendar' then tipo := 'Calendar'
   { Dialogs / misc }
   else if s = 'OpenDialog' then tipo := 'OpenDialog'
@@ -2627,6 +2684,8 @@ begin
     (S = 'PageControl') or (S = 'TabControl') or (S = 'TreeView') or
     (S = 'ListView') or (S = 'StatusBar') or (S = 'ToolBar') or
     (S = 'CoolBar') or (S = 'UpDown') or (S = 'HeaderControl') or
+    (S = 'ControlBar') or (S = 'TabSheet') or (S = 'ToolButton') or
+    (S = 'ImageList') or
     (S = 'Calendar') or (S = 'OpenDialog') or (S = 'SaveDialog') or
     (S = 'SelectDirectoryDialog') or (S = 'ColorDialog') or
     (S = 'FontDialog') or (S = 'FindDialog') or (S = 'ReplaceDialog') or
