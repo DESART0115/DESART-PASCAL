@@ -205,6 +205,7 @@ type
     procedure DoHojaSelChange(Sender: TObject);
     procedure RefrescarInspectorLateral;
     procedure DoInspectorEdit(Sender: TObject);
+    procedure DoInspectorValidate(Sender: TObject; ACol, ARow: Longint; const KeyName, KeyValue: string);
     procedure DoInspectorButton(Sender: TObject; ACol, ARow: Integer);
     procedure DoPropChange(Sender: TObject);
     procedure DoTodoAgregar(Sender: TObject);
@@ -815,7 +816,7 @@ begin
   FInspector.DefaultColWidth := 120;
   FInspector.TitleCaptions.Text := 'Propiedad' + LineEnding + 'Valor';
   FInspector.Strings.Clear;
-  FInspector.OnValidate := nil;
+  FInspector.OnValidate := DoInspectorValidate;
   FInspector.OnEditingDone := DoInspectorEdit;
   FInspector.OnButtonClick := DoInspectorButton;
   FInspector.AutoEdit := True;
@@ -6418,6 +6419,61 @@ begin
     finally
       dlg.Free;
     end;
+  end;
+end;
+
+procedure TFormPrincipal.DoInspectorValidate(Sender: TObject; ACol, ARow: Longint;
+  const KeyName, KeyValue: string);
+var
+  c: TDesComp;
+  obj: TObject;
+  P: PPropInfo;
+  n: Integer;
+begin
+  if FActualizandoInspector or (FHoja = nil) or (FInspector = nil) then Exit;
+  if FHoja.SelComp < 0 then Exit;
+  c := FHoja.Comps[FHoja.SelComp];
+  obj := c.Control;
+  if (c.Tipo = 'Button') and (obj <> nil) then
+  begin
+    if (KeyName = '') or (KeyName[1] = '[') or (KeyName = 'Tipo') then Exit;
+    P := GetPropInfo(obj, KeyName);
+    if P = nil then Exit;
+    try
+      case P^.PropType^.Kind of
+        tkInteger, tkInt64, tkQWord:
+          begin
+            if P^.PropType^.Name = 'TColor' then
+              SetOrdProp(obj, P, Integer(StringToColor(KeyValue)))
+            else if P^.PropType^.Name = 'TCursor' then
+              SetOrdProp(obj, P, Integer(StringToCursor(KeyValue)))
+            else if TryStrToInt(KeyValue, n) then
+              SetOrdProp(obj, P, n);
+          end;
+        tkEnumeration:
+          SetEnumProp(obj, P, KeyValue);
+        tkSet:
+          SetSetProp(obj, P, KeyValue);
+        tkFloat:
+          SetFloatProp(obj, P, StrToFloatDef(KeyValue, 0));
+        tkSString, tkLString, tkAString, tkUString, tkWString:
+          SetStrProp(obj, P, KeyValue);
+      end;
+    except
+    end;
+    c.Nombre := TButton(obj).Name;
+    c.Caption := TButton(obj).Caption;
+    c.R := Rect(TButton(obj).Left, TButton(obj).Top, TButton(obj).Left + TButton(obj).Width, TButton(obj).Top + TButton(obj).Height);
+    c.Enabled := TButton(obj).Enabled;
+    c.Visible := TButton(obj).Visible;
+    c.Hint := TButton(obj).Hint;
+    c.TabOrder := TButton(obj).TabOrder;
+    c.Color := TButton(obj).Color;
+    c.DefaultC := TButton(obj).Default;
+    c.CancelC := TButton(obj).Cancel;
+    c.ModalResult := Integer(TButton(obj).ModalResult);
+    FHoja.Comps[FHoja.SelComp] := c;
+    FHoja.Invalidate;
   end;
 end;
 
