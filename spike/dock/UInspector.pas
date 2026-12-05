@@ -1380,11 +1380,12 @@ var
   hdc: PtrUInt;
   picked: Boolean;
 begin
-  Hide;
   picked := False;
   f := TDlgLupa.CreateNew(nil);
   try
-    f.Show;
+    f.ShowOnTop;
+    Application.ProcessMessages;
+    Hide;
     f.BringToFront;
     Screen.Cursor := crCross;
     while True do
