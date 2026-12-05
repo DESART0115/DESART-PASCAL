@@ -138,6 +138,7 @@ type
     FPropBtnItems: TBotonTema;
     FPropChkMarcado: TCheckBox;
     FInspector: TValueListEditor;
+    FInspectorColapsados: TStringList;
     FEventosLista: TListBox;
     FActualizandoInspector: Boolean;
     FPropSpin: array[2..5] of TSpinEdit;
@@ -206,6 +207,7 @@ type
     procedure RefrescarInspectorLateral;
     procedure DoInspectorEdit(Sender: TObject);
     procedure DoInspectorValidate(Sender: TObject; ACol, ARow: Longint; const KeyName, KeyValue: string);
+    procedure DoInspectorDblClick(Sender: TObject);
     procedure DoEventoDblClick(Sender: TObject);
     procedure DoInspectorButton(Sender: TObject; ACol, ARow: Integer);
     procedure DoPropChange(Sender: TObject);
@@ -820,7 +822,9 @@ begin
   FInspector.OnValidate := DoInspectorValidate;
   FInspector.OnEditingDone := DoInspectorEdit;
   FInspector.OnButtonClick := DoInspectorButton;
+  FInspector.OnDblClick := DoInspectorDblClick;
   FInspector.AutoEdit := True;
+  FInspectorColapsados := TStringList.Create;
 
   FEventosLista := TListBox.Create(Self);
   FEventosLista.Parent := FZonaDer1Sup.Contenido;
@@ -6063,6 +6067,10 @@ var
   c: TDesComp;
   t: string;
   obj: TObject;
+  grupoColapsado: Boolean;
+  grupos: TStringList;
+  ci, cj: Integer;
+  kn: string;
 begin
   if FInspector = nil then Exit;
   FActualizandoInspector := True;
@@ -6205,6 +6213,29 @@ begin
       FInspector.Strings.EndUpdate;
     end;
 
+    { aplicar grupos colapsados }
+    if (FInspectorColapsados <> nil) and (FInspectorColapsados.Count > 0) then
+    begin
+      ci := 0;
+      while ci < FInspector.Strings.Count do
+      begin
+        kn := FInspector.Strings.Names[ci];
+        if (kn <> '') and (kn[1] = '[') and (FInspectorColapsados.IndexOf(kn) >= 0) then
+        begin
+          cj := ci + 1;
+          while cj < FInspector.Strings.Count do
+          begin
+            kn := FInspector.Strings.Names[cj];
+            if (kn <> '') and (kn[1] = '[') then Break;
+            FInspector.Strings.Delete(cj);
+          end;
+          { marcar colapsado }
+          FInspector.Strings.Values[FInspector.Strings.Names[ci]] := '[+]';
+          kn := '';
+        end;
+        Inc(ci);
+      end;
+    end;
     { editores por tipo de propiedad (TButton y comunes) }
     if FInspector.Strings.IndexOfName('Color') >= 0 then
       SetEllipsis('Color');
@@ -6422,6 +6453,23 @@ begin
       dlg.Free;
     end;
   end;
+end;
+
+procedure TFormPrincipal.DoInspectorDblClick(Sender: TObject);
+var
+  key: string;
+  row: Integer;
+begin
+  if (FInspector = nil) or (FInspectorColapsados = nil) then Exit;
+  row := FInspector.Row;
+  if (row < 0) or (row >= FInspector.RowCount) then Exit;
+  key := FInspector.Keys[row];
+  if (key = '') or (key[1] <> '[') then Exit;
+  if FInspectorColapsados.IndexOf(key) >= 0 then
+    FInspectorColapsados.Delete(FInspectorColapsados.IndexOf(key))
+  else
+    FInspectorColapsados.Add(key);
+  RefrescarInspectorLateral;
 end;
 
 procedure TFormPrincipal.DoEventoDblClick(Sender: TObject);
