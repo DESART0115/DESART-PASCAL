@@ -569,6 +569,7 @@ begin
     FComandos[i] := TSpeedButton.Create(Self);
     FComandos[i].Parent := FBarraCmd;
     FComandos[i].Flat := True;
+    FComandos[i].Transparent := True;
     FComandos[i].Tag := i;
     FComandos[i].SetBounds(i * 26, 2, 24, 24);
     FComandos[i].ShowHint := True;
@@ -653,6 +654,7 @@ begin
     FCompBtns[i] := TSpeedButton.Create(Self);
     FCompBtns[i].Parent := FPaleta;
     FCompBtns[i].Flat := True;
+    FCompBtns[i].Transparent := True;
     FCompBtns[i].Spacing := 0;
     FCompBtns[i].Margin := 0;
     FCompBtns[i].ShowHint := True;
@@ -1437,6 +1439,7 @@ begin
     FBtnsSub[i].Font.Color := TemaActual.Texto; FBtnsSub[i].Invalidate;
   end;
 
+  if FHoja <> nil then FHoja.Repaint;
   Invalidate;
 end;
 
