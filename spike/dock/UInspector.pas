@@ -55,6 +55,9 @@ type
     ConBoton: Boolean;     { muestra el boton de acciones (...) }
     Min, Max: Integer;     { limites para SpinEdit }
     Visible: Boolean;
+    Padre: TInspectorItem;  { contenedor del que depende (grupo o propiedad) }
+    TotalHijos: Integer;    { propiedades totales bajo este grupo }
+    VisiblesHijos: Integer; { propiedades visibles bajo este grupo }
     Y, Alto: Integer;      { posicion calculada al pintar }
     constructor Create;
     destructor Destroy; override;
@@ -98,6 +101,8 @@ type
     procedure SpinExit(Sender: TObject);
     procedure ComboSelect(Sender: TObject);
     procedure ComboExit(Sender: TObject);
+    procedure ComboDrawItem(Control: TWinControl; Index: Integer;
+      ARect: TRect; State: TOwnerDrawState);
     function  AlturaLista: Integer;
     function  AnchoUtil: Integer;
     function  AltoFila(Item: TInspectorItem): Integer;
@@ -139,6 +144,7 @@ type
     procedure AgregarOpcion(Item: TInspectorItem; const Opcion: string);
     procedure Finalizar;
     procedure Refrescar;
+    procedure AplicarTema;
     procedure EnfocarFiltro;
     property FilterText: string read GetFilterText write SetFilterText;
     property OnSetValor: TInspectorSetValor read FOnSetValor write FOnSetValor;
@@ -164,20 +170,33 @@ type
   TDlgColor = class(TForm)
   private
     FColor: TColor;
+    FOldColor: TColor;
     FUpdating: Boolean;
     FPreview: TPaintBox;
-    FPaleta: TPaintBox;
+    FSV: TPaintBox;
+    FHue: TPaintBox;
+    FMem: TPaintBox;
     FHex: TEdit;
     FR, FG, FB, FH, FS, FV: TSpinEdit;
     procedure SetColor(Value: TColor);
     procedure Cambio(Sender: TObject);
     procedure PreviewPaint(Sender: TObject);
-    procedure PaletaPaint(Sender: TObject);
-    procedure PaletaMouseDown(Sender: TObject; Button: TMouseButton;
+    procedure SVPaint(Sender: TObject);
+    procedure HuePaint(Sender: TObject);
+    procedure MemPaint(Sender: TObject);
+    procedure SVMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure SVMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+    procedure HueMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure HueMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+    procedure MemMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
     procedure Aceptar(Sender: TObject);
     procedure Sistema(Sender: TObject);
     procedure Mostrar(Sender: TObject);
+    procedure AplicarHSV;
+    procedure AplicarRGB;
   public
     constructor CreateNew(AOwner: TComponent; Num: Integer = 0); override;
   end;
@@ -237,6 +256,85 @@ begin
   C := TColor(r or (g shl 8) or (b shl 16));
   Result := True;
 end;
+
+{ Acepta nombres de color tipo clNavy, silver, maroon, etc. }
+function ColorPorNombre(const S: string; out C: TColor): Boolean;
+var
+  t: string;
+  function Es(const A: string): Boolean;
+  begin
+    Result := (t = A) or (t = 'cl' + A);
+  end;
+begin
+  Result := True;
+  t := LowerCase(Trim(S));
+  if Es('black') or (t = 'negro') then C := clBlack
+  else if Es('maroon') or (t = 'granate') then C := clMaroon
+  else if Es('green') or (t = 'verde') then C := clGreen
+  else if Es('olive') or (t = 'oliva') then C := clOlive
+  else if Es('navy') or (t = 'azulmarino') then C := clNavy
+  else if Es('purple') or (t = 'purpura') then C := clPurple
+  else if Es('teal') or (t = 'verdeazulado') then C := clTeal
+  else if Es('gray') or Es('grey') or (t = 'gris') then C := clGray
+  else if Es('silver') or (t = 'plata') then C := clSilver
+  else if Es('red') or (t = 'rojo') then C := clRed
+  else if Es('lime') or (t = 'lima') then C := clLime
+  else if Es('yellow') or (t = 'amarillo') then C := clYellow
+  else if Es('blue') or (t = 'azul') then C := clBlue
+  else if Es('fuchsia') or Es('magenta') then C := clFuchsia
+  else if Es('aqua') or Es('cyan') then C := clAqua
+  else if Es('white') or (t = 'blanco') then C := clWhite
+  else if Es('moneygreen') then C := clMoneyGreen
+  else if Es('skyblue') then C := clSkyBlue
+  else if Es('cream') then C := clCream
+  else if Es('medgray') then C := clMedGray
+  else if Es('none') or (t = 'ninguno') then C := clNone
+  else if Es('default') or (t = 'pordefecto') then C := clDefault
+  else
+    Result := False;
+end;
+
+var
+  FRecientes: TStringList;
+
+function ListaRecientes: TStringList;
+begin
+  if FRecientes = nil then
+  begin
+    FRecientes := TStringList.Create;
+    FRecientes.CaseSensitive := False;
+    FRecientes.Duplicates := dupIgnore;
+    FRecientes.Add('#000080'); { navy }
+    FRecientes.Add('#C0C0C0'); { silver }
+    FRecientes.Add('#800000'); { maroon }
+    FRecientes.Add('#008080'); { teal }
+    FRecientes.Add('#808000'); { olive }
+    FRecientes.Add('#800080'); { purple }
+    FRecientes.Add('#808080'); { gray }
+    FRecientes.Add('#FF0000');
+    FRecientes.Add('#00FF00');
+    FRecientes.Add('#0000FF');
+    FRecientes.Add('#FFFF00');
+    FRecientes.Add('#00FFFF');
+    FRecientes.Add('#FF00FF');
+    FRecientes.Add('#000000');
+    FRecientes.Add('#FFFFFF');
+  end;
+  Result := FRecientes;
+end;
+
+procedure AgregarReciente(const Hex: string);
+var
+  sl: TStringList;
+  i: Integer;
+begin
+  sl := ListaRecientes;
+  i := sl.IndexOf(Hex);
+  if i >= 0 then sl.Delete(i);
+  sl.Insert(0, Hex);
+  while sl.Count > 30 do sl.Delete(sl.Count - 1);
+end;
+
 
 procedure RGBaHSV(R, G, B: Integer; out H, S, V: Integer);
 var
@@ -305,26 +403,84 @@ end;
   Dialogo de texto multilinea
   --------------------------------------------------------------------------- }
 
+type
+  TDialogoTextoHelper = class
+  public
+    Memo: TMemo;
+    Estado: TLabel;
+    procedure ActualizarEstado;
+    procedure MemoChange(Sender: TObject);
+    procedure MemoKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure MemoClick(Sender: TObject);
+    procedure DoLimpiar(Sender: TObject);
+    procedure DoCopiar(Sender: TObject);
+    procedure DoPegar(Sender: TObject);
+  end;
+
+procedure TDialogoTextoHelper.ActualizarEstado;
+begin
+  if (Memo <> nil) and (Estado <> nil) then
+    Estado.Caption := Format('Fila %d, Col %d',
+      [Memo.CaretPos.Y + 1, Memo.CaretPos.X + 1]);
+end;
+
+procedure TDialogoTextoHelper.MemoChange(Sender: TObject);
+begin
+  ActualizarEstado;
+end;
+
+procedure TDialogoTextoHelper.MemoKeyUp(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  ActualizarEstado;
+end;
+
+procedure TDialogoTextoHelper.MemoClick(Sender: TObject);
+begin
+  ActualizarEstado;
+end;
+
+procedure TDialogoTextoHelper.DoLimpiar(Sender: TObject);
+begin
+  Memo.Lines.Clear;
+  Memo.SetFocus;
+  ActualizarEstado;
+end;
+
+procedure TDialogoTextoHelper.DoCopiar(Sender: TObject);
+begin
+  Memo.CopyToClipboard;
+end;
+
+procedure TDialogoTextoHelper.DoPegar(Sender: TObject);
+begin
+  Memo.PasteFromClipboard;
+  ActualizarEstado;
+end;
+
 function DialogoTexto(const Titulo, TextoInicial: string; var Resultado: string): Boolean;
 var
   f: TForm;
   memo: TMemo;
-  ok, cancel: TButton;
+  ok, cancel, bLimpiar, bCopiar, bPegar: TButton;
+  lblEstado: TLabel;
+  h: TDialogoTextoHelper;
 begin
   Result := False;
   f := TForm.CreateNew(nil);
+  h := TDialogoTextoHelper.Create;
   try
     f.Caption := Titulo;
     f.BorderStyle := bsSizeable;
     f.Position := poScreenCenter;
-    f.ClientWidth := 540;
-    f.ClientHeight := 380;
+    f.ClientWidth := 560;
+    f.ClientHeight := 410;
     f.Font.Name := 'Segoe UI';
     f.Font.Size := 9;
 
     memo := TMemo.Create(f);
     memo.Parent := f;
-    memo.SetBounds(10, 10, f.ClientWidth - 20, f.ClientHeight - 58);
+    memo.SetBounds(10, 10, f.ClientWidth - 20, f.ClientHeight - 96);
     memo.Anchors := [akLeft, akTop, akRight, akBottom];
     memo.ScrollBars := ssBoth;
     memo.WordWrap := False;
@@ -332,63 +488,93 @@ begin
     memo.Font.Size := 10;
     memo.Lines.Text := TextoInicial;
 
+    bLimpiar := TButton.Create(f);
+    bLimpiar.Parent := f;
+    bLimpiar.Caption := 'Limpiar';
+    bLimpiar.SetBounds(10, f.ClientHeight - 76, 78, 28);
+    bLimpiar.Anchors := [akLeft, akBottom];
+
+    bCopiar := TButton.Create(f);
+    bCopiar.Parent := f;
+    bCopiar.Caption := 'Copiar';
+    bCopiar.SetBounds(92, f.ClientHeight - 76, 78, 28);
+    bCopiar.Anchors := [akLeft, akBottom];
+
+    bPegar := TButton.Create(f);
+    bPegar.Parent := f;
+    bPegar.Caption := 'Pegar';
+    bPegar.SetBounds(174, f.ClientHeight - 76, 78, 28);
+    bPegar.Anchors := [akLeft, akBottom];
+
+    lblEstado := TLabel.Create(f);
+    lblEstado.Parent := f;
+    lblEstado.Caption := '';
+    lblEstado.SetBounds(262, f.ClientHeight - 70, 150, 18);
+    lblEstado.Anchors := [akLeft, akBottom];
+
     ok := TButton.Create(f);
     ok.Parent := f;
     ok.Caption := 'Aceptar';
     ok.ModalResult := mrOk;
-    ok.SetBounds(f.ClientWidth - 190, f.ClientHeight - 38, 84, 28);
+    ok.SetBounds(f.ClientWidth - 190, f.ClientHeight - 76, 84, 28);
     ok.Anchors := [akRight, akBottom];
 
     cancel := TButton.Create(f);
     cancel.Parent := f;
     cancel.Caption := 'Cancelar';
     cancel.ModalResult := mrCancel;
-    cancel.SetBounds(f.ClientWidth - 100, f.ClientHeight - 38, 84, 28);
+    cancel.SetBounds(f.ClientWidth - 100, f.ClientHeight - 76, 84, 28);
     cancel.Anchors := [akRight, akBottom];
 
+    h.Memo := memo;
+    h.Estado := lblEstado;
+    memo.OnChange := h.MemoChange;
+    memo.OnKeyUp := h.MemoKeyUp;
+    memo.OnClick := h.MemoClick;
+    bLimpiar.OnClick := h.DoLimpiar;
+    bCopiar.OnClick := h.DoCopiar;
+    bPegar.OnClick := h.DoPegar;
+
     f.ActiveControl := memo;
+    h.ActualizarEstado;
     if f.ShowModal = mrOk then
     begin
       Resultado := memo.Lines.Text;
       Result := True;
     end;
   finally
+    h.Free;
     f.Free;
   end;
 end;
 
 { ---------------------------------------------------------------------------
-  Dialogo de color (paleta + Hex + RGB + HSV)
+  Dialogo de color (gradiente SV + barra de tono + memoria + Hex/RGB)
   --------------------------------------------------------------------------- }
 
 const
-  PALETA: array[0..47] of string = (
-    '000000', '404040', '808080', 'BFBFBF', 'FFFFFF', 'F2F2F2', 'D9D9D9', 'A6A6A6',
-    '7F0000', 'FF0000', 'FF7F7F', '7F3F00', 'FF7F00', 'FFBF7F', '7F7F00', 'FFFF00',
-    'FFFF7F', '007F00', '00FF00', '7FFF7F', '007F7F', '00FFFF', '7FFFFF', '00007F',
-    '0000FF', '7F7FFF', '7F007F', 'FF00FF', 'FF7FFF', '4B0082', '8A2BE2', '9400D3',
-    '1E90FF', '00BFFF', '87CEEB', '20B2AA', '3CB371', '2E8B57', '556B2F', '6B8E23',
-    'B8860B', 'DAA520', 'F0E68C', 'CD853F', 'A0522D', '8B4513', 'FFE4C4', 'F5DEB3');
+  MEMCOLS = 9;
+  MEMSW = 18;
+  MEMGAP = 2;
 
 constructor TDlgColor.CreateNew(AOwner: TComponent; Num: Integer);
 var
   lbl: TLabel;
   bOk, bCancel, bSys: TButton;
-  y: Integer;
 
   function NuevaEtiqueta(const S: string; X, Y: Integer): TLabel;
   begin
     Result := TLabel.Create(Self);
     Result.Parent := Self;
     Result.Caption := S;
-    Result.SetBounds(X, Y + 4, 18, 18);
+    Result.SetBounds(X, Y + 4, 22, 18);
   end;
 
   function NuevoSpin(X, Y: Integer): TSpinEdit;
   begin
     Result := TSpinEdit.Create(Self);
     Result.Parent := Self;
-    Result.SetBounds(X, Y, 66, 24);
+    Result.SetBounds(X, Y, 62, 24);
     Result.MinValue := 0;
     Result.MaxValue := 255;
     Result.OnChange := Cambio;
@@ -399,63 +585,81 @@ begin
   Caption := 'Seleccionar color';
   BorderStyle := bsDialog;
   Position := poScreenCenter;
-  ClientWidth := 392;
-  ClientHeight := 318;
+  ClientWidth := 440;
+  ClientHeight := 344;
   Font.Name := 'Segoe UI';
   Font.Size := 9;
   FColor := clBlack;
+  FOldColor := clBlack;
   OnShow := Mostrar;
+
+  FSV := TPaintBox.Create(Self);
+  FSV.Parent := Self;
+  FSV.SetBounds(12, 12, 220, 150);
+  FSV.OnPaint := SVPaint;
+  FSV.OnMouseDown := SVMouseDown;
+  FSV.OnMouseMove := SVMouseMove;
+
+  FHue := TPaintBox.Create(Self);
+  FHue.Parent := Self;
+  FHue.SetBounds(12, 168, 220, 18);
+  FHue.OnPaint := HuePaint;
+  FHue.OnMouseDown := HueMouseDown;
+  FHue.OnMouseMove := HueMouseMove;
 
   FPreview := TPaintBox.Create(Self);
   FPreview.Parent := Self;
-  FPreview.SetBounds(12, 12, 150, 44);
+  FPreview.SetBounds(244, 12, 180, 64);
   FPreview.OnPaint := PreviewPaint;
 
-  FPaleta := TPaintBox.Create(Self);
-  FPaleta.Parent := Self;
-  FPaleta.SetBounds(12, 66, 176, 132);
-  FPaleta.OnPaint := PaletaPaint;
-  FPaleta.OnMouseDown := PaletaMouseDown;
+  lbl := NuevaEtiqueta('Memoria', 244, 82);
+  lbl.Width := 80;
 
-  lbl := TLabel.Create(Self); lbl.Parent := Self;
-  lbl.Caption := 'Hex'; lbl.SetBounds(200, 16, 34, 18);
+  FMem := TPaintBox.Create(Self);
+  FMem.Parent := Self;
+  FMem.SetBounds(244, 102, MEMCOLS * (MEMSW + MEMGAP), 3 * (MEMSW + MEMGAP));
+  FMem.OnPaint := MemPaint;
+  FMem.OnMouseDown := MemMouseDown;
+
+  lbl := NuevaEtiqueta('Hex/nombre', 244, 160);
+  lbl.Width := 84;
 
   FHex := TEdit.Create(Self);
   FHex.Parent := Self;
-  FHex.SetBounds(238, 12, 140, 24);
+  FHex.SetBounds(332, 158, 92, 24);
   FHex.OnChange := Cambio;
 
-  lbl := NuevaEtiqueta('R', 200, 46);
-  FR := NuevoSpin(220, 42); FR.MaxValue := 255;
-  lbl := NuevaEtiqueta('G', 200, 74);
-  FG := NuevoSpin(220, 70); FG.MaxValue := 255;
-  lbl := NuevaEtiqueta('B', 200, 102);
-  FB := NuevoSpin(220, 98); FB.MaxValue := 255;
-
-  lbl := NuevaEtiqueta('H', 296, 46);
-  FH := NuevoSpin(316, 42); FH.MaxValue := 359;
-  lbl := NuevaEtiqueta('S', 296, 74);
-  FS := NuevoSpin(316, 70); FS.MaxValue := 100;
-  lbl := NuevaEtiqueta('V', 296, 102);
-  FV := NuevoSpin(316, 98); FV.MaxValue := 100;
+  lbl := NuevaEtiqueta('R', 244, 190);
+  FR := NuevoSpin(266, 186);
+  lbl := NuevaEtiqueta('G', 336, 190);
+  FG := NuevoSpin(358, 186);
+  lbl := NuevaEtiqueta('B', 244, 218);
+  FB := NuevoSpin(266, 214);
+  lbl := NuevaEtiqueta('H', 336, 218);
+  FH := NuevoSpin(358, 214); FH.MaxValue := 359;
+  lbl := NuevaEtiqueta('S', 244, 246);
+  FS := NuevoSpin(266, 242); FS.MaxValue := 100;
+  lbl := NuevaEtiqueta('V', 336, 246);
+  FV := NuevoSpin(358, 242); FV.MaxValue := 100;
 
   bSys := TButton.Create(Self);
   bSys.Parent := Self;
   bSys.Caption := 'Mas colores...';
-  bSys.SetBounds(12, 208, 110, 26);
+  bSys.SetBounds(12, 200, 120, 28);
   bSys.OnClick := Sistema;
 
   bOk := TButton.Create(Self);
   bOk.Parent := Self;
   bOk.Caption := 'Aceptar';
-  bOk.SetBounds(196, 276, 88, 30);
+  bOk.SetBounds(244, 300, 88, 30);
   bOk.ModalResult := mrOk;
   bOk.Default := True;
+  bOk.OnClick := Aceptar;
 
   bCancel := TButton.Create(Self);
   bCancel.Parent := Self;
   bCancel.Caption := 'Cancelar';
-  bCancel.SetBounds(292, 276, 88, 30);
+  bCancel.SetBounds(340, 300, 88, 30);
   bCancel.ModalResult := mrCancel;
   bCancel.Cancel := True;
 
@@ -479,12 +683,15 @@ begin
   finally
     FUpdating := False;
   end;
-  FPreview.Invalidate;
+  if FPreview <> nil then FPreview.Invalidate;
+  if FSV <> nil then FSV.Invalidate;
+  if FHue <> nil then FHue.Invalidate;
 end;
 
 procedure TDlgColor.Cambio(Sender: TObject);
 var
   c: TColor;
+  vr: TColorRef;
   h, s, v: Integer;
 begin
   if FUpdating then Exit;
@@ -492,77 +699,235 @@ begin
      (FS = nil) or (FV = nil) or (FHex = nil) then Exit;
   if Sender = FHex then
   begin
-    if not HexAColor(FHex.Text, c) then Exit;
-    FUpdating := True;
-    try
+    if HexAColor(FHex.Text, c) or ColorPorNombre(FHex.Text, c) then
+    begin
       FColor := c;
-      { actualizar solo RGB/HSV, no reescribir el Hex mientras se escribe }
-      FR.Value := GetRValue(ColorToRGB(c));
-      FG.Value := GetGValue(ColorToRGB(c));
-      FB.Value := GetBValue(ColorToRGB(c));
-      RGBaHSV(FR.Value, FG.Value, FB.Value, H, S, V);
-      FH.Value := H; FS.Value := S; FV.Value := V;
-    finally
-      FUpdating := False;
+      vr := ColorToRGB(c);
+      FUpdating := True;
+      try
+        FR.Value := GetRValue(vr);
+        FG.Value := GetGValue(vr);
+        FB.Value := GetBValue(vr);
+        h := FH.Value; s := FS.Value; v := FV.Value;
+        RGBaHSV(FR.Value, FG.Value, FB.Value, h, s, v);
+        FH.Value := h; FS.Value := s; FV.Value := v;
+      finally
+        FUpdating := False;
+      end;
+      FPreview.Invalidate;
+      FSV.Invalidate;
+      FHue.Invalidate;
     end;
-    FPreview.Invalidate;
   end
+  else if (Sender = FH) or (Sender = FS) or (Sender = FV) then
+    AplicarHSV
   else
-  begin
-    c := HSVaColor(FH.Value, FS.Value, FV.Value);
-    if (Sender = FR) or (Sender = FG) or (Sender = FB) then
-      c := TColor(FR.Value or (FG.Value shl 8) or (FB.Value shl 16));
-    SetColor(c);
+    AplicarRGB;
+end;
+
+procedure TDlgColor.AplicarHSV;
+var
+  c: TColor;
+  vr: TColorRef;
+begin
+  if FUpdating then Exit;
+  c := HSVaColor(FH.Value, FS.Value, FV.Value);
+  FColor := c;
+  vr := ColorToRGB(c);
+  FUpdating := True;
+  try
+    FR.Value := GetRValue(vr); FG.Value := GetGValue(vr); FB.Value := GetBValue(vr);
+    FHex.Text := ColorHex(c);
+  finally
+    FUpdating := False;
   end;
+  FPreview.Invalidate; FSV.Invalidate; FHue.Invalidate;
+end;
+
+procedure TDlgColor.AplicarRGB;
+var
+  c: TColor;
+  vr: TColorRef;
+  h, s, v: Integer;
+begin
+  if FUpdating then Exit;
+  c := TColor(FR.Value or (FG.Value shl 8) or (FB.Value shl 16));
+  FColor := c;
+  vr := ColorToRGB(c);
+  FUpdating := True;
+  try
+    h := FH.Value; s := FS.Value; v := FV.Value;
+    RGBaHSV(GetRValue(vr), GetGValue(vr), GetBValue(vr), h, s, v);
+    FH.Value := h; FS.Value := s; FV.Value := v;
+    FHex.Text := ColorHex(c);
+  finally
+    FUpdating := False;
+  end;
+  FPreview.Invalidate; FSV.Invalidate; FHue.Invalidate;
 end;
 
 procedure TDlgColor.PreviewPaint(Sender: TObject);
+var
+  x, y: Integer;
 begin
+  FPreview.Canvas.Brush.Style := bsSolid;
+  for y := 0 to FPreview.Height div 8 do
+    for x := 0 to FPreview.Width div 8 do
+    begin
+      if Odd(x + y) then FPreview.Canvas.Brush.Color := $00E0E0E0
+      else FPreview.Canvas.Brush.Color := clWhite;
+      FPreview.Canvas.FillRect(Rect(x * 8, y * 8, x * 8 + 8, y * 8 + 8));
+    end;
+  FPreview.Canvas.Brush.Style := bsSolid;
+  FPreview.Canvas.Brush.Color := FOldColor;
+  FPreview.Canvas.FillRect(Rect(0, 0, 84, FPreview.Height));
   FPreview.Canvas.Brush.Color := FColor;
-  FPreview.Canvas.FillRect(FPreview.ClientRect);
+  FPreview.Canvas.FillRect(Rect(96, 0, 180, FPreview.Height));
   FPreview.Canvas.Brush.Style := bsClear;
-  FPreview.Canvas.Pen.Color := clGray;
-  FPreview.Canvas.Rectangle(FPreview.ClientRect);
-  FPreview.Canvas.Font.Color := clBlack;
+  FPreview.Canvas.Pen.Color := TemaActual.Borde;
+  FPreview.Canvas.Rectangle(0, 0, 84, FPreview.Height);
+  FPreview.Canvas.Rectangle(96, 0, 180, FPreview.Height);
+  FPreview.Canvas.Brush.Style := bsSolid;
 end;
 
-procedure TDlgColor.PaletaPaint(Sender: TObject);
+procedure TDlgColor.SVPaint(Sender: TObject);
 var
+  x, y, w, h, s, v, px, py: Integer;
+begin
+  w := FSV.Width; h := FSV.Height;
+  for y := 0 to h div 4 do
+    for x := 0 to w div 4 do
+    begin
+      s := (x * 4) * 100 div w;
+      v := 100 - (y * 4) * 100 div h;
+      FSV.Canvas.Brush.Color := HSVaColor(FH.Value, s, v);
+      FSV.Canvas.FillRect(Rect(x * 4, y * 4, x * 4 + 4, y * 4 + 4));
+    end;
+  FSV.Canvas.Brush.Style := bsClear;
+  FSV.Canvas.Pen.Color := TemaActual.Borde;
+  FSV.Canvas.Rectangle(0, 0, w, h);
+  px := FS.Value * (w - 1) div 100;
+  py := (100 - FV.Value) * (h - 1) div 100;
+  FSV.Canvas.Pen.Width := 2;
+  FSV.Canvas.Pen.Color := clWhite;
+  FSV.Canvas.Ellipse(px - 4, py - 4, px + 5, py + 5);
+  FSV.Canvas.Pen.Color := clBlack;
+  FSV.Canvas.Ellipse(px - 5, py - 5, px + 4, py + 4);
+  FSV.Canvas.Pen.Width := 1;
+  FSV.Canvas.Brush.Style := bsSolid;
+end;
+
+procedure TDlgColor.HuePaint(Sender: TObject);
+var
+  x, w: Integer;
+begin
+  w := FHue.Width;
+  for x := 0 to w - 1 do
+  begin
+    FHue.Canvas.Brush.Color := HSVaColor(x * 359 div Max(1, w - 1), 100, 100);
+    FHue.Canvas.FillRect(Rect(x, 0, x + 1, FHue.Height));
+  end;
+  FHue.Canvas.Brush.Style := bsClear;
+  FHue.Canvas.Pen.Color := TemaActual.Borde;
+  FHue.Canvas.Rectangle(0, 0, w, FHue.Height);
+  x := FH.Value * (w - 1) div 359;
+  FHue.Canvas.Pen.Width := 2;
+  FHue.Canvas.Pen.Color := clWhite;
+  FHue.Canvas.MoveTo(x, 0);
+  FHue.Canvas.LineTo(x, FHue.Height);
+  FHue.Canvas.Pen.Width := 1;
+  FHue.Canvas.Brush.Style := bsSolid;
+end;
+
+procedure TDlgColor.MemPaint(Sender: TObject);
+var
+  sl: TStringList;
   i, col, row: Integer;
   c: TColor;
 begin
-  for i := 0 to High(PALETA) do
+  sl := ListaRecientes;
+  for i := 0 to sl.Count - 1 do
   begin
-    col := i mod 8;
-    row := i div 8;
-    HexAColor(PALETA[i], c);
-    FPaleta.Canvas.Brush.Color := c;
-    FPaleta.Canvas.FillRect(Rect(col * 22, row * 22, col * 22 + 21, row * 22 + 21));
-    FPaleta.Canvas.Brush.Style := bsClear;
-    FPaleta.Canvas.Pen.Color := clGray;
-    FPaleta.Canvas.Rectangle(col * 22, row * 22, col * 22 + 22, row * 22 + 22);
+    col := i mod MEMCOLS;
+    row := i div MEMCOLS;
+    if row >= 3 then Break;
+    if not HexAColor(sl[i], c) then Continue;
+    FMem.Canvas.Brush.Style := bsSolid;
+    FMem.Canvas.Brush.Color := c;
+    FMem.Canvas.FillRect(Rect(col * (MEMSW + MEMGAP), row * (MEMSW + MEMGAP),
+      col * (MEMSW + MEMGAP) + MEMSW, row * (MEMSW + MEMGAP) + MEMSW));
+    FMem.Canvas.Brush.Style := bsClear;
+    FMem.Canvas.Pen.Color := TemaActual.Borde;
+    FMem.Canvas.Rectangle(col * (MEMSW + MEMGAP), row * (MEMSW + MEMGAP),
+      col * (MEMSW + MEMGAP) + MEMSW + 1, row * (MEMSW + MEMGAP) + MEMSW + 1);
+    FMem.Canvas.Brush.Style := bsSolid;
   end;
 end;
 
-procedure TDlgColor.PaletaMouseDown(Sender: TObject; Button: TMouseButton;
+procedure TDlgColor.SVMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+begin
+  if Button = mbLeft then
+    SVMouseMove(Sender, Shift + [ssLeft], X, Y);
+end;
+
+procedure TDlgColor.SVMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+begin
+  if not (ssLeft in Shift) then Exit;
+  FUpdating := True;
+  try
+    FS.Value := EnsureRange(X * 100 div Max(1, FSV.Width - 1), 0, 100);
+    FV.Value := 100 - EnsureRange(Y * 100 div Max(1, FSV.Height - 1), 0, 100);
+  finally
+    FUpdating := False;
+  end;
+  AplicarHSV;
+end;
+
+procedure TDlgColor.HueMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+begin
+  if Button = mbLeft then
+    HueMouseMove(Sender, Shift + [ssLeft], X, Y);
+end;
+
+procedure TDlgColor.HueMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+begin
+  if not (ssLeft in Shift) then Exit;
+  FUpdating := True;
+  try
+    FH.Value := EnsureRange(X * 359 div Max(1, FHue.Width - 1), 0, 359);
+  finally
+    FUpdating := False;
+  end;
+  AplicarHSV;
+end;
+
+procedure TDlgColor.MemMouseDown(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 var
   i: Integer;
   c: TColor;
+  sl: TStringList;
 begin
-  i := (Y div 22) * 8 + (X div 22);
-  if (i >= 0) and (i <= High(PALETA)) and HexAColor(PALETA[i], c) then
+  if Button <> mbLeft then Exit;
+  sl := ListaRecientes;
+  i := (Y div (MEMSW + MEMGAP)) * MEMCOLS + (X div (MEMSW + MEMGAP));
+  if (i >= 0) and (i < sl.Count) and HexAColor(sl[i], c) then
     SetColor(c);
 end;
 
 procedure TDlgColor.Mostrar(Sender: TObject);
 begin
   FPreview.Invalidate;
-  FPaleta.Invalidate;
+  FSV.Invalidate;
+  FHue.Invalidate;
+  FMem.Invalidate;
 end;
 
 procedure TDlgColor.Aceptar(Sender: TObject);
 begin
+  AgregarReciente(ColorHex(FColor));
   ModalResult := mrOk;
 end;
 
@@ -573,7 +938,11 @@ begin
   d := TColorDialog.Create(Self);
   try
     d.Color := FColor;
-    if d.Execute then SetColor(d.Color);
+    if d.Execute then
+    begin
+      SetColor(d.Color);
+      AgregarReciente(ColorHex(d.Color));
+    end;
   finally
     d.Free;
   end;
@@ -586,6 +955,7 @@ begin
   Result := False;
   f := TDlgColor.CreateNew(nil);
   try
+    f.FOldColor := Color;
     f.SetColor(Color);
     if f.ShowModal = mrOk then
     begin
@@ -653,6 +1023,9 @@ begin
   FFilter.Parent := Self;
   FFilter.BorderStyle := bsSingle;
   FFilter.AutoSize := False;
+  FFilter.ParentColor := False;
+  FFilter.Color := TemaActual.Editor;
+  FFilter.Font.Color := TemaActual.Texto;
   FFilter.TextHint := 'Filtrar propiedades...';
   FFilter.OnChange := FilterChange;
   FFilter.OnKeyDown := FilterKeyDown;
@@ -666,12 +1039,18 @@ begin
   FEdit := TEdit.Create(Self);
   FEdit.Parent := Self;
   FEdit.AutoSize := False;
+  FEdit.ParentColor := False;
+  FEdit.Color := TemaActual.Editor;
+  FEdit.Font.Color := TemaActual.Texto;
   FEdit.Visible := False;
   FEdit.OnKeyDown := EditKeyDown;
   FEdit.OnExit := EditExit;
 
   FSpin := TSpinEdit.Create(Self);
   FSpin.Parent := Self;
+  FSpin.ParentColor := False;
+  FSpin.Color := TemaActual.Editor;
+  FSpin.Font.Color := TemaActual.Texto;
   FSpin.Visible := False;
   FSpin.MinValue := -1000000;
   FSpin.MaxValue := 1000000;
@@ -680,10 +1059,57 @@ begin
 
   FCombo := TComboBox.Create(Self);
   FCombo.Parent := Self;
-  FCombo.Style := csDropDownList;
+  FCombo.Style := csOwnerDrawFixed;
+  FCombo.ParentColor := False;
+  FCombo.Color := TemaActual.Editor;
+  FCombo.Font.Color := TemaActual.Texto;
   FCombo.Visible := False;
   FCombo.OnSelect := ComboSelect;
   FCombo.OnExit := ComboExit;
+  FCombo.OnDrawItem := ComboDrawItem;
+  AplicarTema;
+end;
+
+procedure TInspector.AplicarTema;
+begin
+  if FFilter <> nil then
+  begin
+    FFilter.Color := TemaActual.Editor;
+    FFilter.Font.Color := TemaActual.Texto;
+  end;
+  if FEdit <> nil then
+  begin
+    FEdit.Color := TemaActual.Editor;
+    FEdit.Font.Color := TemaActual.Texto;
+  end;
+  if FSpin <> nil then
+  begin
+    FSpin.Color := TemaActual.Editor;
+    FSpin.Font.Color := TemaActual.Texto;
+  end;
+  if FCombo <> nil then
+  begin
+    FCombo.Color := TemaActual.Editor;
+    FCombo.Font.Color := TemaActual.Texto;
+  end;
+end;
+
+procedure TInspector.ComboDrawItem(Control: TWinControl; Index: Integer;
+  ARect: TRect; State: TOwnerDrawState);
+begin
+  if (FCombo = nil) or (Index < 0) or (Index >= FCombo.Items.Count) then Exit;
+  FCombo.Canvas.Brush.Style := bsSolid;
+  if odSelected in State then
+    FCombo.Canvas.Brush.Color := TemaActual.Seleccion
+  else
+    FCombo.Canvas.Brush.Color := TemaActual.Editor;
+  FCombo.Canvas.FillRect(ARect);
+  FCombo.Canvas.Font.Assign(FCombo.Font);
+  FCombo.Canvas.Font.Color := TemaActual.Texto;
+  FCombo.Canvas.Brush.Style := bsClear;
+  FCombo.Canvas.TextOut(ARect.Left + 2,
+    ARect.Top + (ARect.Bottom - ARect.Top - FCombo.Canvas.TextHeight('Ag')) div 2,
+    FCombo.Items[Index]);
 end;
 
 procedure TInspector.Limpiar;
@@ -755,14 +1181,57 @@ end;
 procedure TInspector.Finalizar;
 var
   i: Integer;
-  it: TInspectorItem;
+  it, top, sig: TInspectorItem;
+  pila: TList;
 begin
   for i := 0 to FItems.Count - 1 do
   begin
     it := TInspectorItem(FItems[i]);
-    it.TieneHijos := (i + 1 < FItems.Count) and
-      (TInspectorItem(FItems[i + 1]).Nivel > it.Nivel);
+    it.Padre := nil;
+    if i + 1 < FItems.Count then
+    begin
+      sig := TInspectorItem(FItems[i + 1]);
+      if it.EsGrupo then
+        it.TieneHijos := not (sig.EsGrupo and (sig.Nivel <= it.Nivel))
+      else
+        it.TieneHijos := sig.Nivel > it.Nivel;
+    end
+    else
+      it.TieneHijos := False;
   end;
+
+  { encadenar cada elemento con su contenedor real (grupo o propiedad) }
+  pila := TList.Create;
+  try
+    for i := 0 to FItems.Count - 1 do
+    begin
+      it := TInspectorItem(FItems[i]);
+      while pila.Count > 0 do
+      begin
+        top := TInspectorItem(pila[pila.Count - 1]);
+        if top.EsGrupo then
+        begin
+          if (it.EsGrupo and (it.Nivel <= top.Nivel)) or
+             ((not it.EsGrupo) and (it.Nivel < top.Nivel)) then
+            pila.Delete(pila.Count - 1)
+          else
+            Break;
+        end
+        else
+        begin
+          if it.Nivel <= top.Nivel then
+            pila.Delete(pila.Count - 1)
+          else
+            Break;
+        end;
+      end;
+      if pila.Count > 0 then it.Padre := TInspectorItem(pila[pila.Count - 1]);
+      if it.TieneHijos then pila.Add(it);
+    end;
+  finally
+    pila.Free;
+  end;
+
   if FSelNombre <> '' then
   begin
     FSel := -1;
@@ -816,9 +1285,11 @@ end;
 
 procedure TInspector.ScrollChange(Sender: TObject);
 begin
+  if FHiding then Exit;
   if FScrollTop <> FScroll.Position then
   begin
     FScrollTop := FScroll.Position;
+    Recalcular;
     Invalidate;
   end;
 end;
@@ -842,7 +1313,7 @@ end;
 
 procedure TInspector.Recalcular;
 var
-  i, j, y, lvl, total, listH: Integer;
+  i, y, total, listH: Integer;
   it, anc: TInspectorItem;
   f: string;
   coinc: Boolean;
@@ -871,20 +1342,15 @@ begin
     begin
       it := TInspectorItem(FItems[i]);
       coinc := True;
-      lvl := it.Nivel;
-      for j := i - 1 downto 0 do
+      anc := it.Padre;
+      while anc <> nil do
       begin
-        anc := TInspectorItem(FItems[j]);
-        if anc.Nivel < lvl then
+        if not anc.Expandido then
         begin
-          if not anc.Expandido then
-          begin
-            coinc := False;
-            Break;
-          end;
-          lvl := anc.Nivel;
-          if lvl <= 1 then Break;
+          coinc := False;
+          Break;
         end;
+        anc := anc.Padre;
       end;
       it.Visible := coinc;
     end;
@@ -897,20 +1363,46 @@ begin
       if (not it.EsGrupo) and (Pos(f, LowerCase(it.Nombre)) > 0) then
       begin
         it.Visible := True;
-        lvl := it.Nivel;
-        for j := i - 1 downto 0 do
+        anc := it.Padre;
+        while anc <> nil do
         begin
-          anc := TInspectorItem(FItems[j]);
-          if anc.Nivel < lvl then
-          begin
-            anc.Visible := True;
-            lvl := anc.Nivel;
-            if lvl <= 1 then Break;
-          end;
+          anc.Visible := True;
+          anc := anc.Padre;
         end;
       end;
     end;
   end;
+
+  { contar propiedades por grupo: total y visibles con el filtro actual }
+  for i := 0 to FItems.Count - 1 do
+  begin
+    it := TInspectorItem(FItems[i]);
+    it.TotalHijos := 0;
+    it.VisiblesHijos := 0;
+  end;
+  for i := 0 to FItems.Count - 1 do
+  begin
+    it := TInspectorItem(FItems[i]);
+    if it.EsGrupo then Continue;
+    anc := it.Padre;
+    while anc <> nil do
+    begin
+      Inc(anc.TotalHijos);
+      if it.Visible then Inc(anc.VisiblesHijos);
+      anc := anc.Padre;
+    end;
+  end;
+
+  { alto total visible y ajuste del scroll antes de pintar }
+  total := 0;
+  for i := 0 to FItems.Count - 1 do
+    if TInspectorItem(FItems[i]).Visible then
+      Inc(total, AltoFila(TInspectorItem(FItems[i])));
+
+  FScrollMax := total - listH;
+  if FScrollMax < 0 then FScrollMax := 0;
+  if FScrollTop > FScrollMax then FScrollTop := FScrollMax;
+  if FScrollTop < 0 then FScrollTop := 0;
 
   y := ALTO_TOOLBAR - FScrollTop;
   for i := 0 to FItems.Count - 1 do
@@ -928,12 +1420,6 @@ begin
       it.Alto := 0;
     end;
   end;
-  total := y - (ALTO_TOOLBAR - FScrollTop);
-
-  FScrollMax := total - listH;
-  if FScrollMax < 0 then FScrollMax := 0;
-  if FScrollTop > FScrollMax then FScrollTop := FScrollMax;
-  if FScrollTop < 0 then FScrollTop := 0;
 
   FHiding := True;
   try
@@ -972,13 +1458,22 @@ end;
 procedure TInspector.CommitEdit;
 var
   it: TInspectorItem;
-  s: string;
+  s, orig: string;
   habia: Boolean;
 begin
   if (not FMostrando) or (FEditItem = nil) then Exit;
   it := FEditItem;
   habia := False;
-  if FEdit.Visible then begin s := FEdit.Text; habia := True; end
+  if FEdit.Visible then
+  begin
+    s := FEdit.Text;
+    habia := True;
+    orig := it.Valor;
+    orig := StringReplace(orig, #13#10, ' ', [rfReplaceAll]);
+    orig := StringReplace(orig, #10, ' ', [rfReplaceAll]);
+    orig := StringReplace(orig, #13, ' ', [rfReplaceAll]);
+    if s = orig then habia := False;
+  end
   else if FSpin.Visible then begin s := IntToStr(FSpin.Value); habia := True; end
   else if FCombo.Visible then begin s := FCombo.Text; habia := True; end
   else s := it.Valor;
@@ -1065,7 +1560,6 @@ end;
 procedure TInspector.Activar(Item: TInspectorItem);
 var
   c: TColor;
-  s: string;
 begin
   if Item = nil then Exit;
   case Item.Editor of
@@ -1084,11 +1578,7 @@ begin
           SetValor(Item, IntToStr(Integer(c)));
       end;
     ieStrings:
-      begin
-        s := Item.Valor;
-        if DialogoTexto('Editar ' + Item.Nombre, s, s) then
-          SetValor(Item, s);
-      end;
+      MostrarEdit(Item);
     ieEvento:
       MostrarCombo(Item);
     ieFuente, ieObjeto:
@@ -1189,7 +1679,8 @@ end;
 procedure TInspector.DibujarGrupo(Item: TInspectorItem);
 var
   r, rb: TRect;
-  x: Integer;
+  x, tx, ty: Integer;
+  sTot, sVis: string;
 begin
   r := Rect(0, Item.Y, AnchoUtil + ANCHO_SCROLL, Item.Y + Item.Alto);
   Canvas.Brush.Style := bsSolid;
@@ -1217,8 +1708,22 @@ begin
   Canvas.Font.Style := [fsBold];
   Canvas.Font.Color := TemaActual.Texto;
   Canvas.Brush.Style := bsClear;
-  Canvas.TextOut(x + 18, Item.Y + (Item.Alto - Canvas.TextHeight('Ag')) div 2,
-    Item.Nombre);
+  ty := Item.Y + (Item.Alto - Canvas.TextHeight('Ag')) div 2;
+  Canvas.TextOut(x + 18, ty, Item.Nombre);
+
+  { contadores: visibles (acento) y total (suave) a la derecha del grupo }
+  if Item.TotalHijos > 0 then
+  begin
+    Canvas.Font.Style := [];
+    sTot := IntToStr(Item.TotalHijos);
+    sVis := IntToStr(Item.VisiblesHijos);
+    tx := AnchoUtil - 8 - Canvas.TextWidth(sTot);
+    Canvas.Font.Color := TemaActual.TextoSuave;
+    Canvas.TextOut(tx, ty, sTot);
+    tx := tx - 12 - Canvas.TextWidth(sVis);
+    Canvas.Font.Color := TemaActual.Acento;
+    Canvas.TextOut(tx, ty, sVis);
+  end;
   Canvas.Font.Style := [];
 end;
 
@@ -1319,7 +1824,13 @@ begin
     DibujarFlecha(rv.Right - 15, Item.Y + 8);
 
   if Item.ConBoton then
-    DibujarPuntos(rv.Right - 40, Item.Y + 5)
+  begin
+    Canvas.Brush.Style := bsSolid;
+    Canvas.Brush.Color := TemaActual.PanelAlt;
+    Canvas.Pen.Color := TemaActual.Borde;
+    Canvas.Rectangle(Rect(rv.Right - 40, Item.Y + 3, rv.Right - 5, Item.Y + Item.Alto - 3));
+    DibujarPuntos(rv.Right - 33, Item.Y + 7);
+  end
   else if Item.Editor in [ieEntero] then
   begin
     Canvas.Brush.Color := TemaActual.TextoSuave;
@@ -1433,13 +1944,14 @@ begin
 
   if X < FColVal then Exit;
 
-  if it.ConBoton and (X >= AnchoUtil - 46) and (X <= AnchoUtil - 28) then
+  if it.ConBoton and (X >= AnchoUtil - 44) and (X <= AnchoUtil - 6) then
   begin
     if it.Editor = ieEvento then
     begin
       if Assigned(FOnCrearEvento) then FOnCrearEvento(it);
     end
-    else if (it.Editor = ieFuente) or (it.Editor = ieObjeto) then
+    else if (it.Editor = ieFuente) or (it.Editor = ieObjeto) or
+            (it.Editor = ieStrings) then
     begin
       if Assigned(FOnAccion) then FOnAccion(it);
     end
@@ -1472,6 +1984,8 @@ begin
   Seleccionar(it);
   if (it.Editor = ieEvento) and Assigned(FOnCrearEvento) then
     FOnCrearEvento(it)
+  else if (it.Editor = ieStrings) and Assigned(FOnAccion) then
+    FOnAccion(it)
   else if it.TieneHijos then
     Alternar(it)
   else
@@ -1492,6 +2006,7 @@ begin
   finally
     FHiding := False;
   end;
+  Recalcular;
   Invalidate;
   Result := True;
 end;
@@ -1544,5 +2059,8 @@ begin
   { sin seleccion no se aplica nada; solo se oculta }
   if not FHiding then OcultarEditores;
 end;
+
+finalization
+  FRecientes.Free;
 
 end.

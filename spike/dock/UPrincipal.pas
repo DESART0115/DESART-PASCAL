@@ -1317,8 +1317,8 @@ begin
   if FTodoPanel <> nil then begin FTodoPanel.Color := TemaActual.Panel; end;
   if FTodoList <> nil then begin FTodoList.Color := TemaActual.Panel; FTodoList.Font.Color := TemaActual.Texto; end;
   if FTodoEdit <> nil then begin FTodoEdit.Color := TemaActual.PanelAlt; FTodoEdit.Font.Color := TemaActual.Texto; end;
-  if FInspector <> nil then begin FInspector.Color := TemaActual.Panel; FInspector.Font.Color := TemaActual.Texto; FInspector.Invalidate; end;
-  if FEventosLista <> nil then begin FEventosLista.Color := TemaActual.Panel; FEventosLista.Font.Color := TemaActual.Texto; FEventosLista.Invalidate; end;
+  if FInspector <> nil then begin FInspector.Color := TemaActual.Panel; FInspector.Font.Color := TemaActual.Texto; FInspector.AplicarTema; FInspector.Invalidate; end;
+  if FEventosLista <> nil then begin FEventosLista.Color := TemaActual.Panel; FEventosLista.Font.Color := TemaActual.Texto; FEventosLista.AplicarTema; FEventosLista.Invalidate; end;
   if FPanelColoc <> nil then begin FPanelColoc.Color := TemaActual.Fondo; FPanelColoc.Invalidate; end;
   FPestDoc.Invalidate;
   FDesTema.Invalidate;
@@ -6056,8 +6056,11 @@ procedure TFormPrincipal.RefrescarInspectorLateral;
     end;
     p2 := GetPropInfo(F, 'Name');
     if p2 <> nil then
-      FInspector.AgregarPropiedad('Name', ValorPropiedad(F, p2), ieTexto, F, p2,
+    begin
+      sty := FInspector.AgregarPropiedad('Name', ValorPropiedad(F, p2), ieEnum, F, p2,
         DescripcionPropiedad('Font.Name'), 2, False);
+      LlenarOpciones(sty, F, p2);
+    end;
     p2 := GetPropInfo(F, 'Pitch');
     if p2 <> nil then
     begin
@@ -6498,7 +6501,8 @@ begin
       if tn = 'TFont' then Result := ieFuente
       else Result := ieObjeto;
     tkSString, tkLString, tkAString, tkUString, tkWString:
-      if (P^.Name = 'Caption') or (P^.Name = 'Hint') or (P^.Name = 'Text') or
+      if (P^.Name = 'Name') and (Obj is TFont) then Result := ieEnum
+      else if (P^.Name = 'Caption') or (P^.Name = 'Hint') or (P^.Name = 'Text') or
          (P^.Name = 'Lines') or (P^.Name = 'Items') then Result := ieStrings
       else Result := ieTexto;
     tkMethod: Result := ieEvento;
@@ -6578,6 +6582,10 @@ begin
   else if P^.PropType^.Name = 'TModalResult' then
   begin
     for i := 0 to High(MODALRESULTADOS) do Item.Opciones.Add(MODALRESULTADOS[i]);
+  end
+  else if (P^.Name = 'Name') and (Obj is TFont) then
+  begin
+    Item.Opciones.Assign(Screen.Fonts);
   end;
 end;
 
@@ -6983,6 +6991,7 @@ end;
 procedure TFormPrincipal.DoInspectorAccion(Item: TInspectorItem);
 var
   fd: TFontDialog;
+  s: string;
 begin
   if Item = nil then Exit;
   if Item.Editor = ieFuente then
@@ -7002,6 +7011,13 @@ begin
         fd.Free;
       end;
     end;
+    Exit;
+  end;
+  if Item.Editor = ieStrings then
+  begin
+    s := Item.Valor;
+    if DialogoTexto('Editar ' + Item.Nombre, s, s) then
+      DoInspectorSetValor(Item, s);
     Exit;
   end;
   if Item.RTTINombre = 'TabOrder' then

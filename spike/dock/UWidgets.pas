@@ -896,6 +896,9 @@ begin
   begin
     { objeto LCL real (sin Parent): existe para propiedades/RTTI; visual lo dibuja el disenador }
     FComps[FCompCount].Control.SetBounds(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top);
+    { fuente por defecto de los componentes del disenador }
+    FComps[FCompCount].Control.Font.Name := 'Tahoma';
+    FComps[FCompCount].Control.Font.Size := 10;
     try
       FComps[FCompCount].Control.Name := Nombre;
     except
