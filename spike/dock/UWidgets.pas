@@ -238,6 +238,37 @@ begin
   Result := Result + '...';
 end;
 
+procedure TextoMultilinea(C: TCanvas; const R: TRect; const S: string;
+  CentrarH, CentrarV: Boolean);
+var
+  sl: TStringList;
+  i, x, y, lh: Integer;
+  linea: string;
+begin
+  sl := TStringList.Create;
+  try
+    sl.Text := AdjustLineBreaks(S);
+    if sl.Count = 0 then Exit;
+    lh := C.TextHeight('Ag');
+    if CentrarV then
+      y := R.Top + ((R.Bottom - R.Top) - sl.Count * lh) div 2
+    else
+      y := R.Top;
+    for i := 0 to sl.Count - 1 do
+    begin
+      linea := sl[i];
+      if CentrarH then
+        x := R.Left + ((R.Right - R.Left) - C.TextWidth(linea)) div 2
+      else
+        x := R.Left;
+      C.TextOut(x, y, linea);
+      Inc(y, lh);
+    end;
+  finally
+    sl.Free;
+  end;
+end;
+
 { ---------------- TBotonTema ---------------- }
 
 constructor TBotonTema.Create(AOwner: TComponent);
@@ -1242,7 +1273,7 @@ begin
     begin
       Canvas.Brush.Style := bsClear;
       Canvas.Font.Color := TemaActual.Texto;
-      Canvas.TextOut(cr.Left, cr.Top, FComps[ci].Caption);
+      TextoMultilinea(Canvas, cr, FComps[ci].Caption, False, False);
     end
     else if FComps[ci].Tipo = 'Edit' then
     begin
@@ -1336,7 +1367,7 @@ begin
       Canvas.MoveTo(cr.Right-1, cr.Top+1); Canvas.LineTo(cr.Right-1, cr.Bottom-1); Canvas.LineTo(cr.Left, cr.Bottom-1);
       Canvas.Brush.Style := bsClear;
       Canvas.Font.Color := clBlack;
-      Canvas.TextOut(cr.Left + ((cr.Right-cr.Left-Canvas.TextWidth(FComps[ci].Caption)) div 2), cr.Top + ((cr.Bottom-cr.Top-Canvas.TextHeight('Ag')) div 2), FComps[ci].Caption);
+      TextoMultilinea(Canvas, cr, FComps[ci].Caption, True, True);
     end
     else
     begin

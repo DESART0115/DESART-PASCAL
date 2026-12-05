@@ -56,6 +56,46 @@ type
 
 implementation
 
+{ Codifica saltos de linea para poder guardarlos en un INI de una sola linea. }
+function CodificarMultilinea(const S: string): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 1 to Length(S) do
+    case S[i] of
+      '\': Result := Result + '\\';
+      #13: Result := Result + '\r';
+      #10: Result := Result + '\n';
+    else
+      Result := Result + S[i];
+    end;
+end;
+
+function DecodificarMultilinea(const S: string): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  i := 1;
+  while i <= Length(S) do
+  begin
+    if S[i] = '\' then
+    begin
+      if (i < Length(S)) and (S[i + 1] = 'r') then
+      begin Result := Result + #13; Inc(i, 2); end
+      else if (i < Length(S)) and (S[i + 1] = 'n') then
+      begin Result := Result + #10; Inc(i, 2); end
+      else if (i < Length(S)) and (S[i + 1] = '\') then
+      begin Result := Result + '\'; Inc(i, 2); end
+      else
+      begin Result := Result + S[i]; Inc(i); end;
+    end
+    else
+    begin Result := Result + S[i]; Inc(i); end;
+  end;
+end;
+
 constructor TDocumento.Create(AOwner: TComponent; const ATexto, ANombre: string;
   AConForm: Boolean; const ARect: TRect);
 begin
@@ -254,19 +294,19 @@ begin
         ciComp := Hoja.AgregarComponente(
           s,
           ini.ReadString('Comp' + IntToStr(i), 'Nombre', s + IntToStr(i+1)),
-          ini.ReadString('Comp' + IntToStr(i), 'Caption', s),
+          DecodificarMultilinea(ini.ReadString('Comp' + IntToStr(i), 'Caption', s)),
           Rect(
             ini.ReadInteger('Comp' + IntToStr(i), 'Left', 8),
             ini.ReadInteger('Comp' + IntToStr(i), 'Top', 8),
             ini.ReadInteger('Comp' + IntToStr(i), 'Right', 80),
             ini.ReadInteger('Comp' + IntToStr(i), 'Bottom', 30)));
         cc := Hoja.Comps[ciComp];
-        cc.Texto := ini.ReadString('Comp' + IntToStr(i), 'Texto', cc.Caption);
+        cc.Texto := DecodificarMultilinea(ini.ReadString('Comp' + IntToStr(i), 'Texto', cc.Caption));
         cc.Marcado := ini.ReadBool('Comp' + IntToStr(i), 'Marcado', False);
-        cc.Items := ini.ReadString('Comp' + IntToStr(i), 'Items', '');
+        cc.Items := DecodificarMultilinea(ini.ReadString('Comp' + IntToStr(i), 'Items', ''));
         cc.Visible := ini.ReadBool('Comp' + IntToStr(i), 'Visible', True);
         cc.Enabled := ini.ReadBool('Comp' + IntToStr(i), 'Enabled', True);
-        cc.Hint := ini.ReadString('Comp' + IntToStr(i), 'Hint', '');
+        cc.Hint := DecodificarMultilinea(ini.ReadString('Comp' + IntToStr(i), 'Hint', ''));
         cc.TabOrder := ini.ReadInteger('Comp' + IntToStr(i), 'TabOrder', i);
         cc.Color := TColor(ini.ReadInteger('Comp' + IntToStr(i), 'Color', Integer(clDefault)));
         cc.AutoSizeC := ini.ReadBool('Comp' + IntToStr(i), 'AutoSizeC', cc.Tipo = 'Label');
@@ -279,7 +319,7 @@ begin
         cc.TextHint := ini.ReadString('Comp' + IntToStr(i), 'TextHint', '');
         cc.MaxLength := ini.ReadInteger('Comp' + IntToStr(i), 'MaxLength', 0);
         cc.ModalResult := ini.ReadInteger('Comp' + IntToStr(i), 'ModalResult', 0);
-        cc.ActionName := ini.ReadString('Comp' + IntToStr(i), 'ActionName', '');
+        cc.ActionName := DecodificarMultilinea(ini.ReadString('Comp' + IntToStr(i), 'ActionName', ''));
         Hoja.Comps[ciComp] := cc;
       end;
       Hoja.SincronizarTodos;
@@ -331,17 +371,17 @@ begin
       begin
         ini.WriteString('Comp' + IntToStr(i), 'Tipo', Hoja.Comps[i].Tipo);
         ini.WriteString('Comp' + IntToStr(i), 'Nombre', Hoja.Comps[i].Nombre);
-        ini.WriteString('Comp' + IntToStr(i), 'Caption', Hoja.Comps[i].Caption);
-        ini.WriteString('Comp' + IntToStr(i), 'Texto', Hoja.Comps[i].Texto);
+        ini.WriteString('Comp' + IntToStr(i), 'Caption', CodificarMultilinea(Hoja.Comps[i].Caption));
+        ini.WriteString('Comp' + IntToStr(i), 'Texto', CodificarMultilinea(Hoja.Comps[i].Texto));
         ini.WriteInteger('Comp' + IntToStr(i), 'Left', Hoja.Comps[i].R.Left);
         ini.WriteInteger('Comp' + IntToStr(i), 'Top', Hoja.Comps[i].R.Top);
         ini.WriteInteger('Comp' + IntToStr(i), 'Right', Hoja.Comps[i].R.Right);
         ini.WriteInteger('Comp' + IntToStr(i), 'Bottom', Hoja.Comps[i].R.Bottom);
         ini.WriteBool('Comp' + IntToStr(i), 'Marcado', Hoja.Comps[i].Marcado);
-        ini.WriteString('Comp' + IntToStr(i), 'Items', Hoja.Comps[i].Items);
+        ini.WriteString('Comp' + IntToStr(i), 'Items', CodificarMultilinea(Hoja.Comps[i].Items));
         ini.WriteBool('Comp' + IntToStr(i), 'Visible', Hoja.Comps[i].Visible);
         ini.WriteBool('Comp' + IntToStr(i), 'Enabled', Hoja.Comps[i].Enabled);
-        ini.WriteString('Comp' + IntToStr(i), 'Hint', Hoja.Comps[i].Hint);
+        ini.WriteString('Comp' + IntToStr(i), 'Hint', CodificarMultilinea(Hoja.Comps[i].Hint));
         ini.WriteInteger('Comp' + IntToStr(i), 'TabOrder', Hoja.Comps[i].TabOrder);
         ini.WriteInteger('Comp' + IntToStr(i), 'Color', Integer(Hoja.Comps[i].Color));
         ini.WriteBool('Comp' + IntToStr(i), 'AutoSizeC', Hoja.Comps[i].AutoSizeC);
@@ -354,7 +394,7 @@ begin
         ini.WriteString('Comp' + IntToStr(i), 'TextHint', Hoja.Comps[i].TextHint);
         ini.WriteInteger('Comp' + IntToStr(i), 'MaxLength', Hoja.Comps[i].MaxLength);
         ini.WriteInteger('Comp' + IntToStr(i), 'ModalResult', Hoja.Comps[i].ModalResult);
-        ini.WriteString('Comp' + IntToStr(i), 'ActionName', Hoja.Comps[i].ActionName);
+        ini.WriteString('Comp' + IntToStr(i), 'ActionName', CodificarMultilinea(Hoja.Comps[i].ActionName));
       end;
     end;
   finally
