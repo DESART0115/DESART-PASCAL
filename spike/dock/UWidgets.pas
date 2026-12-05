@@ -184,6 +184,8 @@ type
     FCompDrag: Boolean;
     FCompResize: Integer;
     FCompDragOff: TPoint;
+    FGuiaVOn, FGuiaHOn: Boolean;
+    FGuiaV, FGuiaH: Integer;
     FOnSelChange: TNotifyEvent;
     FZoom: Double;
     FScrollX, FScrollY: Integer;
@@ -197,6 +199,7 @@ type
     function FormRectPantalla(out fr: TRect; out scale: Double): Boolean;
     function CompAt(const P: TPoint; const fr: TRect; scale: Double): Integer;
     function RectComp(ci: Integer; const fr: TRect; scale: Double): TRect;
+    procedure CalcularGuias(var nr: TRect; Ignorar: Integer);
     function EsNoVisual(ci: Integer): Boolean;
     function GetComp(Index: Integer): TDesComp;
     procedure SetComp(Index: Integer; const V: TDesComp);
@@ -1142,6 +1145,77 @@ begin
                    fr.Left + Round(FComps[ci].R.Right * scale),
                    fr.Top + 22 + Round(FComps[ci].R.Bottom * scale));
 end;
+procedure THojaDiseno.CalcularGuias(var nr: TRect; Ignorar: Integer);
+const
+  TOL = 4;
+var
+  i, fw, fh, best, bestDelta, bestC: Integer;
+  orig: TRect;
+
+  procedure ProbarX(xc: Integer);
+  var
+    d: Integer;
+  begin
+    d := xc - orig.Left;
+    if Abs(d) < best then begin best := Abs(d); bestDelta := d; bestC := xc; end;
+    d := xc - (orig.Left + orig.Right) div 2;
+    if Abs(d) < best then begin best := Abs(d); bestDelta := d; bestC := xc; end;
+    d := xc - orig.Right;
+    if Abs(d) < best then begin best := Abs(d); bestDelta := d; bestC := xc; end;
+  end;
+
+  procedure ProbarY(yc: Integer);
+  var
+    d: Integer;
+  begin
+    d := yc - orig.Top;
+    if Abs(d) < best then begin best := Abs(d); bestDelta := d; bestC := yc; end;
+    d := yc - (orig.Top + orig.Bottom) div 2;
+    if Abs(d) < best then begin best := Abs(d); bestDelta := d; bestC := yc; end;
+    d := yc - orig.Bottom;
+    if Abs(d) < best then begin best := Abs(d); bestDelta := d; bestC := yc; end;
+  end;
+
+begin
+  fw := FFormRect.Right - FFormRect.Left;
+  fh := FFormRect.Bottom - FFormRect.Top;
+  FGuiaVOn := False;
+  FGuiaHOn := False;
+
+  orig := nr;
+  best := TOL + 1; bestDelta := 0; bestC := 0;
+  ProbarX(0); ProbarX(fw div 2); ProbarX(fw);
+  for i := 0 to FCompCount - 1 do
+    if (i <> Ignorar) and (not EsNoVisualComp(FComps[i].Tipo)) then
+    begin
+      ProbarX(FComps[i].R.Left);
+      ProbarX((FComps[i].R.Left + FComps[i].R.Right) div 2);
+      ProbarX(FComps[i].R.Right);
+    end;
+  if best <= TOL then
+  begin
+    Types.OffsetRect(nr, bestDelta, 0);
+    FGuiaVOn := True;
+    FGuiaV := bestC;
+  end;
+
+  orig := nr;
+  best := TOL + 1; bestDelta := 0; bestC := 0;
+  ProbarY(0); ProbarY((fh - 22) div 2); ProbarY(fh - 22);
+  for i := 0 to FCompCount - 1 do
+    if (i <> Ignorar) and (not EsNoVisualComp(FComps[i].Tipo)) then
+    begin
+      ProbarY(FComps[i].R.Top);
+      ProbarY((FComps[i].R.Top + FComps[i].R.Bottom) div 2);
+      ProbarY(FComps[i].R.Bottom);
+    end;
+  if best <= TOL then
+  begin
+    Types.OffsetRect(nr, 0, bestDelta);
+    FGuiaHOn := True;
+    FGuiaH := bestC;
+  end;
+end;
 function THojaDiseno.CompAt(const P: TPoint; const fr: TRect; scale: Double): Integer;
 var
   i: Integer; cr: TRect;
@@ -1534,6 +1608,24 @@ begin
   Canvas.TextOut(fr.Left + 8, fr.Bottom - 18, IntToStr(fw) + ' x ' + IntToStr(fh));
   Canvas.Brush.Style := bsSolid;
 
+  { guias de alineacion mientras se arrastra un componente }
+  if FGuiaVOn then
+  begin
+    Canvas.Pen.Style := psSolid;
+    Canvas.Pen.Color := clGreen;
+    hx := fr.Left + Round(FGuiaV * scale);
+    Canvas.MoveTo(hx, fr.Top);
+    Canvas.LineTo(hx, fr.Bottom);
+  end;
+  if FGuiaHOn then
+  begin
+    Canvas.Pen.Style := psSolid;
+    Canvas.Pen.Color := clBlue;
+    hy := fr.Top + 22 + Round(FGuiaH * scale);
+    Canvas.MoveTo(fr.Left, hy);
+    Canvas.LineTo(fr.Right, hy);
+  end;
+
   if FSelComp = -1 then
   begin
     for i := 0 to 7 do
@@ -1747,6 +1839,7 @@ begin
       if nr.Top < 0 then Types.OffsetRect(nr, 0, -nr.Top);
       if nr.Right > fw then Types.OffsetRect(nr, fw - nr.Right, 0);
       if nr.Bottom > fh - 22 then Types.OffsetRect(nr, 0, (fh - 22) - nr.Bottom);
+      CalcularGuias(nr, FSelComp);
       FComps[FSelComp].R := nr; FCompDragOff := Point(X,Y);
       if FComps[FSelComp].Control <> nil then
         FComps[FSelComp].Control.SetBounds(nr.Left, nr.Top, nr.Right-nr.Left, nr.Bottom-nr.Top);
@@ -1843,6 +1936,8 @@ begin
     Exit;
   end;
   FDrag := False; FResize := 0; FCompDrag := False; FCompResize := 0;
+  FGuiaVOn := False; FGuiaHOn := False;
+  Invalidate;
 end;
 
 function THojaDiseno.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean;

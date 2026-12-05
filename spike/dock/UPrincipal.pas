@@ -49,8 +49,11 @@ type
   TFormPrincipal = class(TForm)
   private
     FBarra, FPaleta, FContexto: TPanel;
+    FBarraCmd: TPanel;
+    FComandos: array[0..15] of TSpeedButton;
     FPaletaTabs: TPestanas;
-    FCompBtns: array[0..11] of TSpeedButton;
+    FCompBtns: array[0..63] of TSpeedButton;
+    FPaletaN: Integer;
     FFiltroComp: TEdit;
     FBtnFiltroComp: TSpeedButton;
     FTitulo, FCtxLbl: TLabel;
@@ -236,6 +239,9 @@ type
     procedure ColocMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure DoPaleta(Sender: TObject);
     procedure DoPaletaTab(Sender: TObject);
+    procedure DoComando(Sender: TObject);
+    procedure CargarComandos;
+    procedure ReflowPaleta;
     procedure DoFiltroComp(Sender: TObject);
     procedure LimpiarFiltroComp(Sender: TObject);
     procedure DoEjecutar(Sender: TObject);
@@ -495,6 +501,46 @@ begin
   Result.Margin := 0;
 end;
 
+function CarpetaIconos: string;
+var
+  d: string;
+  i: Integer;
+begin
+  d := ExtractFileDir(Application.ExeName);
+  for i := 1 to 8 do
+  begin
+    if DirectoryExists(IncludeTrailingPathDelimiter(d) + 'ICONOS') then
+      Exit(IncludeTrailingPathDelimiter(d) + 'ICONOS');
+    d := ExtractFileDir(d);
+    if d = '' then Break;
+  end;
+  Result := '';
+end;
+
+const
+  CMD_ICONS: array[0..15] of string = (
+    '01_NuevaUnidad.bmp', '02_NuevoFormulario.bmp', '03_Abrir.bmp',
+    '04_Guardar.bmp', '05_GuardarTodo.bmp', '06_AlternarFormUnidad.bmp',
+    '07_Ventanas.bmp', '08_VerUnidades.bmp', '09_VerFormularios.bmp',
+    '10_Compilar.bmp', '11_Ejecutar.bmp', '12_Pausa.bmp', '13_Detener.bmp',
+    '14_PasoEntrar.bmp', '15_PasoSobre.bmp', '16_PasoSalir.bmp');
+  CMD_HINTS: array[0..15] of string = (
+    'Nueva unidad', 'Nuevo formulario', 'Abrir', 'Guardar', 'Guardar todo',
+    'Alternar formulario/unidad', 'Ventanas', 'Ver unidades', 'Ver formularios',
+    'Compilar', 'Ejecutar', 'Pausa', 'Detener', 'Paso entrando',
+    'Paso sobre', 'Paso saliendo');
+  CMD_ON: array[0..15] of Boolean = (
+    True, True, True, True, True, True, False, True, True, True, True,
+    False, True, True, True, False);
+  PALETA_LABELS: array[0..14] of string = (
+    'Standard', 'Additional', 'Common', 'Dialogs', 'Data Access', 'Data Ctl',
+    'Misc', 'System', 'Chart', 'IPro', 'OpenGL', 'Script', 'RTTI',
+    'SQLdb', 'SynEdit');
+  PALETA_FOLDERS: array[0..14] of string = (
+    'Standard', 'Additional', 'Common_Controls', 'Dialogs', 'Data_Access',
+    'Data_Controls', 'Misc', 'System', 'Chart', 'IPro', 'OpenGL',
+    'Pascal_Script', 'RTTI', 'SQLdb', 'SynEdit');
+
 procedure TFormPrincipal.Construir;
 var
   i: Integer;
@@ -513,6 +559,22 @@ begin
   FTitulo.Font.Style := [fsBold];
   FTitulo.Font.Size := 11;
   FTitulo.SetBounds(14, 9, 90, 20);
+
+  FBarraCmd := TPanel.Create(Self);
+  FBarraCmd.Parent := FBarra;
+  FBarraCmd.BevelOuter := bvNone;
+  FBarraCmd.ParentBackground := False;
+  for i := 0 to 15 do
+  begin
+    FComandos[i] := TSpeedButton.Create(Self);
+    FComandos[i].Parent := FBarraCmd;
+    FComandos[i].Flat := True;
+    FComandos[i].Tag := i;
+    FComandos[i].SetBounds(i * 26, 2, 24, 24);
+    FComandos[i].ShowHint := True;
+    FComandos[i].OnClick := DoComando;
+  end;
+  CargarComandos;
 
   FBtAyuda := NuevoSpeed(FBarra, '?', 'Ayuda (F1)', 'Segoe UI', 10);
   FBtAyuda.Left := 9999;
@@ -582,26 +644,23 @@ begin
 
   FPaletaTabs := TPestanas.Create(Self);
   FPaletaTabs.Parent := FPaleta;
-  FPaletaTabs.Paginas.Add('Standard');
-  FPaletaTabs.Paginas.Add('Additional');
-  FPaletaTabs.Paginas.Add('Common Controls');
-  FPaletaTabs.Paginas.Add('Dialogs');
-  FPaletaTabs.Paginas.Add('Menus');
-  FPaletaTabs.Paginas.Add('System');
+  for i := 0 to High(PALETA_LABELS) do
+    FPaletaTabs.Paginas.Add(PALETA_LABELS[i]);
   FPaletaTabs.OnCambio := DoPaletaTab;
 
-  FCompBtns[0] := TSpeedButton.Create(Self); FCompBtns[0].Parent := FPaleta; FCompBtns[0].OnClick := DoPaleta;
-  FCompBtns[1] := TSpeedButton.Create(Self); FCompBtns[1].Parent := FPaleta; FCompBtns[1].OnClick := DoPaleta;
-  FCompBtns[2] := TSpeedButton.Create(Self); FCompBtns[2].Parent := FPaleta; FCompBtns[2].OnClick := DoPaleta;
-  FCompBtns[3] := TSpeedButton.Create(Self); FCompBtns[3].Parent := FPaleta; FCompBtns[3].OnClick := DoPaleta;
-  FCompBtns[4] := TSpeedButton.Create(Self); FCompBtns[4].Parent := FPaleta; FCompBtns[4].OnClick := DoPaleta;
-  FCompBtns[5] := TSpeedButton.Create(Self); FCompBtns[5].Parent := FPaleta; FCompBtns[5].OnClick := DoPaleta;
-  FCompBtns[6] := TSpeedButton.Create(Self); FCompBtns[6].Parent := FPaleta; FCompBtns[6].OnClick := DoPaleta;
-  FCompBtns[7] := TSpeedButton.Create(Self); FCompBtns[7].Parent := FPaleta; FCompBtns[7].OnClick := DoPaleta;
-  FCompBtns[8] := TSpeedButton.Create(Self); FCompBtns[8].Parent := FPaleta; FCompBtns[8].OnClick := DoPaleta;
-  FCompBtns[9] := TSpeedButton.Create(Self); FCompBtns[9].Parent := FPaleta; FCompBtns[9].OnClick := DoPaleta;
-  FCompBtns[10] := TSpeedButton.Create(Self); FCompBtns[10].Parent := FPaleta; FCompBtns[10].OnClick := DoPaleta;
-  FCompBtns[11] := TSpeedButton.Create(Self); FCompBtns[11].Parent := FPaleta; FCompBtns[11].OnClick := DoPaleta;
+  for i := 0 to High(FCompBtns) do
+  begin
+    FCompBtns[i] := TSpeedButton.Create(Self);
+    FCompBtns[i].Parent := FPaleta;
+    FCompBtns[i].Flat := True;
+    FCompBtns[i].Spacing := 0;
+    FCompBtns[i].Margin := 0;
+    FCompBtns[i].ShowHint := True;
+    FCompBtns[i].Visible := False;
+    FCompBtns[i].Enabled := False;
+    FCompBtns[i].OnClick := DoPaleta;
+  end;
+  FPaletaN := 0;
 
   FFiltroComp := TEdit.Create(Self);
   FFiltroComp.Parent := FPaleta;
@@ -1228,6 +1287,7 @@ begin
   Font.Color := TemaActual.Texto;
 
   FBarra.Color := TemaActual.Panel;
+  if FBarraCmd <> nil then FBarraCmd.Color := TemaActual.Panel;
   FPaleta.Color := TemaActual.Panel;
   FContexto.Color := TemaActual.PanelAlt;
   FCentro.Color := TemaActual.Fondo;
@@ -1352,7 +1412,7 @@ begin
   FBtGuardarSesion.Font.Color := TemaActual.Texto; FBtGuardarSesion.Invalidate;
   if FBtAyuda <> nil then begin FBtAyuda.Font.Color := TemaActual.Texto; FBtAyuda.Invalidate; end;
   if FBtExportar <> nil then begin FBtExportar.Font.Color := TemaActual.Texto; FBtExportar.Invalidate; end;
-  for i := 0 to 11 do
+  for i := 0 to High(FCompBtns) do
   begin
     FCompBtns[i].Flat := True;
     FCompBtns[i].Font.Color := TemaActual.Texto;
@@ -1467,11 +1527,16 @@ begin
   FBarra.SetBounds(0, 0, w, AH);
 
   FTitulo.SetBounds(14, 9, 90, 20);
+  FBarraCmd.Visible := w >= 1100;
+  FBarraCmd.SetBounds(110, 2, 16 * 26, 30);
   FBtEjecutar.SetBounds(106, 5, 30, 26);
   FBtCompilar.SetBounds(142, 5, 30, 26);
   FBtDetener.SetBounds(178, 5, 30, 26);
   FBtExportar.SetBounds(214, 5, 96, 26);
-  FBtExportar.Visible := True;
+  FBtEjecutar.Visible := not FBarraCmd.Visible;
+  FBtCompilar.Visible := not FBarraCmd.Visible;
+  FBtDetener.Visible := not FBarraCmd.Visible;
+  FBtExportar.Visible := not FBarraCmd.Visible;
 
   FBtGuardarSesion.SetBounds(320, 5, 30, 26);
   if FLblSesionBar <> nil then FLblSesionBar.SetBounds(354, 9, 44, 18);
@@ -1485,9 +1550,9 @@ begin
   FDesComp.SetBounds(w - 470, 5, 92, 26);
   FDesTema.Visible := w >= 1020;
   FDesModo.Visible := w >= 900;
-  FDesSesion.Visible := w >= 720;
+  FDesSesion.Visible := (w >= 720) and (not FBarraCmd.Visible);
   FDesComp.Visible := w >= 1120;
-  FBtGuardarSesion.Visible := w >= 680;
+  FBtGuardarSesion.Visible := (w >= 680) and (not FBarraCmd.Visible);
   if FLblTemaBar <> nil then FLblTemaBar.Visible := FDesTema.Visible;
   if FLblModoBar <> nil then FLblModoBar.Visible := FDesModo.Visible;
   if FLblSesionBar <> nil then FLblSesionBar.Visible := FDesSesion.Visible;
@@ -1496,11 +1561,12 @@ begin
   FPaleta.SetBounds(0, AH, w, PAL);
   FPaletaTabs.SetBounds(0, 0, w, 28);
   px := 2;
-  for i := 0 to 11 do
-  begin
-    FCompBtns[i].SetBounds(px, 30, 28, 28);
-    Inc(px, 28);
-  end;
+  for i := 0 to High(FCompBtns) do
+    if FCompBtns[i].Visible then
+    begin
+      FCompBtns[i].SetBounds(px, 30, 24, 24);
+      Inc(px, 26);
+    end;
   if FFiltroComp <> nil then
   begin
     FFiltroComp.Visible := w >= 620;
@@ -2304,6 +2370,64 @@ end;
 
 { -------------------------------------------------------------------- menus }
 
+procedure TFormPrincipal.CargarComandos;
+var
+  i: Integer;
+  base, ruta: string;
+begin
+  base := CarpetaIconos;
+  if base <> '' then
+    base := IncludeTrailingPathDelimiter(base) + 'Comandos' + PathDelim;
+  for i := 0 to 15 do
+  begin
+    FComandos[i].Hint := CMD_HINTS[i];
+    FComandos[i].Enabled := CMD_ON[i];
+    if base <> '' then
+    begin
+      ruta := base + CMD_ICONS[i];
+      if FileExists(ruta) then
+      begin
+        try
+          FComandos[i].Glyph.LoadFromFile(ruta);
+          FComandos[i].Glyph.Transparent := True;
+          if (FComandos[i].Glyph.Width > 0) and (FComandos[i].Glyph.Height > 0) then
+            FComandos[i].Glyph.TransparentColor :=
+              FComandos[i].Glyph.Canvas.Pixels[0, FComandos[i].Glyph.Height - 1];
+          FComandos[i].NumGlyphs := 1;
+        except
+          FComandos[i].Glyph.Clear;
+        end;
+      end;
+    end;
+  end;
+end;
+
+procedure TFormPrincipal.DoComando(Sender: TObject);
+var
+  idx: Integer;
+begin
+  if not (Sender is TSpeedButton) then Exit;
+  idx := TSpeedButton(Sender).Tag;
+  case idx of
+    0: DoNuevo(nil);
+    1: DoNuevoProyecto(nil);
+    2: DoAbrir(nil);
+    3: DoGuardar(nil);
+    4: GuardarTodos;
+    5: if FDoc = 1 then MostrarDocumento(0) else MostrarDocumento(1);
+    6: begin end; { Ventanas: pendiente }
+    7: MostrarDocumento(0);
+    8: MostrarDocumento(1);
+    9: DoCompilar(nil);
+    10: DoEjecutar(nil);
+    11: begin end; { Pausa: pendiente }
+    12: DoDetener(nil);
+    13: DoEntrarDebug;
+    14: DoPasoDebug;
+    15: begin end; { Paso saliendo: pendiente }
+  end;
+end;
+
 procedure TFormPrincipal.DoPaleta(Sender: TObject);
 var
   s, tipo: string;
@@ -2434,80 +2558,113 @@ begin
   end;
 end;
 
+function PaletaSoportada(const S: string): Boolean;
+begin
+  Result := (S = 'Label') or (S = 'Edit') or (S = 'Memo') or (S = 'Button') or
+    (S = 'CheckBox') or (S = 'RadioButton') or (S = 'ListBox') or
+    (S = 'ComboBox') or (S = 'ScrollBar') or (S = 'GroupBox') or
+    (S = 'RadioGroup') or (S = 'CheckGroup') or (S = 'Panel') or
+    (S = 'Frame') or (S = 'BitBtn') or (S = 'SpeedButton') or
+    (S = 'StaticText') or (S = 'Image') or (S = 'Shape') or (S = 'Bevel') or
+    (S = 'PaintBox') or (S = 'Notebook') or (S = 'LabeledEdit') or
+    (S = 'Splitter') or (S = 'TrayIcon') or (S = 'TrackBar') or
+    (S = 'ProgressBar') or (S = 'SpinEdit') or (S = 'FloatSpinEdit') or
+    (S = 'PageControl') or (S = 'TabControl') or (S = 'TreeView') or
+    (S = 'ListView') or (S = 'StatusBar') or (S = 'ToolBar') or
+    (S = 'CoolBar') or (S = 'UpDown') or (S = 'HeaderControl') or
+    (S = 'Calendar') or (S = 'OpenDialog') or (S = 'SaveDialog') or
+    (S = 'SelectDirectoryDialog') or (S = 'ColorDialog') or
+    (S = 'FontDialog') or (S = 'FindDialog') or (S = 'ReplaceDialog') or
+    (S = 'OpenPictureDialog') or (S = 'SavePictureDialog') or
+    (S = 'Timer') or (S = 'IdleTimer') or (S = 'ActionList') or
+    (S = 'MainMenu') or (S = 'PopupMenu') or (S = 'ValueListEditor') or
+    (S = 'StringGrid') or (S = 'DrawGrid') or (S = 'PairSplitter') or
+    (S = 'ColorBox') or (S = 'ColorListBox') or (S = 'MaskEdit') or
+    (S = 'ToggleBox') or (S = 'ScrollBox') or (S = 'ApplicationProperties') or
+    (S = 'TaskDialog');
+end;
+
+procedure TFormPrincipal.ReflowPaleta;
+var
+  i, px: Integer;
+begin
+  px := 2;
+  for i := 0 to High(FCompBtns) do
+    if FCompBtns[i].Visible then
+    begin
+      FCompBtns[i].SetBounds(px, 30, 24, 24);
+      Inc(px, 26);
+    end;
+end;
+
 procedure TFormPrincipal.DoPaletaTab(Sender: TObject);
 var
-  k: Integer;
-  procedure S(i: Integer; const Simbolo, Pista: string; C: TColor);
-  begin
-    PonerGlyph(FCompBtns[i], Simbolo, Pista, C);
-  end;
-  procedure Limpiar(desde: Integer);
-  var j: Integer;
-  begin
-    for j := desde to 11 do
-    begin
-      FCompBtns[j].Glyph.Clear;
-      FCompBtns[j].Caption := '';
-      FCompBtns[j].Hint := '';
-      FCompBtns[j].ShowHint := False;
-      FCompBtns[j].Enabled := False;
-    end;
-  end;
+  i: Integer;
+  carpeta, ruta, cls, hint: string;
+  sl: TStringList;
+  sr: TSearchRec;
 begin
-  for k := 0 to 11 do begin FCompBtns[k].Enabled := True; FCompBtns[k].ShowHint := True; end;
-  case FPaletaTabs.Indice of
-    0: begin { Standard }
-      S(0,'Mn','MainMenu',$D0D0D0);  S(1,'Pm','PopupMenu',$D0D0D0);
-      S(2,'Bt','Button',$70B0FF);     S(3,'Lb','Label',$FFB070);
-      S(4,'Ed','Edit',$80D080);        S(5,'Me','Memo',$B0A0D0);
-      S(6,'Tg','ToggleBox',$A0C0FF);  S(7,'Ck','CheckBox',$A0D070);
-      S(8,'Rb','RadioButton',$70C0D0); S(9,'Ls','ListBox',$D0A070);
-      S(10,'Cb','ComboBox',$D0B070);   S(11,'Sb','ScrollBar',$C0C0C0);
+  for i := 0 to High(FCompBtns) do
+  begin
+    FCompBtns[i].Visible := False;
+    FCompBtns[i].Enabled := False;
+    FCompBtns[i].Glyph.Clear;
+    FCompBtns[i].Hint := '';
+  end;
+  FPaletaN := 0;
+  if (FPaletaTabs.Indice < 0) or (FPaletaTabs.Indice > High(PALETA_FOLDERS)) then Exit;
+
+  carpeta := IncludeTrailingPathDelimiter(CarpetaIconos) + 'COMPONENTES' +
+    PathDelim + PALETA_FOLDERS[FPaletaTabs.Indice];
+  if not DirectoryExists(carpeta) then
+  begin
+    ReflowPaleta;
+    Exit;
+  end;
+
+  sl := TStringList.Create;
+  try
+    if FindFirst(IncludeTrailingPathDelimiter(carpeta) + 'bmpT*.bmp',
+      faAnyFile, sr) = 0 then
+    begin
+      repeat
+        if (sr.Attr and faDirectory) = 0 then sl.Add(sr.Name);
+      until FindNext(sr) <> 0;
+      FindClose(sr);
     end;
-    1: begin { Additional }
-      S(0,'Bb','BitBtn',$70B0FF);      S(1,'Sp','SpeedButton',$90B0D0);
-      S(2,'St','StaticText',$FFB070);  S(3,'Im','Image',$D080B0);
-      S(4,'Sh','Shape',$E0C0A0);       S(5,'Bv','Bevel',$B0B0B0);
-      S(6,'Pb','PaintBox',$D0D0A0);    S(7,'Nb','Notebook',$C0A070);
-      S(8,'Le','LabeledEdit',$80D080); S(9,'Sl','Splitter',$B0B0B0);
-      S(10,'Ty','TrayIcon',$C0D0FF);   S(11,'Pn','Panel',$C0C0C0);
+    sl.Sort;
+    for i := 0 to sl.Count - 1 do
+    begin
+      if i > High(FCompBtns) then Break;
+      cls := sl[i];
+      if LowerCase(Copy(cls, 1, 3)) = 'bmp' then Delete(cls, 1, 3);
+      if (Length(cls) > 4) and
+         (LowerCase(Copy(cls, Length(cls) - 3, 4)) = '.bmp') then
+        SetLength(cls, Length(cls) - 4);
+      hint := cls;
+      if (hint <> '') and (hint[1] = 'T') then Delete(hint, 1, 1);
+      ruta := IncludeTrailingPathDelimiter(carpeta) + sl[i];
+      try
+        FCompBtns[i].Glyph.LoadFromFile(ruta);
+        FCompBtns[i].Glyph.Transparent := True;
+        if (FCompBtns[i].Glyph.Width > 0) and (FCompBtns[i].Glyph.Height > 0) then
+          FCompBtns[i].Glyph.TransparentColor :=
+            FCompBtns[i].Glyph.Canvas.Pixels[0, FCompBtns[i].Glyph.Height - 1];
+        FCompBtns[i].NumGlyphs := 1;
+      except
+        FCompBtns[i].Glyph.Clear;
+      end;
+      FCompBtns[i].Hint := hint;
+      FCompBtns[i].ShowHint := True;
+      FCompBtns[i].Enabled := PaletaSoportada(hint);
+      FCompBtns[i].Visible := True;
+      FPaletaN := i + 1;
     end;
-    2: begin { Common Controls }
-      S(0,'Pc','PageControl',$C0A070); S(1,'Pr','ProgressBar',$70C070);
-      S(2,'Tk','TrackBar',$A0D0A0);    S(3,'Tv','TreeView',$80B080);
-      S(4,'Lv','ListView',$B090B0);    S(5,'Sb','StatusBar',$D0D0D0);
-      S(6,'Tb','ToolBar',$C0C8D0);     S(7,'Cb','CoolBar',$C0C8D0);
-      S(8,'Ud','UpDown',$90C0C0);      S(9,'Hc','HeaderControl',$B0C0D0);
-      S(10,'Tc','TabControl',$C0A070); S(11,'Cl','Calendar',$A0D0FF);
-    end;
-    3: begin { Dialogs }
-      S(0,'Od','OpenDialog',$A0C0FF);  S(1,'Sd','SaveDialog',$A0FFA0);
-      S(2,'Dd','SelectDirectoryDialog',$C0D0FF); S(3,'Cd','ColorDialog',$FFA0A0);
-      S(4,'Fd','FontDialog',$FFD0A0);  S(5,'Fi','FindDialog',$D0D0A0);
-      S(6,'Rd','ReplaceDialog',$D0D0A0); S(7,'Op','OpenPictureDialog',$A0C0FF);
-      S(8,'Sp','SavePictureDialog',$A0FFA0); S(9,'Td','TaskDialog',$FFC0C0);
-      Limpiar(10);
-    end;
-    4: begin { Menus / containers }
-      S(0,'Gb','GroupBox',$A0C0A0);    S(1,'Rg','RadioGroup',$90C0B0);
-      S(2,'Cg','CheckGroup',$A0D0A0);  S(3,'Sx','ScrollBox',$D0D0D0);
-      S(4,'Fr','Frame',$D8D0C0);       S(5,'Al','ActionList',$D0D0D0);
-      S(6,'Tm','Timer',$FFE0A0);       S(7,'It','IdleTimer',$FFE0A0);
-      S(8,'Ap','ApplicationProperties',$E0E0E0); S(9,'Vl','ValueListEditor',$D0C0E0);
-      Limpiar(10);
-    end;
-    5: begin { System / Data / Misc }
-      S(0,'Sg','StringGrid',$A0A0D0);  S(1,'Dg','DrawGrid',$A0A0D0);
-      S(2,'Ps','PairSplitter',$C0C0C0);S(3,'Cx','ColorBox',$FFA0A0);
-      S(4,'Cl','ColorListBox',$FFA0A0);S(5,'Mk','MaskEdit',$80D080);
-      S(6,'Se','SpinEdit',$90C0C0);    S(7,'Fs','FloatSpinEdit',$90C0C0);
-      S(8,'Ts','ToggleBox',$A0C0FF);   S(9,'Ce','ComboBoxEx',$D0B070);
-      Limpiar(10);
-    end;
-  else
-    Limpiar(0);
+  finally
+    sl.Free;
   end;
   DoFiltroComp(nil);
+  ReflowPaleta;
 end;
 
 procedure TFormPrincipal.DoFiltroComp(Sender: TObject);
@@ -2517,12 +2674,10 @@ var
 begin
   if FFiltroComp = nil then Exit;
   f := LowerCase(Trim(FFiltroComp.Text));
-  for i := 0 to 11 do
-    if FCompBtns[i].Enabled then
-      FCompBtns[i].Visible := (f = '') or
-        (Pos(f, LowerCase(FCompBtns[i].Hint)) > 0)
-    else
-      FCompBtns[i].Visible := False;
+  for i := 0 to FPaletaN - 1 do
+    FCompBtns[i].Visible := (f = '') or
+      (Pos(f, LowerCase(FCompBtns[i].Hint)) > 0);
+  ReflowPaleta;
 end;
 
 procedure TFormPrincipal.LimpiarFiltroComp(Sender: TObject);
