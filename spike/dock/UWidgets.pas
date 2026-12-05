@@ -1774,6 +1774,256 @@ begin
         Canvas.Font.Color := clBlack;
       TextoMultilinea(Canvas, cr, FComps[ci].Caption, True, True);
     end
+    else if (FComps[ci].Tipo = 'BitBtn') or (FComps[ci].Tipo = 'SpeedButton') or
+            (FComps[ci].Tipo = 'ToolButton') then
+    begin
+      if FComps[ci].Tipo = 'SpeedButton' then
+      begin
+        Canvas.Brush.Color := TemaActual.PanelAlt;
+        Canvas.Pen.Color := TemaActual.Borde;
+      end
+      else
+      begin
+        Canvas.Brush.Color := $00E0E0E0;
+        Canvas.Pen.Color := $00808080;
+      end;
+      Canvas.Rectangle(cr);
+      Canvas.Pen.Color := clWhite;
+      Canvas.MoveTo(cr.Left+1, cr.Bottom-2); Canvas.LineTo(cr.Left+1, cr.Top+1); Canvas.LineTo(cr.Right-2, cr.Top+1);
+      Canvas.Pen.Color := $00404040;
+      Canvas.MoveTo(cr.Right-1, cr.Top+1); Canvas.LineTo(cr.Right-1, cr.Bottom-1); Canvas.LineTo(cr.Left, cr.Bottom-1);
+      Canvas.Brush.Style := bsClear;
+      if FComps[ci].Tipo = 'SpeedButton' then Canvas.Font.Color := TemaActual.Texto
+      else Canvas.Font.Color := clBlack;
+      Canvas.TextOut(cr.Left + 4, cr.Top + ((cr.Bottom-cr.Top - Canvas.TextHeight('Ag')) div 2),
+        FComps[ci].Caption);
+    end
+    else if FComps[ci].Tipo = 'StaticText' then
+    begin
+      Canvas.Brush.Style := bsClear;
+      Canvas.Pen.Color := TemaActual.Borde;
+      Canvas.Rectangle(cr);
+      Canvas.Font.Color := TemaActual.Texto;
+      Canvas.TextOut(cr.Left + 3, cr.Top + ((cr.Bottom-cr.Top - Canvas.TextHeight('Ag')) div 2),
+        FComps[ci].Caption);
+    end
+    else if (FComps[ci].Tipo = 'Image') or (FComps[ci].Tipo = 'Shape') or
+            (FComps[ci].Tipo = 'PaintBox') then
+    begin
+      Canvas.Brush.Color := TemaActual.PanelAlt;
+      Canvas.Pen.Color := TemaActual.Borde;
+      Canvas.Rectangle(cr);
+      Canvas.Pen.Color := $00909090;
+      Canvas.MoveTo(cr.Left+1, cr.Top+1); Canvas.LineTo(cr.Right-1, cr.Bottom-1);
+      Canvas.MoveTo(cr.Right-1, cr.Top+1); Canvas.LineTo(cr.Left+1, cr.Bottom-1);
+      Canvas.Brush.Style := bsClear;
+      Canvas.Font.Color := TemaActual.TextoSuave;
+      Canvas.TextOut(cr.Left+4, cr.Top+3, Copy(FComps[ci].Tipo, 1, 6));
+    end
+    else if (FComps[ci].Tipo = 'ProgressBar') or (FComps[ci].Tipo = 'TrackBar') or
+            (FComps[ci].Tipo = 'UpDown') then
+    begin
+      Canvas.Brush.Color := TemaActual.PanelAlt;
+      Canvas.Pen.Color := TemaActual.Borde;
+      Canvas.Rectangle(cr);
+      if FComps[ci].Tipo = 'ProgressBar' then
+      begin
+        Canvas.Brush.Color := TemaActual.Acento;
+        Canvas.FillRect(Rect(cr.Left+2, cr.Top+2,
+          cr.Left + (cr.Right-cr.Left)*6 div 10, cr.Bottom-2));
+      end
+      else if FComps[ci].Tipo = 'TrackBar' then
+      begin
+        Canvas.Pen.Color := TemaActual.Borde;
+        Canvas.MoveTo(cr.Left+6, (cr.Top+cr.Bottom) div 2);
+        Canvas.LineTo(cr.Right-6, (cr.Top+cr.Bottom) div 2);
+        Canvas.Brush.Color := TemaActual.Acento;
+        hx := cr.Left + (cr.Right-cr.Left)*4 div 10;
+        Canvas.Ellipse(hx-4, (cr.Top+cr.Bottom) div 2 - 4, hx+4, (cr.Top+cr.Bottom) div 2 + 4);
+      end
+      else
+      begin
+        Canvas.Brush.Color := $00E0E0E0;
+        Canvas.Rectangle(Rect(cr.Right-16, cr.Top+1, cr.Right-1, cr.Bottom-1));
+        Canvas.Pen.Color := $00404040;
+        Canvas.MoveTo(cr.Right-12, cr.Top+6); Canvas.LineTo(cr.Right-8, cr.Top+3); Canvas.LineTo(cr.Right-4, cr.Top+6);
+        Canvas.MoveTo(cr.Right-12, cr.Bottom-6); Canvas.LineTo(cr.Right-8, cr.Bottom-3); Canvas.LineTo(cr.Right-4, cr.Bottom-6);
+      end;
+    end
+    else if (FComps[ci].Tipo = 'SpinEdit') or (FComps[ci].Tipo = 'LabeledEdit') or
+            (FComps[ci].Tipo = 'MaskEdit') or (FComps[ci].Tipo = 'ColorBox') then
+    begin
+      Canvas.Brush.Color := clWhite;
+      Canvas.Pen.Color := TemaActual.Borde;
+      Canvas.Rectangle(cr);
+      Canvas.Brush.Style := bsClear;
+      Canvas.Font.Color := clBlack;
+      if FComps[ci].Tipo = 'ColorBox' then
+      begin
+        Canvas.Brush.Style := bsSolid;
+        Canvas.Brush.Color := TemaActual.Acento;
+        Canvas.Rectangle(Rect(cr.Left+2, cr.Top+2, cr.Left+14, cr.Bottom-2));
+        Canvas.Brush.Style := bsClear;
+        Canvas.TextOut(cr.Left+18, cr.Top + ((cr.Bottom-cr.Top - Canvas.TextHeight('Ag')) div 2),
+          FComps[ci].Texto);
+      end
+      else if FComps[ci].Tipo = 'LabeledEdit' then
+      begin
+        Canvas.Font.Size := 7;
+        Canvas.TextOut(cr.Left+2, cr.Top-12, FComps[ci].Caption);
+        Canvas.Font.Size := 9;
+        Canvas.TextOut(cr.Left+4, cr.Top + ((cr.Bottom-cr.Top - Canvas.TextHeight('Ag')) div 2),
+          FComps[ci].Texto);
+      end
+      else if FComps[ci].Tipo = 'MaskEdit' then
+        Canvas.TextOut(cr.Left+4, cr.Top + ((cr.Bottom-cr.Top - Canvas.TextHeight('Ag')) div 2),
+          '__/__/____')
+      else
+        Canvas.TextOut(cr.Left+4, cr.Top + ((cr.Bottom-cr.Top - Canvas.TextHeight('Ag')) div 2), '0');
+      if FComps[ci].Tipo = 'SpinEdit' then
+      begin
+        Canvas.Brush.Style := bsSolid;
+        Canvas.Brush.Color := $00E0E0E0;
+        Canvas.Rectangle(Rect(cr.Right-16, cr.Top+1, cr.Right-1, cr.Bottom-1));
+        Canvas.Pen.Color := $00404040;
+        Canvas.MoveTo(cr.Right-12, cr.Top+6); Canvas.LineTo(cr.Right-8, cr.Top+3); Canvas.LineTo(cr.Right-4, cr.Top+6);
+        Canvas.MoveTo(cr.Right-12, cr.Bottom-6); Canvas.LineTo(cr.Right-8, cr.Bottom-3); Canvas.LineTo(cr.Right-4, cr.Bottom-6);
+      end;
+    end
+    else if (FComps[ci].Tipo = 'ScrollBox') or (FComps[ci].Tipo = 'ControlBar') or
+            (FComps[ci].Tipo = 'CoolBar') then
+    begin
+      Canvas.Brush.Color := TemaActual.PanelAlt;
+      Canvas.Pen.Color := TemaActual.Borde;
+      Canvas.Rectangle(cr);
+      if FComps[ci].Tipo = 'ScrollBox' then
+      begin
+        Canvas.Brush.Color := $00E0E0E0;
+        Canvas.Rectangle(Rect(cr.Right-14, cr.Top+1, cr.Right-1, cr.Bottom-15));
+        Canvas.Rectangle(Rect(cr.Left+1, cr.Bottom-14, cr.Right-15, cr.Bottom-1));
+      end
+      else if FComps[ci].Tipo = 'CoolBar' then
+      begin
+        Canvas.Pen.Color := TemaActual.TextoSuave;
+        Canvas.MoveTo(cr.Left+20, cr.Top+2); Canvas.LineTo(cr.Left+20, cr.Bottom-2);
+        Canvas.MoveTo((cr.Left+cr.Right) div 2, cr.Top+2); Canvas.LineTo((cr.Left+cr.Right) div 2, cr.Bottom-2);
+      end;
+    end
+    else if (FComps[ci].Tipo = 'Notebook') or (FComps[ci].Tipo = 'PageControl') or
+            (FComps[ci].Tipo = 'TabControl') or (FComps[ci].Tipo = 'TabSheet') then
+    begin
+      Canvas.Brush.Color := TemaActual.Panel;
+      Canvas.Pen.Color := TemaActual.Borde;
+      Canvas.Rectangle(cr);
+      if FComps[ci].Tipo <> 'TabSheet' then
+      begin
+        Canvas.Brush.Color := TemaActual.PanelAlt;
+        Canvas.FillRect(Rect(cr.Left+1, cr.Top+1, cr.Right-1, cr.Top+20));
+        Canvas.Brush.Style := bsClear;
+        Canvas.Font.Color := TemaActual.Texto;
+        Canvas.TextOut(cr.Left+6, cr.Top+3, 'Tab1');
+        Canvas.TextOut(cr.Left+46, cr.Top+3, 'Tab2');
+      end;
+      Canvas.Brush.Style := bsClear;
+      Canvas.Font.Color := TemaActual.TextoSuave;
+      Canvas.TextOut(cr.Left+6, cr.Top+24, FComps[ci].Caption);
+    end
+    else if (FComps[ci].Tipo = 'StringGrid') or (FComps[ci].Tipo = 'ListView') or
+            (FComps[ci].Tipo = 'HeaderControl') then
+    begin
+      Canvas.Brush.Color := clWhite;
+      Canvas.Pen.Color := TemaActual.Borde;
+      Canvas.Rectangle(cr);
+      Canvas.Brush.Color := TemaActual.PanelAlt;
+      Canvas.FillRect(Rect(cr.Left+1, cr.Top+1, cr.Right-1, cr.Top+18));
+      Canvas.Pen.Color := TemaActual.Borde;
+      y := cr.Top + 18;
+      while y < cr.Bottom do
+      begin
+        Canvas.MoveTo(cr.Left, y);
+        Canvas.LineTo(cr.Right, y);
+        Inc(y, 18);
+      end;
+      Canvas.Pen.Color := $00D0D0D0;
+      hx := cr.Left + 60;
+      while hx < cr.Right do
+      begin
+        Canvas.MoveTo(hx, cr.Top);
+        Canvas.LineTo(hx, cr.Bottom);
+        Inc(hx, 60);
+      end;
+    end
+    else if (FComps[ci].Tipo = 'CheckListBox') or (FComps[ci].Tipo = 'ColorListBox') or
+            (FComps[ci].Tipo = 'TreeView') then
+    begin
+      Canvas.Brush.Color := clWhite;
+      Canvas.Pen.Color := TemaActual.Borde;
+      Canvas.Rectangle(cr);
+      Canvas.Brush.Style := bsClear;
+      Canvas.Font.Color := clBlack;
+      y := cr.Top + 4;
+      for k := 0 to 2 do
+      begin
+        if FComps[ci].Tipo = 'CheckListBox' then
+        begin
+          Canvas.Brush.Style := bsSolid;
+          Canvas.Brush.Color := clWhite;
+          Canvas.Pen.Color := $00808080;
+          Canvas.Rectangle(Rect(cr.Left+4, y+2, cr.Left+14, y+12));
+          Canvas.Brush.Style := bsClear;
+          Canvas.TextOut(cr.Left+18, y, 'Elemento ' + IntToStr(k+1));
+        end
+        else if FComps[ci].Tipo = 'ColorListBox' then
+        begin
+          Canvas.Brush.Style := bsSolid;
+          Canvas.Brush.Color := TemaActual.Acento;
+          Canvas.Rectangle(Rect(cr.Left+4, y+2, cr.Left+14, y+12));
+          Canvas.Brush.Style := bsClear;
+          Canvas.TextOut(cr.Left+18, y, 'Color ' + IntToStr(k+1));
+        end
+        else
+          Canvas.TextOut(cr.Left+4 + k*10, y, '+ Nodo ' + IntToStr(k+1));
+        Inc(y, 18);
+      end;
+    end
+    else if (FComps[ci].Tipo = 'StatusBar') or (FComps[ci].Tipo = 'ToolBar') then
+    begin
+      Canvas.Brush.Color := TemaActual.PanelAlt;
+      Canvas.Pen.Color := TemaActual.Borde;
+      Canvas.Rectangle(cr);
+      Canvas.Brush.Style := bsClear;
+      Canvas.Font.Color := TemaActual.Texto;
+      if FComps[ci].Tipo = 'StatusBar' then
+      begin
+        Canvas.TextOut(cr.Left+4, cr.Top + ((cr.Bottom-cr.Top - Canvas.TextHeight('Ag')) div 2), 'Listo');
+        Canvas.Pen.Color := TemaActual.TextoSuave;
+        Canvas.MoveTo(cr.Left + (cr.Right-cr.Left) div 2, cr.Top+1);
+        Canvas.LineTo(cr.Left + (cr.Right-cr.Left) div 2, cr.Bottom-1);
+      end
+      else
+      begin
+        Canvas.Brush.Style := bsSolid;
+        for k := 0 to 2 do
+        begin
+          Canvas.Brush.Color := $00D0D0D0;
+          Canvas.Rectangle(Rect(cr.Left+4 + k*28, cr.Top+3, cr.Left+26 + k*28, cr.Bottom-3));
+        end;
+        Canvas.Brush.Style := bsClear;
+      end;
+    end
+    else if FComps[ci].Tipo = 'Splitter' then
+    begin
+      Canvas.Brush.Color := TemaActual.PanelAlt;
+      Canvas.Pen.Color := TemaActual.Borde;
+      Canvas.Rectangle(cr);
+      Canvas.Brush.Color := TemaActual.TextoSuave;
+      y := cr.Top + 6;
+      while y < cr.Bottom - 4 do
+      begin
+        Canvas.FillRect(Rect(cr.Left+2, y, cr.Right-2, y+1));
+        Inc(y, 4);
+      end;
+    end
     else
     begin
       if FComps[ci].Tipo = 'Panel' then Canvas.Brush.Color := TemaActual.PanelAlt
