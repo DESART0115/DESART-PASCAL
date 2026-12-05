@@ -2002,6 +2002,7 @@ begin
   FDrag := False; FResize := 0; FCompDrag := False; FCompResize := 0;
   FGuiaVCount := 0; FGuiaHCount := 0;
   Invalidate;
+  Repaint;
 end;
 
 function THojaDiseno.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean;
