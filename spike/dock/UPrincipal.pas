@@ -51,6 +51,8 @@ type
     FBarra, FPaleta, FContexto: TPanel;
     FPaletaTabs: TPestanas;
     FCompBtns: array[0..11] of TSpeedButton;
+    FFiltroComp: TEdit;
+    FBtnFiltroComp: TSpeedButton;
     FTitulo, FCtxLbl: TLabel;
     FBtAyuda, FBtEjecutar, FBtCompilar, FBtDetener, FBtExportar: TSpeedButton;
     FDesTema, FDesModo, FDesSesion, FDesComp: TDesplegable;
@@ -234,6 +236,8 @@ type
     procedure ColocMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure DoPaleta(Sender: TObject);
     procedure DoPaletaTab(Sender: TObject);
+    procedure DoFiltroComp(Sender: TObject);
+    procedure LimpiarFiltroComp(Sender: TObject);
     procedure DoEjecutar(Sender: TObject);
     procedure DoCompilar(Sender: TObject);
     procedure DoCompilarModo(Sender: TObject);
@@ -598,6 +602,20 @@ begin
   FCompBtns[9] := TSpeedButton.Create(Self); FCompBtns[9].Parent := FPaleta; FCompBtns[9].OnClick := DoPaleta;
   FCompBtns[10] := TSpeedButton.Create(Self); FCompBtns[10].Parent := FPaleta; FCompBtns[10].OnClick := DoPaleta;
   FCompBtns[11] := TSpeedButton.Create(Self); FCompBtns[11].Parent := FPaleta; FCompBtns[11].OnClick := DoPaleta;
+
+  FFiltroComp := TEdit.Create(Self);
+  FFiltroComp.Parent := FPaleta;
+  FFiltroComp.TextHint := 'Filtrar componentes...';
+  FFiltroComp.OnChange := DoFiltroComp;
+
+  FBtnFiltroComp := TSpeedButton.Create(Self);
+  FBtnFiltroComp.Parent := FPaleta;
+  FBtnFiltroComp.Caption := 'x';
+  FBtnFiltroComp.Flat := True;
+  FBtnFiltroComp.Hint := 'Borrar filtro de componentes';
+  FBtnFiltroComp.ShowHint := True;
+  FBtnFiltroComp.OnClick := LimpiarFiltroComp;
+
   DoPaletaTab(nil);
 
   { fila contextual (segunda del panel superior) }
@@ -1341,6 +1359,13 @@ begin
     FCompBtns[i].Invalidate;
   end;
   FPaletaTabs.Invalidate;
+  if FFiltroComp <> nil then
+  begin
+    FFiltroComp.Color := TemaActual.Editor;
+    FFiltroComp.Font.Color := TemaActual.Texto;
+  end;
+  if FBtnFiltroComp <> nil then
+    FBtnFiltroComp.Font.Color := TemaActual.Texto;
   for i := 0 to 3 do
   begin
     FBtnsDer[i].Font.Color := TemaActual.Texto;
@@ -1475,6 +1500,16 @@ begin
   begin
     FCompBtns[i].SetBounds(px, 30, 28, 28);
     Inc(px, 28);
+  end;
+  if FFiltroComp <> nil then
+  begin
+    FFiltroComp.Visible := w >= 620;
+    FBtnFiltroComp.Visible := FFiltroComp.Visible;
+    if FFiltroComp.Visible then
+    begin
+      FFiltroComp.SetBounds(w - 220, 32, 190, 24);
+      FBtnFiltroComp.SetBounds(w - 28, 32, 22, 24);
+    end;
   end;
 
   ctx := 0;
@@ -2472,7 +2507,33 @@ begin
   else
     Limpiar(0);
   end;
+  DoFiltroComp(nil);
 end;
+
+procedure TFormPrincipal.DoFiltroComp(Sender: TObject);
+var
+  i: Integer;
+  f: string;
+begin
+  if FFiltroComp = nil then Exit;
+  f := LowerCase(Trim(FFiltroComp.Text));
+  for i := 0 to 11 do
+    if FCompBtns[i].Enabled then
+      FCompBtns[i].Visible := (f = '') or
+        (Pos(f, LowerCase(FCompBtns[i].Hint)) > 0)
+    else
+      FCompBtns[i].Visible := False;
+end;
+
+procedure TFormPrincipal.LimpiarFiltroComp(Sender: TObject);
+begin
+  if FFiltroComp <> nil then
+  begin
+    FFiltroComp.Text := '';
+    if FFiltroComp.CanFocus then FFiltroComp.SetFocus;
+  end;
+end;
+
 procedure TFormPrincipal.ActualizarUnidad;
 var
   d: TDocumento;
@@ -6180,7 +6241,7 @@ begin
             LlenarOpciones(it, obj, P);
             if nm = 'TabOrder' then it.Valor := IntToStr(c.TabOrder);
             tn := P^.PropType^.Name;
-            if it.Editor in [ieFuente, ieObjeto, ieStrings] then it.ConBoton := True;
+            if it.Editor in [ieFuente, ieObjeto, ieStrings, ieColor] then it.ConBoton := True;
             if (tn = 'TColor') or (tn = 'TGraphicsColor') then
               it.ColorVal := TColor(GetOrdProp(obj, P));
             if (nm = 'Font') and (it.Editor = ieFuente) then
@@ -6524,7 +6585,7 @@ begin
     tkInteger, tkInt64, tkQWord:
       begin
         v := GetOrdProp(Obj, P);
-        if (tn = 'TColor') or (tn = 'TGraphicsColor') then Result := ColorHex(TColor(v))
+        if (tn = 'TColor') or (tn = 'TGraphicsColor') then Result := NombreColor(TColor(v))
         else if tn = 'TCursor' then Result := CursorToString(TCursor(v))
         else if tn = 'TModalResult' then
         begin
@@ -6583,6 +6644,10 @@ begin
   begin
     for i := 0 to High(MODALRESULTADOS) do Item.Opciones.Add(MODALRESULTADOS[i]);
   end
+  else if (P^.PropType^.Name = 'TColor') or (P^.PropType^.Name = 'TGraphicsColor') then
+  begin
+    LlenarColores(Item.Opciones);
+  end
   else if (P^.Name = 'Name') and (Obj is TFont) then
   begin
     Item.Opciones.Assign(Screen.Fonts);
@@ -6636,6 +6701,82 @@ begin
     c.ReadOnlyC := TEdit(obj).ReadOnly;
     c.TextHint := TEdit(obj).TextHint;
     c.MaxLength := TEdit(obj).MaxLength;
+  end
+  else if obj is TCheckBox then
+  begin
+    c.Nombre := TCheckBox(obj).Name;
+    c.Caption := TCheckBox(obj).Caption;
+    c.Marcado := TCheckBox(obj).Checked;
+    c.R := Rect(TControl(obj).Left, TControl(obj).Top,
+      TControl(obj).Left + TControl(obj).Width, TControl(obj).Top + TControl(obj).Height);
+    c.Enabled := TControl(obj).Enabled;
+    c.Visible := TControl(obj).Visible;
+    c.Hint := TControl(obj).Hint;
+  end
+  else if obj is TRadioButton then
+  begin
+    c.Nombre := TRadioButton(obj).Name;
+    c.Caption := TRadioButton(obj).Caption;
+    c.Marcado := TRadioButton(obj).Checked;
+    c.R := Rect(TControl(obj).Left, TControl(obj).Top,
+      TControl(obj).Left + TControl(obj).Width, TControl(obj).Top + TControl(obj).Height);
+    c.Enabled := TControl(obj).Enabled;
+    c.Visible := TControl(obj).Visible;
+    c.Hint := TControl(obj).Hint;
+  end
+  else if obj is TToggleBox then
+  begin
+    c.Nombre := TToggleBox(obj).Name;
+    c.Caption := TToggleBox(obj).Caption;
+    c.Marcado := TToggleBox(obj).Checked;
+    c.R := Rect(TControl(obj).Left, TControl(obj).Top,
+      TControl(obj).Left + TControl(obj).Width, TControl(obj).Top + TControl(obj).Height);
+    c.Enabled := TControl(obj).Enabled;
+    c.Visible := TControl(obj).Visible;
+    c.Hint := TControl(obj).Hint;
+  end
+  else if obj is TMemo then
+  begin
+    c.Nombre := TMemo(obj).Name;
+    c.Texto := TMemo(obj).Lines.Text;
+    c.Caption := TMemo(obj).Lines.Text;
+    c.R := Rect(TControl(obj).Left, TControl(obj).Top,
+      TControl(obj).Left + TControl(obj).Width, TControl(obj).Top + TControl(obj).Height);
+    c.Enabled := TControl(obj).Enabled;
+    c.Visible := TControl(obj).Visible;
+    c.Hint := TControl(obj).Hint;
+  end
+  else if obj is TComboBox then
+  begin
+    c.Nombre := TComboBox(obj).Name;
+    c.Texto := TComboBox(obj).Text;
+    c.Caption := TComboBox(obj).Text;
+    c.Items := TComboBox(obj).Items.Text;
+    c.R := Rect(TControl(obj).Left, TControl(obj).Top,
+      TControl(obj).Left + TControl(obj).Width, TControl(obj).Top + TControl(obj).Height);
+    c.Enabled := TControl(obj).Enabled;
+    c.Visible := TControl(obj).Visible;
+    c.Hint := TControl(obj).Hint;
+  end
+  else if obj is TListBox then
+  begin
+    c.Nombre := TListBox(obj).Name;
+    c.Items := TListBox(obj).Items.Text;
+    c.Texto := TListBox(obj).Items.Text;
+    c.R := Rect(TControl(obj).Left, TControl(obj).Top,
+      TControl(obj).Left + TControl(obj).Width, TControl(obj).Top + TControl(obj).Height);
+    c.Enabled := TControl(obj).Enabled;
+    c.Visible := TControl(obj).Visible;
+    c.Hint := TControl(obj).Hint;
+  end
+  else if obj is TScrollBar then
+  begin
+    c.Nombre := TScrollBar(obj).Name;
+    c.R := Rect(TControl(obj).Left, TControl(obj).Top,
+      TControl(obj).Left + TControl(obj).Width, TControl(obj).Top + TControl(obj).Height);
+    c.Enabled := TControl(obj).Enabled;
+    c.Visible := TControl(obj).Visible;
+    c.Hint := TControl(obj).Hint;
   end
   else if obj is TControl then
   begin
@@ -6705,6 +6846,7 @@ var
   tn: string;
   frmVal: Integer;
   key: string;
+  col: TColor;
 
   function MRValor(const S: string): Integer;
   var k: string;
@@ -6819,7 +6961,10 @@ begin
       tkInteger, tkInt64, tkQWord:
         begin
           if (tn = 'TColor') or (tn = 'TGraphicsColor') then
-            SetOrdProp(obj, P, StrToInt64Def(Trim(Nuevo), 0))
+          begin
+            if TextoAColor(Nuevo, col) then
+              SetOrdProp(obj, P, Int64(Integer(col)));
+          end
           else if tn = 'TCursor' then
             SetOrdProp(obj, P, Integer(StringToCursor(Nuevo)))
           else if tn = 'TModalResult' then
@@ -6895,14 +7040,14 @@ begin
     f.Caption := 'Orden de tabulacion (TabOrder)';
     f.BorderStyle := bsSizeable;
     f.Position := poScreenCenter;
-    f.ClientWidth := 330;
-    f.ClientHeight := 360;
+    f.ClientWidth := 440;
+    f.ClientHeight := 410;
     f.Font.Name := 'Segoe UI';
     f.Font.Size := 9;
 
     lb := TListBox.Create(f);
     lb.Parent := f;
-    lb.SetBounds(10, 10, 310, 270);
+    lb.SetBounds(12, 12, 416, 320);
     lb.Anchors := [akLeft, akTop, akRight, akBottom];
     lb.Sorted := False;
     FTabOrderList := lb;
@@ -6931,14 +7076,14 @@ begin
     bUp := TButton.Create(f);
     bUp.Parent := f;
     bUp.Caption := 'Subir';
-    bUp.SetBounds(10, 290, 76, 28);
+    bUp.SetBounds(12, 344, 80, 30);
     bUp.Anchors := [akLeft, akBottom];
     bUp.OnClick := DoTabOrderSubir;
 
     bDown := TButton.Create(f);
     bDown.Parent := f;
     bDown.Caption := 'Bajar';
-    bDown.SetBounds(92, 290, 76, 28);
+    bDown.SetBounds(100, 344, 80, 30);
     bDown.Anchors := [akLeft, akBottom];
     bDown.OnClick := DoTabOrderBajar;
 
@@ -6946,7 +7091,7 @@ begin
     bOk.Parent := f;
     bOk.Caption := 'Aceptar';
     bOk.ModalResult := mrOk;
-    bOk.SetBounds(200, 290, 88, 28);
+    bOk.SetBounds(244, 344, 88, 30);
     bOk.Anchors := [akRight, akBottom];
     bOk.Default := True;
 
@@ -6954,7 +7099,7 @@ begin
     bCancel.Parent := f;
     bCancel.Caption := 'Cancelar';
     bCancel.ModalResult := mrCancel;
-    bCancel.SetBounds(294, 290, 84, 28);
+    bCancel.SetBounds(340, 344, 88, 30);
     bCancel.Anchors := [akRight, akBottom];
     bCancel.Cancel := True;
 
@@ -6992,6 +7137,9 @@ procedure TFormPrincipal.DoInspectorAccion(Item: TInspectorItem);
 var
   fd: TFontDialog;
   s: string;
+  col: TColor;
+  o: TObject;
+  cc: TDesComp;
 begin
   if Item = nil then Exit;
   if Item.Editor = ieFuente then
@@ -7020,13 +7168,42 @@ begin
       DoInspectorSetValor(Item, s);
     Exit;
   end;
+  if Item.Editor = ieColor then
+  begin
+    col := Item.ColorVal;
+    if DialogoColor(col) then
+      DoInspectorSetValor(Item, IntToStr(Integer(col)));
+    Exit;
+  end;
   if Item.RTTINombre = 'TabOrder' then
   begin
     DoTabOrderDialog;
     Exit;
   end;
   if Item.Editor = ieObjeto then
+  begin
+    if (Item.Obj <> nil) and (Item.P <> nil) then
+    begin
+      o := GetObjectProp(Item.Obj, Item.P);
+      if o is TStrings then
+      begin
+        s := TStrings(o).Text;
+        if DialogoTexto('Editar ' + Item.Nombre, s, s) then
+        begin
+          TStrings(o).Text := s;
+          if (FHoja <> nil) and (FHoja.SelComp >= 0) then
+          begin
+            cc := FHoja.Comps[FHoja.SelComp];
+            SincronizarCompDesdeControl(cc, cc.Control);
+            FHoja.Invalidate;
+          end;
+          RefrescarInspectorLateral;
+        end;
+        Exit;
+      end;
+    end;
     ShowMessage('Editor de la propiedad ' + Item.Nombre + ': pendiente para este tipo de objeto.');
+  end;
 end;
 
 function TFormPrincipal.FirmaEvento(const EvName: string): string;

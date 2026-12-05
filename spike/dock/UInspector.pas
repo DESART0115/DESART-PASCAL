@@ -30,7 +30,7 @@ interface
 
 uses
   Classes, SysUtils, Contnrs, Types, Math, Graphics, Controls, Forms, StdCtrls,
-  Spin, ExtCtrls, LCLType, LCLIntf, Dialogs, TypInfo, UTema;
+  Buttons, Spin, ExtCtrls, LCLType, LCLIntf, Dialogs, TypInfo, UTema;
 
 type
   TInspectorEditor = (ieTexto, ieBool, ieEntero, ieEnum, ieColor, ieObjeto,
@@ -72,6 +72,7 @@ type
     FItems: TObjectList;
     FEstados: TStringList;
     FFilter: TEdit;
+    FClear: TSpeedButton;
     FScroll: TScrollBar;
     FEdit: TEdit;
     FSpin: TSpinEdit;
@@ -94,6 +95,7 @@ type
     function  GetFilterText: string;
     procedure FilterChange(Sender: TObject);
     procedure FilterKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure ClearFilter(Sender: TObject);
     procedure ScrollChange(Sender: TObject);
     procedure EditKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure EditExit(Sender: TObject);
@@ -101,6 +103,7 @@ type
     procedure SpinExit(Sender: TObject);
     procedure ComboSelect(Sender: TObject);
     procedure ComboExit(Sender: TObject);
+    procedure ComboKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure ComboDrawItem(Control: TWinControl; Index: Integer;
       ARect: TRect; State: TOwnerDrawState);
     function  AlturaLista: Integer;
@@ -158,6 +161,9 @@ function DialogoTexto(const Titulo, TextoInicial: string; var Resultado: string)
 function DialogoColor(var Color: TColor): Boolean;
 function ColorHex(const C: TColor): string;
 function HexAColor(const S: string; out C: TColor): Boolean;
+function TextoAColor(const S: string; out C: TColor): Boolean;
+function NombreColor(C: TColor): string;
+procedure LlenarColores(Lista: TStrings);
 
 implementation
 
@@ -166,7 +172,34 @@ const
   ALTO_DESC = 60;
   ANCHO_SCROLL = 15;
 
+{ captura de pantalla y teclado (win32) }
+function WinGetDC(hWnd: PtrUInt): PtrUInt; stdcall; external 'user32.dll' name 'GetDC';
+function WinReleaseDC(hWnd: PtrUInt; hDC: PtrUInt): Integer; stdcall; external 'user32.dll' name 'ReleaseDC';
+function WinGetPixel(hDC: PtrUInt; X, Y: Integer): Cardinal; stdcall; external 'gdi32.dll' name 'GetPixel';
+function WinGetAsyncKeyState(vKey: Integer): SmallInt; stdcall; external 'user32.dll' name 'GetAsyncKeyState';
+function WinSetCapture(hWnd: PtrUInt): PtrUInt; stdcall; external 'user32.dll' name 'SetCapture';
+function WinReleaseCapture: Integer; stdcall; external 'user32.dll' name 'ReleaseCapture';
+
 type
+  { Lupa de captura: sigue al raton, muestra 36x36 a 5x y permite coger el color. }
+  TDlgLupa = class(TForm)
+  private
+    FPaint: TPaintBox;
+    FLbl: TLabel;
+    FTimer: TTimer;
+    FBmp: TBitmap;
+    FColor: TColor;
+    procedure Tick(Sender: TObject);
+    procedure PaintLupa(Sender: TObject);
+    procedure Pick(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure AlMostrar(Sender: TObject);
+    procedure AlOcultar(Sender: TObject);
+    procedure Tecla(Sender: TObject; var Key: Word; Shift: TShiftState);
+  public
+    constructor CreateNew(AOwner: TComponent; Num: Integer = 0); override;
+    destructor Destroy; override;
+  end;
+
   TDlgColor = class(TForm)
   private
     FColor: TColor;
@@ -178,7 +211,12 @@ type
     FMem: TPaintBox;
     FHex: TEdit;
     FR, FG, FB, FH, FS, FV: TSpinEdit;
+    FAlfa: TSpinEdit;
+    FAlfaBar: TScrollBar;
+    FLblSel: TLabel;
+    FMemSel: Integer;
     procedure SetColor(Value: TColor);
+    procedure ActualizarSel;
     procedure Cambio(Sender: TObject);
     procedure PreviewPaint(Sender: TObject);
     procedure SVPaint(Sender: TObject);
@@ -192,6 +230,12 @@ type
     procedure HueMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure MemMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
+    procedure AlfaCambio(Sender: TObject);
+    procedure AlfaBarCambio(Sender: TObject);
+    procedure GuardarMemoria(Sender: TObject);
+    procedure QuitarMemoria(Sender: TObject);
+    procedure CuentaGotas(Sender: TObject);
+    procedure Lupa(Sender: TObject);
     procedure Aceptar(Sender: TObject);
     procedure Sistema(Sender: TObject);
     procedure Mostrar(Sender: TObject);
@@ -292,6 +336,79 @@ begin
   else if Es('default') or (t = 'pordefecto') then C := clDefault
   else
     Result := False;
+end;
+
+{ Convierte texto libre (#RRGGBB, entero o nombre clXxx) en TColor. }
+function TextoAColor(const S: string; out C: TColor): Boolean;
+var
+  t: string;
+  n: Int64;
+begin
+  Result := False;
+  t := Trim(S);
+  if t = '' then Exit;
+  if HexAColor(t, C) then Exit(True);
+  if ColorPorNombre(t, C) then Exit(True);
+  if TryStrToInt64(t, n) then
+  begin
+    C := TColor(n);
+    Exit(True);
+  end;
+end;
+
+function NombreColor(C: TColor): string;
+begin
+  if C = clNone then Result := 'clNone'
+  else if C = clDefault then Result := 'clDefault'
+  else if C = clBlack then Result := 'clBlack'
+  else if C = clMaroon then Result := 'clMaroon'
+  else if C = clGreen then Result := 'clGreen'
+  else if C = clOlive then Result := 'clOlive'
+  else if C = clNavy then Result := 'clNavy'
+  else if C = clPurple then Result := 'clPurple'
+  else if C = clTeal then Result := 'clTeal'
+  else if C = clGray then Result := 'clGray'
+  else if C = clSilver then Result := 'clSilver'
+  else if C = clRed then Result := 'clRed'
+  else if C = clLime then Result := 'clLime'
+  else if C = clYellow then Result := 'clYellow'
+  else if C = clBlue then Result := 'clBlue'
+  else if C = clFuchsia then Result := 'clFuchsia'
+  else if C = clAqua then Result := 'clAqua'
+  else if C = clWhite then Result := 'clWhite'
+  else if C = clMoneyGreen then Result := 'clMoneyGreen'
+  else if C = clSkyBlue then Result := 'clSkyBlue'
+  else if C = clCream then Result := 'clCream'
+  else if C = clMedGray then Result := 'clMedGray'
+  else Result := ColorHex(C);
+end;
+
+procedure LlenarColores(Lista: TStrings);
+begin
+  if Lista = nil then Exit;
+  Lista.Clear;
+  Lista.Add('clBlack');
+  Lista.Add('clMaroon');
+  Lista.Add('clGreen');
+  Lista.Add('clOlive');
+  Lista.Add('clNavy');
+  Lista.Add('clPurple');
+  Lista.Add('clTeal');
+  Lista.Add('clGray');
+  Lista.Add('clSilver');
+  Lista.Add('clRed');
+  Lista.Add('clLime');
+  Lista.Add('clYellow');
+  Lista.Add('clBlue');
+  Lista.Add('clFuchsia');
+  Lista.Add('clAqua');
+  Lista.Add('clWhite');
+  Lista.Add('clMoneyGreen');
+  Lista.Add('clSkyBlue');
+  Lista.Add('clCream');
+  Lista.Add('clMedGray');
+  Lista.Add('clNone');
+  Lista.Add('clDefault');
 end;
 
 var
@@ -396,6 +513,21 @@ begin
     begin r := V; g := Round(p); b := Round(q); end;
   end;
   r := r * 255 div 100; g := g * 255 div 100; b := b * 255 div 100;
+  Result := TColor(r or (g shl 8) or (b shl 16));
+end;
+
+function MezclarColor(C1, C2: TColor; A: Integer): TColor;
+var
+  v1, v2: TColorRef;
+  r, g, b: Integer;
+begin
+  if A <= 0 then Exit(C2);
+  if A >= 255 then Exit(C1);
+  v1 := ColorToRGB(C1);
+  v2 := ColorToRGB(C2);
+  r := (GetRValue(v1) * A + GetRValue(v2) * (255 - A)) div 255;
+  g := (GetGValue(v1) * A + GetGValue(v2) * (255 - A)) div 255;
+  b := (GetBValue(v1) * A + GetBValue(v2) * (255 - A)) div 255;
   Result := TColor(r or (g shl 8) or (b shl 16));
 end;
 
@@ -557,10 +689,153 @@ const
   MEMSW = 18;
   MEMGAP = 2;
 
+{ ---------------------------------------------------------------------------
+  Lupa de captura
+  --------------------------------------------------------------------------- }
+
+constructor TDlgLupa.CreateNew(AOwner: TComponent; Num: Integer);
+begin
+  inherited CreateNew(AOwner, Num);
+  Caption := 'Lupa';
+  BorderStyle := bsNone;
+  FormStyle := fsStayOnTop;
+  ClientWidth := 190;
+  ClientHeight := 214;
+  Color := clBlack;
+  KeyPreview := True;
+  OnShow := AlMostrar;
+  OnHide := AlOcultar;
+  OnKeyDown := Tecla;
+  OnMouseDown := Pick;
+
+  FPaint := TPaintBox.Create(Self);
+  FPaint.Parent := Self;
+  FPaint.SetBounds(5, 5, 180, 180);
+  FPaint.OnPaint := PaintLupa;
+  FPaint.OnMouseDown := Pick;
+
+  FLbl := TLabel.Create(Self);
+  FLbl.Parent := Self;
+  FLbl.Font.Color := clWhite;
+  FLbl.SetBounds(5, 190, 180, 18);
+  FLbl.Caption := 'Flechas+Enter o clic';
+
+  FTimer := TTimer.Create(Self);
+  FTimer.Interval := 60;
+  FTimer.Enabled := False;
+  FTimer.OnTimer := Tick;
+
+  FBmp := TBitmap.Create;
+  FBmp.SetSize(36, 36);
+end;
+
+destructor TDlgLupa.Destroy;
+begin
+  FBmp.Free;
+  inherited Destroy;
+end;
+
+procedure TDlgLupa.AlMostrar(Sender: TObject);
+begin
+  FTimer.Enabled := True;
+  Tick(nil);
+end;
+
+procedure TDlgLupa.AlOcultar(Sender: TObject);
+begin
+  FTimer.Enabled := False;
+  WinReleaseCapture;
+end;
+
+procedure TDlgLupa.Tecla(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_RETURN then
+  begin
+    FColor := FBmp.Canvas.Pixels[FBmp.Width div 2, FBmp.Height div 2];
+    ModalResult := mrOk;
+    Key := 0;
+  end
+  else if Key = VK_ESCAPE then
+  begin
+    ModalResult := mrCancel;
+    Key := 0;
+  end;
+end;
+
+procedure TDlgLupa.Tick(Sender: TObject);
+var
+  x, y, dx, dy: Integer;
+  hdc: PtrUInt;
+  c: Cardinal;
+begin
+  x := Mouse.CursorPos.X + 28;
+  y := Mouse.CursorPos.Y + 28;
+  if x + 190 > Screen.Width then x := Screen.Width - 190;
+  if y + 214 > Screen.Height then y := Screen.Height - 214;
+  if x < 0 then x := 0;
+  if y < 0 then y := 0;
+  SetBounds(x, y, 190, 214);
+  FLbl.Caption := Format('Lupa: %d, %d a 5x',
+    [Mouse.CursorPos.X, Mouse.CursorPos.Y]);
+
+  hdc := WinGetDC(0);
+  try
+    for dy := 0 to 35 do
+      for dx := 0 to 35 do
+      begin
+        x := Mouse.CursorPos.X - 18 + dx;
+        y := Mouse.CursorPos.Y - 18 + dy;
+        c := WinGetPixel(hdc, x, y);
+        FBmp.Canvas.Pixels[dx, dy] := TColor(c);
+      end;
+  finally
+    WinReleaseDC(0, hdc);
+  end;
+  FPaint.Invalidate;
+end;
+
+procedure TDlgLupa.PaintLupa(Sender: TObject);
+begin
+  FPaint.Canvas.StretchDraw(Rect(0, 0, FPaint.Width, FPaint.Height), FBmp);
+  FPaint.Canvas.Pen.Color := clWhite;
+  FPaint.Canvas.MoveTo(FPaint.Width div 2, FPaint.Height div 2 - 8);
+  FPaint.Canvas.LineTo(FPaint.Width div 2, FPaint.Height div 2 + 8);
+  FPaint.Canvas.MoveTo(FPaint.Width div 2 - 8, FPaint.Height div 2);
+  FPaint.Canvas.LineTo(FPaint.Width div 2 + 8, FPaint.Height div 2);
+  FPaint.Canvas.Pen.Color := clBlack;
+  FPaint.Canvas.Rectangle(FPaint.Width div 2 - 2, FPaint.Height div 2 - 2,
+    FPaint.Width div 2 + 2, FPaint.Height div 2 + 2);
+end;
+
+procedure TDlgLupa.Pick(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+begin
+  if Button <> mbLeft then Exit;
+  FColor := FBmp.Canvas.Pixels[FBmp.Width div 2, FBmp.Height div 2];
+  ModalResult := mrOk;
+end;
+
+function LupaColor(var C: TColor): Boolean;
+var
+  f: TDlgLupa;
+begin
+  Result := False;
+  f := TDlgLupa.CreateNew(nil);
+  try
+    if f.ShowModal = mrOk then
+    begin
+      C := f.FColor;
+      Result := True;
+    end;
+  finally
+    f.Free;
+  end;
+end;
+
 constructor TDlgColor.CreateNew(AOwner: TComponent; Num: Integer);
 var
   lbl: TLabel;
-  bOk, bCancel, bSys: TButton;
+  bOk, bCancel, bSys, bMemSave, bMemDel, bGotero, bLupa: TButton;
 
   function NuevaEtiqueta(const S: string; X, Y: Integer): TLabel;
   begin
@@ -586,11 +861,12 @@ begin
   BorderStyle := bsDialog;
   Position := poScreenCenter;
   ClientWidth := 440;
-  ClientHeight := 344;
+  ClientHeight := 424;
   Font.Name := 'Segoe UI';
   Font.Size := 9;
   FColor := clBlack;
   FOldColor := clBlack;
+  FMemSel := -1;
   OnShow := Mostrar;
 
   FSV := TPaintBox.Create(Self);
@@ -611,6 +887,11 @@ begin
   FPreview.Parent := Self;
   FPreview.SetBounds(244, 12, 180, 64);
   FPreview.OnPaint := PreviewPaint;
+
+  FLblSel := TLabel.Create(Self);
+  FLblSel.Parent := Self;
+  FLblSel.SetBounds(244, 272, 184, 18);
+  FLblSel.Font.Style := [fsBold];
 
   lbl := NuevaEtiqueta('Memoria', 244, 82);
   lbl.Width := 80;
@@ -648,10 +929,52 @@ begin
   bSys.SetBounds(12, 200, 120, 28);
   bSys.OnClick := Sistema;
 
+  bMemSave := TButton.Create(Self);
+  bMemSave.Parent := Self;
+  bMemSave.Caption := 'Guardar color';
+  bMemSave.SetBounds(12, 236, 104, 26);
+  bMemSave.OnClick := GuardarMemoria;
+
+  bMemDel := TButton.Create(Self);
+  bMemDel.Parent := Self;
+  bMemDel.Caption := 'Quitar color';
+  bMemDel.SetBounds(122, 236, 104, 26);
+  bMemDel.OnClick := QuitarMemoria;
+
+  bGotero := TButton.Create(Self);
+  bGotero.Parent := Self;
+  bGotero.Caption := 'Gotero';
+  bGotero.SetBounds(12, 268, 104, 26);
+  bGotero.OnClick := CuentaGotas;
+
+  bLupa := TButton.Create(Self);
+  bLupa.Parent := Self;
+  bLupa.Caption := 'Lupa';
+  bLupa.SetBounds(122, 268, 104, 26);
+  bLupa.OnClick := Lupa;
+
+  lbl := NuevaEtiqueta('Alfa', 12, 302);
+  FAlfa := NuevoSpin(44, 298);
+  FAlfa.MaxValue := 255;
+  FAlfa.Value := 255;
+  FAlfa.OnChange := AlfaCambio;
+
+  FAlfaBar := TScrollBar.Create(Self);
+  FAlfaBar.Parent := Self;
+  FAlfaBar.Kind := sbHorizontal;
+  FAlfaBar.SetBounds(106, 300, 126, 18);
+  FAlfaBar.Min := 0;
+  FAlfaBar.Max := 255;
+  FAlfaBar.Position := 255;
+  FAlfaBar.OnChange := AlfaBarCambio;
+
+  lbl := NuevaEtiqueta('(alfa solo vista previa)', 12, 328);
+  lbl.Width := 220;
+
   bOk := TButton.Create(Self);
   bOk.Parent := Self;
   bOk.Caption := 'Aceptar';
-  bOk.SetBounds(244, 300, 88, 30);
+  bOk.SetBounds(244, 376, 88, 30);
   bOk.ModalResult := mrOk;
   bOk.Default := True;
   bOk.OnClick := Aceptar;
@@ -659,7 +982,7 @@ begin
   bCancel := TButton.Create(Self);
   bCancel.Parent := Self;
   bCancel.Caption := 'Cancelar';
-  bCancel.SetBounds(340, 300, 88, 30);
+  bCancel.SetBounds(340, 376, 88, 30);
   bCancel.ModalResult := mrCancel;
   bCancel.Cancel := True;
 
@@ -686,6 +1009,7 @@ begin
   if FPreview <> nil then FPreview.Invalidate;
   if FSV <> nil then FSV.Invalidate;
   if FHue <> nil then FHue.Invalidate;
+  ActualizarSel;
 end;
 
 procedure TDlgColor.Cambio(Sender: TObject);
@@ -742,6 +1066,7 @@ begin
     FUpdating := False;
   end;
   FPreview.Invalidate; FSV.Invalidate; FHue.Invalidate;
+  ActualizarSel;
 end;
 
 procedure TDlgColor.AplicarRGB;
@@ -764,25 +1089,27 @@ begin
     FUpdating := False;
   end;
   FPreview.Invalidate; FSV.Invalidate; FHue.Invalidate;
+  ActualizarSel;
 end;
 
 procedure TDlgColor.PreviewPaint(Sender: TObject);
 var
-  x, y: Integer;
+  x, y, a: Integer;
+  bg, c: TColor;
 begin
+  a := 255;
+  if FAlfa <> nil then a := FAlfa.Value;
   FPreview.Canvas.Brush.Style := bsSolid;
+  FPreview.Canvas.Brush.Color := TColor(ColorToRGB(FOldColor));
+  FPreview.Canvas.FillRect(Rect(0, 0, 84, FPreview.Height));
   for y := 0 to FPreview.Height div 8 do
-    for x := 0 to FPreview.Width div 8 do
+    for x := 96 div 8 to 180 div 8 do
     begin
-      if Odd(x + y) then FPreview.Canvas.Brush.Color := $00E0E0E0
-      else FPreview.Canvas.Brush.Color := clWhite;
+      if Odd(x + y) then bg := $00E0E0E0 else bg := clWhite;
+      c := MezclarColor(TColor(ColorToRGB(FColor)), bg, a);
+      FPreview.Canvas.Brush.Color := c;
       FPreview.Canvas.FillRect(Rect(x * 8, y * 8, x * 8 + 8, y * 8 + 8));
     end;
-  FPreview.Canvas.Brush.Style := bsSolid;
-  FPreview.Canvas.Brush.Color := FOldColor;
-  FPreview.Canvas.FillRect(Rect(0, 0, 84, FPreview.Height));
-  FPreview.Canvas.Brush.Color := FColor;
-  FPreview.Canvas.FillRect(Rect(96, 0, 180, FPreview.Height));
   FPreview.Canvas.Brush.Style := bsClear;
   FPreview.Canvas.Pen.Color := TemaActual.Borde;
   FPreview.Canvas.Rectangle(0, 0, 84, FPreview.Height);
@@ -857,7 +1184,10 @@ begin
     FMem.Canvas.FillRect(Rect(col * (MEMSW + MEMGAP), row * (MEMSW + MEMGAP),
       col * (MEMSW + MEMGAP) + MEMSW, row * (MEMSW + MEMGAP) + MEMSW));
     FMem.Canvas.Brush.Style := bsClear;
-    FMem.Canvas.Pen.Color := TemaActual.Borde;
+    if i = FMemSel then
+      FMem.Canvas.Pen.Color := clWhite
+    else
+      FMem.Canvas.Pen.Color := TemaActual.Borde;
     FMem.Canvas.Rectangle(col * (MEMSW + MEMGAP), row * (MEMSW + MEMGAP),
       col * (MEMSW + MEMGAP) + MEMSW + 1, row * (MEMSW + MEMGAP) + MEMSW + 1);
     FMem.Canvas.Brush.Style := bsSolid;
@@ -914,7 +1244,11 @@ begin
   sl := ListaRecientes;
   i := (Y div (MEMSW + MEMGAP)) * MEMCOLS + (X div (MEMSW + MEMGAP));
   if (i >= 0) and (i < sl.Count) and HexAColor(sl[i], c) then
+  begin
+    FMemSel := i;
+    FMem.Invalidate;
     SetColor(c);
+  end;
 end;
 
 procedure TDlgColor.Mostrar(Sender: TObject);
@@ -946,6 +1280,140 @@ begin
   finally
     d.Free;
   end;
+end;
+
+procedure TDlgColor.ActualizarSel;
+var
+  nm: string;
+begin
+  if FLblSel = nil then Exit;
+  nm := NombreColor(FColor);
+  if nm = ColorHex(FColor) then
+    FLblSel.Caption := 'Sel: ' + ColorHex(FColor)
+  else
+    FLblSel.Caption := 'Sel: ' + ColorHex(FColor) + '  (' + nm + ')';
+end;
+
+procedure TDlgColor.AlfaCambio(Sender: TObject);
+begin
+  if FUpdating then Exit;
+  FUpdating := True;
+  try
+    if FAlfaBar <> nil then FAlfaBar.Position := FAlfa.Value;
+  finally
+    FUpdating := False;
+  end;
+  if FPreview <> nil then FPreview.Invalidate;
+end;
+
+procedure TDlgColor.AlfaBarCambio(Sender: TObject);
+begin
+  if FUpdating then Exit;
+  FUpdating := True;
+  try
+    FAlfa.Value := FAlfaBar.Position;
+  finally
+    FUpdating := False;
+  end;
+  if FPreview <> nil then FPreview.Invalidate;
+end;
+
+procedure TDlgColor.GuardarMemoria(Sender: TObject);
+begin
+  AgregarReciente(ColorHex(FColor));
+  FMemSel := 0;
+  if FMem <> nil then FMem.Invalidate;
+end;
+
+procedure TDlgColor.QuitarMemoria(Sender: TObject);
+var
+  sl: TStringList;
+begin
+  sl := ListaRecientes;
+  if (FMemSel >= 0) and (FMemSel < sl.Count) then
+  begin
+    sl.Delete(FMemSel);
+    FMemSel := -1;
+    if FMem <> nil then FMem.Invalidate;
+  end;
+end;
+
+procedure TDlgColor.CuentaGotas(Sender: TObject);
+var
+  hdc: PtrUInt;
+  picked: Boolean;
+begin
+  Hide;
+  picked := False;
+  try
+    Screen.Cursor := crCross;
+    while True do
+    begin
+      Application.ProcessMessages;
+      TThread.Sleep(15);
+      if WinGetAsyncKeyState(VK_ESCAPE) <> 0 then Break;
+      if WinGetAsyncKeyState(VK_LBUTTON) <> 0 then
+      begin
+        hdc := WinGetDC(0);
+        try
+          FColor := TColor(WinGetPixel(hdc, Mouse.CursorPos.X, Mouse.CursorPos.Y));
+        finally
+          WinReleaseDC(0, hdc);
+        end;
+        picked := True;
+        while WinGetAsyncKeyState(VK_LBUTTON) <> 0 do TThread.Sleep(10);
+        Break;
+      end;
+    end;
+  finally
+    Screen.Cursor := crDefault;
+    Show;
+    BringToFront;
+    SetFocus;
+  end;
+  if picked then SetColor(FColor);
+end;
+
+procedure TDlgColor.Lupa(Sender: TObject);
+var
+  f: TDlgLupa;
+  hdc: PtrUInt;
+  picked: Boolean;
+begin
+  Hide;
+  picked := False;
+  f := TDlgLupa.CreateNew(nil);
+  try
+    f.Show;
+    f.BringToFront;
+    Screen.Cursor := crCross;
+    while True do
+    begin
+      Application.ProcessMessages;
+      TThread.Sleep(15);
+      if WinGetAsyncKeyState(VK_ESCAPE) <> 0 then Break;
+      if WinGetAsyncKeyState(VK_LBUTTON) <> 0 then
+      begin
+        hdc := WinGetDC(0);
+        try
+          FColor := TColor(WinGetPixel(hdc, Mouse.CursorPos.X, Mouse.CursorPos.Y));
+        finally
+          WinReleaseDC(0, hdc);
+        end;
+        picked := True;
+        while WinGetAsyncKeyState(VK_LBUTTON) <> 0 do TThread.Sleep(10);
+        Break;
+      end;
+    end;
+  finally
+    Screen.Cursor := crDefault;
+    f.Close;
+    f.Free;
+    Show;
+    BringToFront;
+    SetFocus;
+  end;
+  if picked then SetColor(FColor);
 end;
 
 function DialogoColor(var Color: TColor): Boolean;
@@ -1030,6 +1498,14 @@ begin
   FFilter.OnChange := FilterChange;
   FFilter.OnKeyDown := FilterKeyDown;
 
+  FClear := TSpeedButton.Create(Self);
+  FClear.Parent := Self;
+  FClear.Caption := 'x';
+  FClear.Flat := True;
+  FClear.Hint := 'Borrar filtro';
+  FClear.ShowHint := True;
+  FClear.OnClick := ClearFilter;
+
   FScroll := TScrollBar.Create(Self);
   FScroll.Parent := Self;
   FScroll.Kind := sbVertical;
@@ -1066,6 +1542,7 @@ begin
   FCombo.Visible := False;
   FCombo.OnSelect := ComboSelect;
   FCombo.OnExit := ComboExit;
+  FCombo.OnKeyDown := ComboKeyDown;
   FCombo.OnDrawItem := ComboDrawItem;
   AplicarTema;
 end;
@@ -1077,6 +1554,8 @@ begin
     FFilter.Color := TemaActual.Editor;
     FFilter.Font.Color := TemaActual.Texto;
   end;
+  if FClear <> nil then
+    FClear.Font.Color := TemaActual.Texto;
   if FEdit <> nil then
   begin
     FEdit.Color := TemaActual.Editor;
@@ -1283,6 +1762,12 @@ begin
   end;
 end;
 
+procedure TInspector.ClearFilter(Sender: TObject);
+begin
+  FFilter.Text := '';
+  if FFilter.CanFocus then FFilter.SetFocus;
+end;
+
 procedure TInspector.ScrollChange(Sender: TObject);
 begin
   if FHiding then Exit;
@@ -1385,11 +1870,10 @@ begin
     it := TInspectorItem(FItems[i]);
     if it.EsGrupo then Continue;
     anc := it.Padre;
-    while anc <> nil do
+    if anc <> nil then
     begin
       Inc(anc.TotalHijos);
       if it.Visible then Inc(anc.VisiblesHijos);
-      anc := anc.Padre;
     end;
   end;
 
@@ -1436,9 +1920,12 @@ begin
   if (FScroll.Left <> Width - ANCHO_SCROLL) or (FScroll.Top <> ALTO_TOOLBAR) or
      (FScroll.Width <> ANCHO_SCROLL) or (FScroll.Height <> listH) then
     FScroll.SetBounds(Width - ANCHO_SCROLL, ALTO_TOOLBAR, ANCHO_SCROLL, listH);
-  if (FFilter.Left <> 5) or (FFilter.Top <> 4) or (FFilter.Width <> Width - 12) or
+  if (FFilter.Left <> 5) or (FFilter.Top <> 4) or (FFilter.Width <> Width - 34) or
      (FFilter.Height <> ALTO_TOOLBAR - 8) then
-    FFilter.SetBounds(5, 4, Width - 12, ALTO_TOOLBAR - 8);
+    FFilter.SetBounds(5, 4, Width - 34, ALTO_TOOLBAR - 8);
+  if (FClear.Left <> Width - 29) or (FClear.Top <> 4) or
+     (FClear.Width <> 24) or (FClear.Height <> ALTO_TOOLBAR - 8) then
+    FClear.SetBounds(Width - 29, 4, 24, ALTO_TOOLBAR - 8);
   FFilter.Font.Assign(Font);
 end;
 
@@ -1537,6 +2024,10 @@ begin
   if Item = nil then Exit;
   OcultarEditores;
   FEditItem := Item;
+  if Item.Editor = ieColor then
+    FCombo.Style := csDropDown
+  else
+    FCombo.Style := csOwnerDrawFixed;
   r := Rect(FColVal + 2, Item.Y + 2, AnchoUtil - 2, Item.Y + Item.Alto - 2);
   FCombo.SetBounds(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
   FCombo.Font.Assign(Font);
@@ -1558,8 +2049,6 @@ begin
 end;
 
 procedure TInspector.Activar(Item: TInspectorItem);
-var
-  c: TColor;
 begin
   if Item = nil then Exit;
   case Item.Editor of
@@ -1572,11 +2061,7 @@ begin
     ieTexto:
       MostrarEdit(Item);
     ieColor:
-      begin
-        c := Item.ColorVal;
-        if DialogoColor(c) then
-          SetValor(Item, IntToStr(Integer(c)));
-      end;
+      MostrarCombo(Item);
     ieStrings:
       MostrarEdit(Item);
     ieEvento:
@@ -1800,22 +2285,6 @@ begin
         Canvas.Brush.Style := bsClear;
         Canvas.TextOut(tx, ty, s);
       end;
-    ieColor:
-      begin
-        v := ColorToRGB(Item.ColorVal);
-        Canvas.Brush.Color := TColor(v);
-        Canvas.Pen.Color := TemaActual.Borde;
-        Canvas.Rectangle(Rect(rv.Left + 4, Item.Y + 4, rv.Left + 24, Item.Y + 18));
-        if Item.ColorVal = clNone then
-        begin
-          Canvas.Pen.Color := clRed;
-          Canvas.MoveTo(rv.Left + 4, Item.Y + 17);
-          Canvas.LineTo(rv.Left + 23, Item.Y + 4);
-        end;
-        Canvas.Brush.Style := bsClear;
-        tx := rv.Left + 29;
-        Canvas.TextOut(tx, ty, s);
-      end;
   else
     Canvas.TextOut(tx, ty, s);
   end;
@@ -1825,11 +2294,29 @@ begin
 
   if Item.ConBoton then
   begin
-    Canvas.Brush.Style := bsSolid;
-    Canvas.Brush.Color := TemaActual.PanelAlt;
-    Canvas.Pen.Color := TemaActual.Borde;
-    Canvas.Rectangle(Rect(rv.Right - 40, Item.Y + 3, rv.Right - 5, Item.Y + Item.Alto - 3));
-    DibujarPuntos(rv.Right - 33, Item.Y + 7);
+    if Item.Editor = ieColor then
+    begin
+      v := ColorToRGB(Item.ColorVal);
+      Canvas.Brush.Style := bsSolid;
+      Canvas.Brush.Color := TColor(v);
+      Canvas.Pen.Color := TemaActual.Borde;
+      Canvas.Rectangle(Rect(rv.Right - 40, Item.Y + 3, rv.Right - 5, Item.Y + Item.Alto - 3));
+      if Item.ColorVal = clNone then
+      begin
+        Canvas.Pen.Color := clRed;
+        Canvas.MoveTo(rv.Right - 39, Item.Y + Item.Alto - 4);
+        Canvas.LineTo(rv.Right - 6, Item.Y + 4);
+      end;
+      Canvas.Brush.Style := bsSolid;
+    end
+    else
+    begin
+      Canvas.Brush.Style := bsSolid;
+      Canvas.Brush.Color := TemaActual.PanelAlt;
+      Canvas.Pen.Color := TemaActual.Borde;
+      Canvas.Rectangle(Rect(rv.Right - 40, Item.Y + 3, rv.Right - 5, Item.Y + Item.Alto - 3));
+      DibujarPuntos(rv.Right - 33, Item.Y + 7);
+    end;
   end
   else if Item.Editor in [ieEntero] then
   begin
@@ -1951,7 +2438,7 @@ begin
       if Assigned(FOnCrearEvento) then FOnCrearEvento(it);
     end
     else if (it.Editor = ieFuente) or (it.Editor = ieObjeto) or
-            (it.Editor = ieStrings) then
+            (it.Editor = ieStrings) or (it.Editor = ieColor) then
     begin
       if Assigned(FOnAccion) then FOnAccion(it);
     end
@@ -2058,6 +2545,21 @@ procedure TInspector.ComboExit(Sender: TObject);
 begin
   { sin seleccion no se aplica nada; solo se oculta }
   if not FHiding then OcultarEditores;
+end;
+
+procedure TInspector.ComboKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if Key = VK_RETURN then
+  begin
+    CommitEdit;
+    Key := 0;
+  end
+  else if Key = VK_ESCAPE then
+  begin
+    CancelarEdit;
+    Key := 0;
+  end;
 end;
 
 finalization

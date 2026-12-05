@@ -21,7 +21,7 @@ unit UWidgets;
 interface
 
 uses
-  Classes, SysUtils, Types, Forms, Graphics, Controls, LCLType, LCLIntf, StdCtrls, ExtCtrls, Menus, UTema;
+  Classes, SysUtils, Types, Forms, Graphics, Controls, LCLType, LCLIntf, StdCtrls, ExtCtrls, Menus, Math, UTema;
 
 type
   TBotonTema = class(TCustomControl)
@@ -236,6 +236,17 @@ begin
   while (Length(Result) > 1) and (C.TextWidth(Result + '...') > Ancho) do
     Delete(Result, Length(Result), 1);
   Result := Result + '...';
+end;
+
+function ColorContraste(C: TColor): TColor;
+var
+  v: TColorRef;
+begin
+  v := ColorToRGB(C);
+  if (GetRValue(v) * 299 + GetGValue(v) * 587 + GetBValue(v) * 114) div 1000 > 140 then
+    Result := clBlack
+  else
+    Result := clWhite;
 end;
 
 procedure TextoMultilinea(C: TCanvas; const R: TRect; const S: string;
@@ -884,6 +895,41 @@ begin
     FComps[FCompCount].Control := TEdit.Create(Self);
     TEdit(FComps[FCompCount].Control).Text := Caption;
   end
+  else if (Tipo = 'Memo') then
+  begin
+    FComps[FCompCount].Control := TMemo.Create(Self);
+    TMemo(FComps[FCompCount].Control).Lines.Text := Caption;
+  end
+  else if (Tipo = 'ToggleBox') then
+  begin
+    FComps[FCompCount].Control := TToggleBox.Create(Self);
+    TToggleBox(FComps[FCompCount].Control).Caption := Caption;
+  end
+  else if (Tipo = 'CheckBox') then
+  begin
+    FComps[FCompCount].Control := TCheckBox.Create(Self);
+    TCheckBox(FComps[FCompCount].Control).Caption := Caption;
+  end
+  else if (Tipo = 'RadioButton') then
+  begin
+    FComps[FCompCount].Control := TRadioButton.Create(Self);
+    TRadioButton(FComps[FCompCount].Control).Caption := Caption;
+  end
+  else if (Tipo = 'ListBox') then
+  begin
+    FComps[FCompCount].Control := TListBox.Create(Self);
+    TListBox(FComps[FCompCount].Control).Items.Text := Caption;
+  end
+  else if (Tipo = 'ComboBox') then
+  begin
+    FComps[FCompCount].Control := TComboBox.Create(Self);
+    TComboBox(FComps[FCompCount].Control).Text := Caption;
+  end
+  else if (Tipo = 'ScrollBar') then
+  begin
+    FComps[FCompCount].Control := TScrollBar.Create(Self);
+    TScrollBar(FComps[FCompCount].Control).Kind := sbVertical;
+  end
   else if (Tipo = 'MainMenu') then
   begin
     FComps[FCompCount].Control := nil; { no visual }
@@ -978,7 +1024,31 @@ begin
     TEdit(c.Control).ReadOnly := c.ReadOnlyC;
     TEdit(c.Control).TextHint := c.TextHint;
     TEdit(c.Control).MaxLength := c.MaxLength;
-  end;
+  end
+  else if c.Control is TCheckBox then
+  begin
+    TCheckBox(c.Control).Caption := c.Caption;
+    TCheckBox(c.Control).Checked := c.Marcado;
+  end
+  else if c.Control is TRadioButton then
+  begin
+    TRadioButton(c.Control).Caption := c.Caption;
+    TRadioButton(c.Control).Checked := c.Marcado;
+  end
+  else if c.Control is TToggleBox then
+  begin
+    TToggleBox(c.Control).Caption := c.Caption;
+    TToggleBox(c.Control).Checked := c.Marcado;
+  end
+  else if c.Control is TMemo then
+    TMemo(c.Control).Lines.Text := c.Texto
+  else if c.Control is TComboBox then
+  begin
+    TComboBox(c.Control).Text := c.Texto;
+    TComboBox(c.Control).Items.Text := c.Items;
+  end
+  else if c.Control is TListBox then
+    TListBox(c.Control).Items.Text := c.Items;
   c.Control.Enabled := False;
 end;
 
@@ -1130,7 +1200,8 @@ var
   r, fr, cr: TRect;
   availW, availH, ox, oy, fw, fh, ci, sbW, sbH, contentW, contentH, viewW, viewH: Integer;
   scale: Double;
-  i, hx, hy: Integer;
+  i, hx, hy, y, k: Integer;
+  sl: TStringList;
   needH, needV: Boolean;
   procedure Handle(ax, ay: Integer);
   begin
@@ -1332,7 +1403,66 @@ begin
       Canvas.Rectangle(cr);
       Canvas.Brush.Style := bsClear;
       Canvas.Font.Color := clBlack;
-      Canvas.TextOut(cr.Left + 4, cr.Top + 3, FComps[ci].Caption);
+      sl := TStringList.Create;
+      try
+        sl.Text := FComps[ci].Items;
+        y := cr.Top + 3;
+        for k := 0 to sl.Count - 1 do
+        begin
+          Canvas.TextOut(cr.Left + 4, y, sl[k]);
+          Inc(y, 16);
+          if y > cr.Bottom - 2 then Break;
+        end;
+      finally
+        sl.Free;
+      end;
+    end
+    else if FComps[ci].Tipo = 'Memo' then
+    begin
+      Canvas.Brush.Color := clWhite;
+      Canvas.Rectangle(cr);
+      Canvas.Pen.Color := $00D0D0D0;
+      y := cr.Top + 18;
+      while y < cr.Bottom - 2 do
+      begin
+        Canvas.MoveTo(cr.Left + 2, y);
+        Canvas.LineTo(cr.Right - 17, y);
+        Inc(y, 16);
+      end;
+      Canvas.Brush.Color := $00E8E8E8;
+      Canvas.Rectangle(Rect(cr.Right - 15, cr.Top + 1, cr.Right - 1, cr.Bottom - 1));
+      Canvas.Brush.Style := bsClear;
+      Canvas.Font.Color := clBlack;
+      Canvas.TextOut(cr.Left + 4, cr.Top + 2, Copy(FComps[ci].Texto, 1, 40));
+    end
+    else if FComps[ci].Tipo = 'ToggleBox' then
+    begin
+      Canvas.Brush.Color := $00E0E0E0;
+      Canvas.Pen.Color := $00808080;
+      Canvas.Rectangle(cr);
+      Canvas.Brush.Style := bsClear;
+      Canvas.Font.Color := clBlack;
+      if FComps[ci].Marcado then
+        Canvas.TextOut(cr.Left + 4, cr.Top + ((cr.Bottom - cr.Top - Canvas.TextHeight('Ag')) div 2),
+          '[X] ' + FComps[ci].Caption)
+      else
+        Canvas.TextOut(cr.Left + 4, cr.Top + ((cr.Bottom - cr.Top - Canvas.TextHeight('Ag')) div 2),
+          '[ ] ' + FComps[ci].Caption);
+    end
+    else if FComps[ci].Tipo = 'ScrollBar' then
+    begin
+      Canvas.Brush.Color := $00E8E8E8;
+      Canvas.Pen.Color := $00909090;
+      Canvas.Rectangle(cr);
+      Canvas.Brush.Color := $00C0C0C0;
+      Canvas.Rectangle(Rect(cr.Left + 2, cr.Top + 18, cr.Right - 2,
+        Max(cr.Top + 48, cr.Bottom div 2)));
+      Canvas.Brush.Style := bsClear;
+      Canvas.Pen.Color := $00606060;
+      Canvas.MoveTo(cr.Left + 3, cr.Top + 6); Canvas.LineTo(cr.Right - 3, cr.Top + 6);
+      Canvas.MoveTo((cr.Left + cr.Right) div 2 - 3, cr.Top + 10);
+      Canvas.LineTo((cr.Left + cr.Right) div 2, cr.Top + 6);
+      Canvas.LineTo((cr.Left + cr.Right) div 2 + 3, cr.Top + 10);
     end
     else if FComps[ci].Tipo = 'Calendar' then
     begin
@@ -1361,7 +1491,10 @@ begin
     end
     else if FComps[ci].Tipo = 'Button' then
     begin
-      Canvas.Brush.Color := $00E0E0E0;
+      if FComps[ci].Color <> clDefault then
+        Canvas.Brush.Color := FComps[ci].Color
+      else
+        Canvas.Brush.Color := $00E0E0E0;
       Canvas.Pen.Color := $00808080;
       Canvas.Rectangle(cr);
       Canvas.Pen.Color := clWhite;
@@ -1369,7 +1502,10 @@ begin
       Canvas.Pen.Color := $00404040;
       Canvas.MoveTo(cr.Right-1, cr.Top+1); Canvas.LineTo(cr.Right-1, cr.Bottom-1); Canvas.LineTo(cr.Left, cr.Bottom-1);
       Canvas.Brush.Style := bsClear;
-      Canvas.Font.Color := clBlack;
+      if FComps[ci].Color <> clDefault then
+        Canvas.Font.Color := ColorContraste(FComps[ci].Color)
+      else
+        Canvas.Font.Color := clBlack;
       TextoMultilinea(Canvas, cr, FComps[ci].Caption, True, True);
     end
     else
