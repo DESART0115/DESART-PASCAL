@@ -2392,7 +2392,7 @@ begin
           FComandos[i].Glyph.Transparent := True;
           if (FComandos[i].Glyph.Width > 0) and (FComandos[i].Glyph.Height > 0) then
             FComandos[i].Glyph.TransparentColor :=
-              FComandos[i].Glyph.Canvas.Pixels[0, FComandos[i].Glyph.Height - 1];
+              FComandos[i].Glyph.Canvas.Pixels[0, 0];
           FComandos[i].NumGlyphs := 1;
         except
           FComandos[i].Glyph.Clear;
@@ -2649,7 +2649,7 @@ begin
         FCompBtns[i].Glyph.Transparent := True;
         if (FCompBtns[i].Glyph.Width > 0) and (FCompBtns[i].Glyph.Height > 0) then
           FCompBtns[i].Glyph.TransparentColor :=
-            FCompBtns[i].Glyph.Canvas.Pixels[0, FCompBtns[i].Glyph.Height - 1];
+            FCompBtns[i].Glyph.Canvas.Pixels[0, 0];
         FCompBtns[i].NumGlyphs := 1;
       except
         FCompBtns[i].Glyph.Clear;

@@ -184,8 +184,12 @@ type
     FCompDrag: Boolean;
     FCompResize: Integer;
     FCompDragOff: TPoint;
-    FGuiaVOn, FGuiaHOn: Boolean;
-    FGuiaV, FGuiaH: Integer;
+    FGuiaV: array[0..2] of Integer;
+    FGuiaVKind: array[0..2] of Integer;
+    FGuiaVCount: Integer;
+    FGuiaH: array[0..2] of Integer;
+    FGuiaHKind: array[0..2] of Integer;
+    FGuiaHCount: Integer;
     FOnSelChange: TNotifyEvent;
     FZoom: Double;
     FScrollX, FScrollY: Integer;
@@ -1176,11 +1180,55 @@ var
     if Abs(d) < best then begin best := Abs(d); bestDelta := d; bestC := yc; end;
   end;
 
+  procedure AddV(xc, kind: Integer);
+  var
+    k: Integer;
+  begin
+    for k := 0 to FGuiaVCount - 1 do
+      if FGuiaV[k] = xc then Exit;
+    if FGuiaVCount <= High(FGuiaV) then
+    begin
+      FGuiaV[FGuiaVCount] := xc;
+      FGuiaVKind[FGuiaVCount] := kind;
+      Inc(FGuiaVCount);
+    end;
+  end;
+
+  procedure AddH(yc, kind: Integer);
+  var
+    k: Integer;
+  begin
+    for k := 0 to FGuiaHCount - 1 do
+      if FGuiaH[k] = yc then Exit;
+    if FGuiaHCount <= High(FGuiaH) then
+    begin
+      FGuiaH[FGuiaHCount] := yc;
+      FGuiaHKind[FGuiaHCount] := kind;
+      Inc(FGuiaHCount);
+    end;
+  end;
+
+  procedure MatchV(xc, kind: Integer);
+  begin
+    if (Abs(nr.Left - xc) <= 1) or
+       (Abs((nr.Left + nr.Right) div 2 - xc) <= 1) or
+       (Abs(nr.Right - xc) <= 1) then
+      AddV(xc, kind);
+  end;
+
+  procedure MatchH(yc, kind: Integer);
+  begin
+    if (Abs(nr.Top - yc) <= 1) or
+       (Abs((nr.Top + nr.Bottom) div 2 - yc) <= 1) or
+       (Abs(nr.Bottom - yc) <= 1) then
+      AddH(yc, kind);
+  end;
+
 begin
   fw := FFormRect.Right - FFormRect.Left;
   fh := FFormRect.Bottom - FFormRect.Top;
-  FGuiaVOn := False;
-  FGuiaHOn := False;
+  FGuiaVCount := 0;
+  FGuiaHCount := 0;
 
   orig := nr;
   best := TOL + 1; bestDelta := 0; bestC := 0;
@@ -1193,11 +1241,7 @@ begin
       ProbarX(FComps[i].R.Right);
     end;
   if best <= TOL then
-  begin
     Types.OffsetRect(nr, bestDelta, 0);
-    FGuiaVOn := True;
-    FGuiaV := bestC;
-  end;
 
   orig := nr;
   best := TOL + 1; bestDelta := 0; bestC := 0;
@@ -1210,11 +1254,25 @@ begin
       ProbarY(FComps[i].R.Bottom);
     end;
   if best <= TOL then
-  begin
     Types.OffsetRect(nr, 0, bestDelta);
-    FGuiaHOn := True;
-    FGuiaH := bestC;
-  end;
+
+  { recoger todas las guias que coinciden tras el ajuste }
+  MatchV(0, 0);
+  MatchV(fw div 2, 1);
+  MatchV(fw, 0);
+  MatchH(0, 0);
+  MatchH((fh - 22) div 2, 1);
+  MatchH(fh - 22, 0);
+  for i := 0 to FCompCount - 1 do
+    if (i <> Ignorar) and (not EsNoVisualComp(FComps[i].Tipo)) then
+    begin
+      MatchV(FComps[i].R.Left, 0);
+      MatchV((FComps[i].R.Left + FComps[i].R.Right) div 2, 1);
+      MatchV(FComps[i].R.Right, 0);
+      MatchH(FComps[i].R.Top, 0);
+      MatchH((FComps[i].R.Top + FComps[i].R.Bottom) div 2, 1);
+      MatchH(FComps[i].R.Bottom, 0);
+    end;
 end;
 function THojaDiseno.CompAt(const P: TPoint; const fr: TRect; scale: Double): Integer;
 var
@@ -1609,19 +1667,25 @@ begin
   Canvas.Brush.Style := bsSolid;
 
   { guias de alineacion mientras se arrastra un componente }
-  if FGuiaVOn then
+  for i := 0 to FGuiaVCount - 1 do
   begin
     Canvas.Pen.Style := psSolid;
-    Canvas.Pen.Color := clGreen;
-    hx := fr.Left + Round(FGuiaV * scale);
+    if FGuiaVKind[i] = 1 then
+      Canvas.Pen.Color := TColor($000080FF)
+    else
+      Canvas.Pen.Color := clGreen;
+    hx := fr.Left + Round(FGuiaV[i] * scale);
     Canvas.MoveTo(hx, fr.Top);
     Canvas.LineTo(hx, fr.Bottom);
   end;
-  if FGuiaHOn then
+  for i := 0 to FGuiaHCount - 1 do
   begin
     Canvas.Pen.Style := psSolid;
-    Canvas.Pen.Color := clBlue;
-    hy := fr.Top + 22 + Round(FGuiaH * scale);
+    if FGuiaHKind[i] = 1 then
+      Canvas.Pen.Color := TColor($000080FF)
+    else
+      Canvas.Pen.Color := clBlue;
+    hy := fr.Top + 22 + Round(FGuiaH[i] * scale);
     Canvas.MoveTo(fr.Left, hy);
     Canvas.LineTo(fr.Right, hy);
   end;
@@ -1936,7 +2000,7 @@ begin
     Exit;
   end;
   FDrag := False; FResize := 0; FCompDrag := False; FCompResize := 0;
-  FGuiaVOn := False; FGuiaHOn := False;
+  FGuiaVCount := 0; FGuiaHCount := 0;
   Invalidate;
 end;
 
