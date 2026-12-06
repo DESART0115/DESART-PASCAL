@@ -256,6 +256,16 @@ type
     procedure HerramientaCodigo(Idx: Integer);
     procedure HerramientaFormulario(Idx: Integer);
     procedure LineasSeleccion(out Y1, Y2: Integer);
+    procedure EditorKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
+    function  AnchoComentario: Integer;
+    function  LimpiarLinea(const S: string): string;
+    function  PalabraEn(const S, W: string): Boolean;
+    function  EtiquetaContexto(const Linea: string): string;
+    function  EtiquetaBloque(E: TSynEdit; Linea: Integer): string;
+    function  ComentarioInicio(const Etiqueta: string): string;
+    function  ComentarioFin(const Etiqueta: string): string;
+    procedure AutoComentarBegin(E: TSynEdit; Linea: Integer);
+    procedure AutoComentarEnd(E: TSynEdit; Linea: Integer);
     procedure DoFiltroComp(Sender: TObject);
     procedure LimpiarFiltroComp(Sender: TObject);
     procedure DoEjecutar(Sender: TObject);
@@ -2042,6 +2052,7 @@ begin
   FActivo := Index;
   d := TDocumento(FDocumentos[Index]);
   FEditor := d.Editor;
+  FEditor.OnKeyUp := EditorKeyUp;
   FHoja := d.Hoja;
   FArchivo := d.Archivo;
   FModificado := d.Modificado;
@@ -2724,10 +2735,266 @@ begin
   if Y2 > FEditor.Lines.Count then Y2 := FEditor.Lines.Count;
 end;
 
+function TFormPrincipal.AnchoComentario: Integer;
+begin
+  Result := StrToIntDef(Trim(OpcionIDE('Editor.Comentarios',
+    'Ancho de comentarios', '80')), 80);
+  if Result < 20 then Result := 20;
+  if Result > 200 then Result := 200;
+end;
+
+function TFormPrincipal.LimpiarLinea(const S: string): string;
+var
+  i: Integer;
+  inStr, inBrace, inParen: Boolean;
+begin
+  Result := '';
+  inStr := False; inBrace := False; inParen := False;
+  i := 1;
+  while i <= Length(S) do
+  begin
+    if inStr then
+    begin
+      if S[i] = '''' then inStr := False;
+      Inc(i);
+      Continue;
+    end;
+    if inBrace then
+    begin
+      if S[i] = '}' then inBrace := False;
+      Inc(i);
+      Continue;
+    end;
+    if inParen then
+    begin
+      if (S[i] = '*') and (i < Length(S)) and (S[i + 1] = ')') then
+      begin
+        inParen := False;
+        Inc(i);
+      end;
+      Inc(i);
+      Continue;
+    end;
+    if S[i] = '''' then
+    begin
+      inStr := True;
+      Inc(i);
+      Continue;
+    end;
+    if S[i] = '{' then
+    begin
+      inBrace := True;
+      Inc(i);
+      Continue;
+    end;
+    if (S[i] = '(') and (i < Length(S)) and (S[i + 1] = '*') then
+    begin
+      inParen := True;
+      Inc(i, 2);
+      Continue;
+    end;
+    if (S[i] = '/') and (i < Length(S)) and (S[i + 1] = '/') then Break;
+    Result := Result + S[i];
+    Inc(i);
+  end;
+end;
+
+function TFormPrincipal.PalabraEn(const S, W: string): Boolean;
+var
+  p, l: Integer;
+  low: string;
+  function EsDel(C: Char): Boolean;
+  begin
+    Result := C in ['a'..'z', 'A'..'Z', '0'..'9', '_'];
+  end;
+begin
+  Result := False;
+  l := Length(W);
+  if l = 0 then Exit;
+  low := LowerCase(S);
+  p := Pos(LowerCase(W), low);
+  while p > 0 do
+  begin
+    if ((p = 1) or (not EsDel(S[p - 1]))) and
+       ((p + l > Length(S)) or (not EsDel(S[p + l]))) then
+      Exit(True);
+    p := Pos(LowerCase(W), low, p + 1);
+  end;
+end;
+
+function TFormPrincipal.EtiquetaContexto(const Linea: string): string;
+var
+  t, low, nombre: string;
+  p, k: Integer;
+begin
+  Result := 'bloque';
+  t := Trim(Linea);
+  if t = '' then Exit;
+  low := LowerCase(t);
+  if (Length(low) > 5) and (Copy(low, Length(low) - 4, 5) = 'begin') then
+  begin
+    t := Trim(Copy(t, 1, Length(t) - 5));
+    low := LowerCase(t);
+  end;
+  if Copy(low, 1, 9) = 'procedure' then k := 9
+  else if Copy(low, 1, 8) = 'function' then k := 8
+  else if Copy(low, 1, 11) = 'constructor' then k := 11
+  else if Copy(low, 1, 10) = 'destructor' then k := 10
+  else k := 0;
+  if k > 0 then
+  begin
+    p := Pos('(', t);
+    if p = 0 then p := Pos(';', t);
+    if p = 0 then p := Length(t) + 1;
+    nombre := Trim(Copy(t, k + 1, p - k - 1));
+    p := LastDelimiter('.', nombre);
+    if p > 0 then nombre := Copy(nombre, p + 1, MaxInt);
+    if nombre = '' then nombre := 'bloque';
+    Result := nombre;
+  end
+  else if Copy(low, 1, 2) = 'if' then
+  begin
+    p := Pos(' then', low);
+    if p > 0 then Result := Trim(Copy(t, 1, p + 4)) else Result := t;
+  end
+  else if Copy(low, 1, 3) = 'for' then
+  begin
+    p := Pos(' do', low);
+    if p > 0 then Result := Trim(Copy(t, 1, p + 2)) else Result := t;
+  end
+  else if Copy(low, 1, 5) = 'while' then
+  begin
+    p := Pos(' do', low);
+    if p > 0 then Result := Trim(Copy(t, 1, p + 2)) else Result := t;
+  end
+  else if Copy(low, 1, 4) = 'with' then
+  begin
+    p := Pos(' do', low);
+    if p > 0 then Result := Trim(Copy(t, 1, p + 2)) else Result := t;
+  end
+  else if Copy(low, 1, 4) = 'case' then
+  begin
+    p := Pos(' of', low);
+    if p > 0 then Result := Trim(Copy(t, 1, p + 2)) else Result := t;
+  end
+  else if (low = 'try') or (low = 'repeat') or (low = 'else') then
+    Result := t;
+  if Length(Result) > 40 then Result := Copy(Result, 1, 37) + '...';
+end;
+
+function TFormPrincipal.ComentarioInicio(const Etiqueta: string): string;
+var
+  base: string;
+  n: Integer;
+begin
+  base := '{ Inicio de ' + Etiqueta + ' ';
+  n := AnchoComentario - Length(base) - 1;
+  if n < 1 then n := 1;
+  Result := base + StringOfChar('-', n) + '}';
+end;
+
+function TFormPrincipal.ComentarioFin(const Etiqueta: string): string;
+begin
+  Result := '{ Fin de ' + Etiqueta + ' }';
+end;
+
+function TFormPrincipal.EtiquetaBloque(E: TSynEdit; Linea: Integer): string;
+var
+  y, nivel, p: Integer;
+  s: string;
+begin
+  Result := 'bloque';
+  if (E = nil) or (Linea < 1) or (Linea > E.Lines.Count) then Exit;
+  nivel := 1;
+  for y := Linea - 1 downto 1 do
+  begin
+    s := LimpiarLinea(E.Lines[y - 1]);
+    if PalabraEn(s, 'end') then Inc(nivel);
+    if PalabraEn(s, 'begin') then
+    begin
+      Dec(nivel);
+      if nivel = 0 then
+      begin
+        if y > 1 then
+        begin
+          s := E.Lines[y - 2];
+          p := Pos('{ Inicio de ', s);
+          if p > 0 then
+          begin
+            Result := Copy(s, p + 12, MaxInt);
+            p := Pos('}', Result);
+            if p > 0 then Result := Copy(Result, 1, p - 1);
+            Result := Trim(Result);
+            while (Result <> '') and (Result[Length(Result)] in ['-', ' ']) do
+              Delete(Result, Length(Result), 1);
+            Exit;
+          end;
+          Result := EtiquetaContexto(E.Lines[y - 2]);
+        end;
+        Exit;
+      end;
+    end;
+  end;
+end;
+
+procedure TFormPrincipal.AutoComentarBegin(E: TSynEdit; Linea: Integer);
+var
+  s, lab: string;
+begin
+  if (E = nil) or (Linea < 1) or (Linea > E.Lines.Count) then Exit;
+  if (Linea > 1) and (Pos('{ Inicio de ', E.Lines[Linea - 2]) > 0) then Exit;
+  s := Trim(E.Lines[Linea - 1]);
+  if LowerCase(s) = 'begin' then
+  begin
+    if Linea > 1 then lab := EtiquetaContexto(E.Lines[Linea - 2])
+    else lab := 'bloque';
+  end
+  else
+    lab := EtiquetaContexto(E.Lines[Linea - 1]);
+  E.Lines.Insert(Linea - 1, ComentarioInicio(lab));
+end;
+
+procedure TFormPrincipal.AutoComentarEnd(E: TSynEdit; Linea: Integer);
+var
+  lab: string;
+begin
+  if (E = nil) or (Linea < 1) or (Linea > E.Lines.Count) then Exit;
+  if Pos('{ Fin de ', E.Lines[Linea - 1]) > 0 then Exit;
+  lab := EtiquetaBloque(E, Linea);
+  E.Lines[Linea - 1] := TrimRight(E.Lines[Linea - 1]) + ' ' +
+    ComentarioFin(lab);
+end;
+
+procedure TFormPrincipal.EditorKeyUp(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+var
+  prev: Integer;
+  s, low: string;
+begin
+  if (Key <> VK_RETURN) or (FEditor = nil) or (Sender <> FEditor) then Exit;
+  if not OpcionBoolIDE('Editor.Comentarios', 'Autocomentarios', True) then Exit;
+  if FEditor.CaretY <= 1 then Exit;
+  prev := FEditor.CaretY - 1;
+  s := Trim(FEditor.Lines[prev - 1]);
+  low := LowerCase(s);
+  if low = 'begin' then
+  begin
+    AutoComentarBegin(FEditor, prev);
+    FEditor.CaretY := FEditor.CaretY + 1;
+  end
+  else if (low = 'end') or (low = 'end;') then
+    AutoComentarEnd(FEditor, prev)
+  else if (Length(low) > 5) and (Copy(low, Length(low) - 4, 5) = 'begin') then
+  begin
+    AutoComentarBegin(FEditor, prev);
+    FEditor.CaretY := FEditor.CaretY + 1;
+  end;
+end;
+
 procedure TFormPrincipal.HerramientaCodigo(Idx: Integer);
 var
-  y, y1, y2, i, p, maxp, n: Integer;
-  s, t, guid, nombre: string;
+  y, y1, y2, i, p, q, r, maxp, n: Integer;
+  s, t, guid, nombre, low, sub, part: string;
   sl: TStringList;
   g: TGUID;
   d: TDocumento;
@@ -2787,22 +3054,113 @@ begin
       FEditor.Lines.Insert(y - 1, '{ Documentacion: }');
     end;
     4: begin
-      if (d <> nil) and (d.Archivo <> '') then nombre := ExtractFileName(d.Archivo)
-      else nombre := 'Sin titulo';
+      nombre := '';
+      for i := 0 to FEditor.Lines.Count - 1 do
+      begin
+        s := Trim(FEditor.Lines[i]);
+        if (LowerCase(Copy(s, 1, 5)) = 'unit ') or
+           (LowerCase(Copy(s, 1, 8)) = 'program ') or
+           (LowerCase(Copy(s, 1, 7)) = 'library ') then
+        begin
+          nombre := Trim(Copy(s, Pos(' ', s) + 1, MaxInt));
+          p := Pos(';', nombre);
+          if p > 0 then nombre := Trim(Copy(nombre, 1, p - 1));
+          Break;
+        end;
+      end;
+      if nombre = '' then
+      begin
+        if (d <> nil) and (d.Archivo <> '') then
+          nombre := ChangeFileExt(ExtractFileName(d.Archivo), '')
+        else nombre := 'Sin titulo';
+      end;
       FEditor.CaretY := 1;
       FEditor.CaretX := 1;
       FEditor.SelText :=
-        '{ ================================================================== }' + LineEnding +
-        '{ Unidad: ' + nombre + LineEnding +
-        '{ Autor: ' + LineEnding +
-        '{ Fecha: ' + FormatDateTime('dd/mm/yyyy', Now) + LineEnding +
-        '{ Descripcion: ' + LineEnding +
-        '{ Licencia: GPL v3' + LineEnding +
-        '{ ================================================================== }' + LineEnding;
+        '{ ' + StringOfChar('=', AnchoComentario - 4) + ' }' + LineEnding +
+        '{ Unidad      : ' + nombre + LineEnding +
+        '{ Autor       : ' + OpcionIDE('Editor.Comentarios', 'Autor', 'Desart') + LineEnding +
+        '{ Fecha       : ' + FormatDateTime('dd/mm/yyyy', Now) + LineEnding +
+        '{ Hora        : ' + FormatDateTime('hh:nn', Now) + LineEnding +
+        '{ Version     : 0.1.0' + LineEnding +
+        '{ Licencia    : ' + OpcionIDE('Editor.Comentarios', 'Licencia del proyecto', 'GPL v3') + LineEnding +
+        '{ Descripcion : ' + LineEnding +
+        '{ ' + StringOfChar('=', AnchoComentario - 4) + ' }' + LineEnding;
     end;
     5: begin
       y := FEditor.CaretY;
-      FEditor.Lines.Insert(y - 1, '{ Procedimiento: }');
+      nombre := '';
+      n := 0;
+      for i := y downto 1 do
+      begin
+        s := Trim(FEditor.Lines[i - 1]);
+        low := LowerCase(s);
+        if (Copy(low, 1, 9) = 'procedure') or (Copy(low, 1, 8) = 'function') or
+           (Copy(low, 1, 11) = 'constructor') or (Copy(low, 1, 10) = 'destructor') then
+        begin
+          y := i;
+          Break;
+        end;
+      end;
+      s := Trim(FEditor.Lines[y - 1]);
+      low := LowerCase(s);
+      if Copy(low, 1, 9) = 'procedure' then n := 9
+      else if Copy(low, 1, 8) = 'function' then n := 8
+      else if Copy(low, 1, 11) = 'constructor' then n := 11
+      else if Copy(low, 1, 10) = 'destructor' then n := 10;
+      if n > 0 then
+      begin
+        p := Pos('(', s);
+        if p = 0 then p := Pos(';', s);
+        if p = 0 then p := Length(s) + 1;
+        nombre := Trim(Copy(s, n + 1, p - n - 1));
+        p := LastDelimiter('.', nombre);
+        if p > 0 then nombre := Copy(nombre, p + 1, MaxInt);
+      end;
+      if nombre = '' then nombre := 'bloque';
+      sl := TStringList.Create;
+      try
+        sl.Add('{ ' + nombre + ' }');
+        if n > 0 then
+        begin
+          p := Pos('(', s);
+          if p > 0 then
+          begin
+            q := Pos(')', s);
+            if q > p then
+            begin
+              sub := Copy(s, p + 1, q - p - 1);
+              while sub <> '' do
+              begin
+                r := Pos(';', sub);
+                if r > 0 then
+                begin
+                  part := Trim(Copy(sub, 1, r - 1));
+                  sub := Copy(sub, r + 1, MaxInt);
+                end
+                else
+                begin
+                  part := Trim(sub);
+                  sub := '';
+                end;
+                if part <> '' then
+                  sl.Add('{   ' + part + ' - }');
+              end;
+            end;
+          end;
+          if Copy(low, 1, 8) = 'function' then
+          begin
+            q := Pos('):', s);
+            if q > 0 then
+              sl.Add('{   Devuelve: ' + Trim(Copy(s, q + 2, MaxInt)) + ' }');
+          end;
+        end;
+        sl.Add('{   Descripcion: }');
+        for i := sl.Count - 1 downto 0 do
+          FEditor.Lines.Insert(y - 1, sl[i]);
+      finally
+        sl.Free;
+      end;
     end;
     6: begin
       FEditor.CaretY := 1;
@@ -2932,15 +3290,26 @@ begin
         FEditor.Lines[y - 1] := TrimRight(FEditor.Lines[y - 1]);
     end;
     20: begin
+      if OpcionBoolIDE('Editor.Comentarios', 'Autocomentarios', True) then
+      begin
+        t := ComentarioInicio('bloque');
+        s := ' ' + ComentarioFin('bloque');
+      end
+      else
+      begin
+        t := '';
+        s := '';
+      end;
+      if t <> '' then t := t + LineEnding;
       if FEditor.SelText <> '' then
-        FEditor.SelText := 'begin' + LineEnding + '  ' +
+        FEditor.SelText := t + 'begin' + LineEnding + '  ' +
           StringReplace(FEditor.SelText, LineEnding, LineEnding + '  ',
-            [rfReplaceAll]) + LineEnding + 'end;'
+            [rfReplaceAll]) + LineEnding + 'end;' + s
       else
       begin
         y := FEditor.CaretY;
-        FEditor.Lines[y - 1] := 'begin' + LineEnding + '  ' +
-          FEditor.Lines[y - 1] + LineEnding + 'end;';
+        FEditor.Lines[y - 1] := t + 'begin' + LineEnding + '  ' +
+          FEditor.Lines[y - 1] + LineEnding + 'end;' + s;
       end;
     end;
     21: begin
@@ -8058,8 +8427,14 @@ begin
 
   sig := FirmaEvento(ev);
   decl := '    procedure ' + handler + sig + ';';
-  impl := 'procedure ' + cls + '.' + handler + sig + ';' + LineEnding +
-          'begin' + LineEnding + LineEnding + 'end;' + LineEnding;
+  if OpcionBoolIDE('Editor.Comentarios', 'Autocomentarios', True) then
+    impl := 'procedure ' + cls + '.' + handler + sig + ';' + LineEnding +
+            ComentarioInicio(handler) + LineEnding +
+            'begin' + LineEnding + LineEnding + 'end; ' +
+            ComentarioFin(handler) + LineEnding
+  else
+    impl := 'procedure ' + cls + '.' + handler + sig + ';' + LineEnding +
+            'begin' + LineEnding + LineEnding + 'end;' + LineEnding;
 
   found := False;
   for i := 0 to ed.Lines.Count - 1 do

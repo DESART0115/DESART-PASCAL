@@ -22,6 +22,9 @@ unit UOpciones;
 interface
 
 procedure MostrarOpcionesIDE;
+function OpcionIDE(const Seccion, Nombre, Def: string): string;
+function OpcionBoolIDE(const Seccion, Nombre: string; Def: Boolean): Boolean;
+procedure GuardarOpcionIDE(const Seccion, Nombre, Valor: string);
 
 implementation
 
@@ -30,7 +33,7 @@ uses
   IniFiles, UTema;
 
 const
-  OPCIONES: array[0..42] of string = (
+  OPCIONES: array[0..43] of string = (
     'Entorno|Archivos|Máx. archivos recientes;Máx. proyectos recientes;Abrir último proyecto al iniciar;Mostrar diálogo de compilación;Directorio de Lazarus;Ruta del compilador;Directorio de fuentes de FPC;Ruta de make;Directorio de pruebas',
     'Entorno|General|Idioma;Preferir doble clic;Autoguardado (preguntar antes de guardar sesión);Archivos de escritorio;Comprobar cambios en disco al cargar;Hints de la paleta de componentes;Hints de los botones principales',
     'Entorno|Ventana|Ocultar ventanas al ejecutar;Ocultar iconos de mensajes;Título del IDE empieza por nombre del proyecto;Posiciones de ventana',
@@ -43,6 +46,7 @@ const
     'Entorno|Nombres|Extensión Pascal por defecto;Acción con archivo ambiguo;Guardar como: renombrar a minúsculas;Al renombrar unidad actualizar referencias',
     'Entorno|Filtros de archivo|Tabla de filtros',
     'Editor|General|Deshacer / Rehacer;Desplazamiento (Scrolling);Sangría y tabuladores;Selección;Varios (Misc);Mostrar espacios en blanco;Recortar espacios;Copiar/pegar sin selección / plegado',
+    'Editor|Comentarios|Autocomentarios;Ancho de comentarios;Autor;Licencia del proyecto',
     'Editor|Búsqueda|Opciones de búsqueda',
     'Editor|Pantalla|Margen / Gutter;Fuente;Interlineado;Margen derecho',
     'Editor|Colores|Esquema de lenguaje;Elementos específicos del lenguaje;Resaltado general;Marcado y coincidencias;Paréntesis coincidentes;Palabras clave Pascal extendidas;Marcado definido por el usuario',
@@ -86,6 +90,7 @@ type
     FCategoria: string;
     procedure CambioCategoria(Sender: TObject);
     procedure ConstruirCategoria(const Cat: string);
+    procedure Reubicar(Sender: TObject);
     procedure Aplicar(Sender: TObject);
     procedure Aceptar(Sender: TObject);
     procedure Cancelar(Sender: TObject);
@@ -132,7 +137,8 @@ begin
     (Pos('DPI', N) > 0) or (Pos('Título', N) > 0) or
     (Pos('Texto libre', N) > 0) or (Pos('Campos de texto', N) > 0) or
     (Pos('Guardar sesión en', N) > 0) or (Pos('Icono', N) > 0) or
-    (Pos('Excluidos', N) > 0);
+    (Pos('Excluidos', N) > 0) or (Pos('Autor', N) > 0) or
+    (Pos('Licencia', N) > 0);
 end;
 
 constructor TDlgOpciones.CreateNew(AOwner: TComponent; Num: Integer);
@@ -140,13 +146,12 @@ var
   i, p1, p2: Integer;
   s, cat: string;
   cats: TStringList;
-  bar: TPanel;
   bOk, bCancel, bApply: TButton;
   ini: TIniFile;
 begin
   inherited CreateNew(AOwner, Num);
   Caption := 'Opciones del IDE';
-  BorderStyle := bsSizeable;
+  BorderStyle := bsSingle;
   Position := poScreenCenter;
   ClientWidth := 960;
   ClientHeight := 640;
@@ -168,34 +173,24 @@ begin
     end;
   end;
 
-  bar := TPanel.Create(Self);
-  bar.Parent := Self;
-  bar.Align := alBottom;
-  bar.Height := 46;
-  bar.BevelOuter := bvNone;
-  bar.Color := TemaActual.Panel;
-
   bOk := TButton.Create(Self);
-  bOk.Parent := bar;
+  bOk.Parent := Self;
   bOk.Caption := 'Aceptar';
   bOk.Default := True;
-  bOk.SetBounds(ClientWidth - 290, 8, 84, 30);
-  bOk.Anchors := [akRight, akBottom];
+  bOk.SetBounds(ClientWidth - 290, ClientHeight - 38, 84, 30);
   bOk.OnClick := Aceptar;
 
   bCancel := TButton.Create(Self);
-  bCancel.Parent := bar;
+  bCancel.Parent := Self;
   bCancel.Caption := 'Cancelar';
   bCancel.Cancel := True;
-  bCancel.SetBounds(ClientWidth - 200, 8, 84, 30);
-  bCancel.Anchors := [akRight, akBottom];
+  bCancel.SetBounds(ClientWidth - 200, ClientHeight - 38, 84, 30);
   bCancel.OnClick := Cancelar;
 
   bApply := TButton.Create(Self);
-  bApply.Parent := bar;
+  bApply.Parent := Self;
   bApply.Caption := 'Aplicar';
-  bApply.SetBounds(ClientWidth - 110, 8, 84, 30);
-  bApply.Anchors := [akRight, akBottom];
+  bApply.SetBounds(ClientWidth - 110, ClientHeight - 38, 84, 30);
   bApply.OnClick := Aplicar;
 
   FLista := TListBox.Create(Self);
@@ -210,17 +205,16 @@ begin
   FScroll := TScrollBox.Create(Self);
   FScroll.Parent := Self;
   FScroll.Align := alNone;
-  FScroll.SetBounds(FLista.Width, 0, ClientWidth - FLista.Width, ClientHeight - 46);
-  FScroll.Anchors := [akLeft, akTop, akRight, akBottom];
+  FScroll.Anchors := [];
   FScroll.BorderStyle := bsNone;
   FScroll.Color := TemaActual.Panel;
   FScroll.HorzScrollBar.Visible := False;
 
-  bar.Align := alNone;
-  bar.SetBounds(0, ClientHeight - 46, ClientWidth, 46);
-  bar.Anchors := [akLeft, akTop, akRight, akBottom];
-  bar.BringToFront;
-  FLista.BringToFront;
+  OnResize := Reubicar;
+  Reubicar(nil);
+  bOk.BringToFront;
+  bCancel.BringToFront;
+  bApply.BringToFront;
 
   cats := TStringList.Create;
   try
@@ -256,6 +250,14 @@ begin
   if FLista.ItemIndex < 0 then Exit;
   FCategoria := FLista.Items[FLista.ItemIndex];
   ConstruirCategoria(FCategoria);
+end;
+
+procedure TDlgOpciones.Reubicar(Sender: TObject);
+begin
+  if (FLista = nil) or (FScroll = nil) then Exit;
+  FLista.SetBounds(0, 0, 190, ClientHeight);
+  FScroll.SetBounds(190, 0, ClientWidth - 190, ClientHeight - 46);
+  FLista.BringToFront;
 end;
 
 procedure TDlgOpciones.ConstruirCategoria(const Cat: string);
@@ -345,7 +347,11 @@ begin
           ed.SetBounds(238, yy, gb.Width - 252, 24);
           ed.Color := TemaActual.Editor;
           ed.Font.Color := TemaActual.Texto;
-          ed.Text := ValorDe(key, '');
+          def := '';
+          if n = 'Ancho de comentarios' then def := '80'
+          else if n = 'Autor' then def := 'Desart'
+          else if n = 'Licencia del proyecto' then def := 'GPL v3';
+          ed.Text := ValorDe(key, def);
           ed.Hint := key;
           ed.OnChange := ValorCambio;
           Inc(yy, 28);
@@ -357,7 +363,9 @@ begin
           cb.Caption := n;
           cb.Font.Color := TemaActual.Texto;
           cb.SetBounds(12, yy, gb.Width - 24, 22);
-          cb.Checked := LowerCase(ValorDe(key, 'False')) = 'true';
+          def := 'False';
+          if n = 'Autocomentarios' then def := 'True';
+          cb.Checked := LowerCase(ValorDe(key, def)) = 'true';
           cb.Hint := key;
           cb.OnClick := ValorCambio;
           Inc(yy, 26);
@@ -432,6 +440,50 @@ begin
     f.ShowModal;
   finally
     f.Free;
+  end;
+end;
+
+function RutaOpciones: string;
+begin
+  Result := IncludeTrailingPathDelimiter(GetAppConfigDir(False)) + 'opciones.ini';
+end;
+
+function OpcionIDE(const Seccion, Nombre, Def: string): string;
+var
+  ini: TIniFile;
+  ruta: string;
+begin
+  Result := Def;
+  ruta := RutaOpciones;
+  if not FileExists(ruta) then Exit;
+  ini := TIniFile.Create(ruta);
+  try
+    Result := ini.ReadString('Opciones', Seccion + '.' + Nombre, Def);
+  finally
+    ini.Free;
+  end;
+end;
+
+function OpcionBoolIDE(const Seccion, Nombre: string; Def: Boolean): Boolean;
+var
+  s: string;
+begin
+  s := LowerCase(Trim(OpcionIDE(Seccion, Nombre, BoolToStr(Def, True))));
+  Result := (s = 'true') or (s = '1');
+end;
+
+procedure GuardarOpcionIDE(const Seccion, Nombre, Valor: string);
+var
+  ini: TIniFile;
+  ruta: string;
+begin
+  ruta := RutaOpciones;
+  ForceDirectories(ExtractFileDir(ruta));
+  ini := TIniFile.Create(ruta);
+  try
+    ini.WriteString('Opciones', Seccion + '.' + Nombre, Valor);
+  finally
+    ini.Free;
   end;
 end;
 
