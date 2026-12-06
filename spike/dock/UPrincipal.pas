@@ -3196,7 +3196,10 @@ begin
       begin
         y := FEditor.CaretY;
         FEditor.Lines.Insert(y - 1, '{$REGION ''Region''}');
-        FEditor.Lines.Insert(y, '{$ENDREGION}');
+        FEditor.Lines.Insert(y, '');
+        FEditor.Lines.Insert(y + 1, '{$ENDREGION}');
+        FEditor.CaretY := y + 1;
+        FEditor.CaretX := 1;
       end;
     end;
     9: begin
@@ -4139,7 +4142,7 @@ begin
       begin
         { programa principal (.lpr) }
         sl.Add('program ' + LowerCase(nombre) + ';');
-        sl.Add('{ objfpc}{+}');
+        sl.Add('{$mode objfpc}{$H+}');
         sl.Add('');
         sl.Add('uses');
         sl.Add('  Interfaces, Forms, u' + LowerCase(nombre) + ';');
@@ -4155,7 +4158,7 @@ begin
         sl.Clear;
         { unidad del formulario (.pas) - estructura LCL }
         sl.Add('unit u' + LowerCase(nombre) + ';');
-        sl.Add('{ objfpc}{+}');
+        sl.Add('{$mode objfpc}{$H+}');
         sl.Add('');
         sl.Add('interface');
         sl.Add('');
@@ -4183,7 +4186,7 @@ begin
       else
       begin
         sl.Add('program ' + LowerCase(nombre) + ';');
-        sl.Add('{ objfpc}{+}');
+        sl.Add('{$mode objfpc}{$H+}');
         sl.Add('');
         sl.Add('uses');
         sl.Add('  SysUtils;');

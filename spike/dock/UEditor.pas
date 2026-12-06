@@ -354,18 +354,25 @@ function TextoDemo: string;
 
 begin
   Result :=
-    L('program DemoDesart;', '') + sLineBreak +
+    'unit uDemo;' + sLineBreak +
     '{ ' + StringOfChar('=', 58) + sLineBreak +
-    '  PROGRAMA   : DemoDesart' + sLineBreak +
+    '  UNIDAD     : uDemo' + sLineBreak +
+    '  PROYECTO   : Desart' + sLineBreak +
     '  PROPÓSITO  : Mostrar el estilo de comentarios de Desart' + sLineBreak +
     '  AUTOR      : Desart            VERSIÓN: 1.0.0' + sLineBreak +
+    '  LICENCIA   : GPL v3' + sLineBreak +
+    '  DEPENDE DE : Classes, SysUtils, Forms, Controls, StdCtrls' + sLineBreak +
+    '  HISTORIAL  : 1.0.0  Creación de la unidad' + sLineBreak +
     '  ' + StringOfChar('=', 58) + ' }' + sLineBreak +
-    L('{$mode delphi}', '') + sLineBreak +
+    L('{$mode objfpc}{$H+}', '') + sLineBreak +
     L('', '') + sLineBreak +
-    L('uses', 'unidades necesarias') + sLineBreak +
-    L('  SysUtils;', '') + sLineBreak +
+    L('interface', 'parte pública: lo que otras unidades ven') + sLineBreak +
     L('', '') + sLineBreak +
-    L('type', 'tipos propios del programa') + sLineBreak +
+    L('uses', 'LCL básica y utilidades') + sLineBreak +
+    L('  Classes, SysUtils, Forms, Controls, StdCtrls;', '') + sLineBreak +
+    L('', '') + sLineBreak +
+    L('type', 'tipos propios de la unidad') + sLineBreak +
+    L('  { TBienvenida: clase auxiliar de ejemplo }', '') + sLineBreak +
     L('  TBienvenida = class', '') + sLineBreak +
     L('  private', 'solo visible dentro de la clase') + sLineBreak +
     L('    FNombre: string;', 'Nombre que muestra el saludo') + sLineBreak +
@@ -374,6 +381,20 @@ begin
     L('    constructor Create(const ANombre: string; AVeces: Integer);', '') + sLineBreak +
     L('    procedure Saludar;', 'Escribe el saludo en consola') + sLineBreak +
     L('  end;', 'cierra la clase') + sLineBreak +
+    L('', '') + sLineBreak +
+    L('  { TForm1 }', '') + sLineBreak +
+    L('  TForm1 = class(TForm)', '') + sLineBreak +
+    L('    procedure FormCreate(Sender: TObject);', 'evento de creación') + sLineBreak +
+    L('  private', 'solo visible dentro de la clase') + sLineBreak +
+    L('  public', 'visible desde fuera de la clase') + sLineBreak +
+    L('  end;', 'cierra la clase') + sLineBreak +
+    L('', '') + sLineBreak +
+    L('var', 'variables de la unidad') + sLineBreak +
+    L('  Form1: TForm1;', 'instancia del formulario') + sLineBreak +
+    L('', '') + sLineBreak +
+    L('implementation', 'parte privada: el código real') + sLineBreak +
+    L('', '') + sLineBreak +
+    L('{ *.lfm}', 'enlaza el diseño visual con este código') + sLineBreak +
     L('', '') + sLineBreak +
     '{ ---------------------------------------------------------' + sLineBreak +
     '  CONSTRUCTOR: TBienvenida.Create' + sLineBreak +
@@ -400,23 +421,31 @@ begin
     L('  end;', 'cierra el bloque abierto') + sLineBreak +
     L('end;', 'fin de TBienvenida.Saludar') + sLineBreak +
     L('', '') + sLineBreak +
-    L('var', 'variables del programa') + sLineBreak +
+    '{ ---------------------------------------------------------' + sLineBreak +
+    '  PROCEDIMIENTO: TForm1.FormCreate' + sLineBreak +
+    '  PARÁMETROS : Sender: TObject' + sLineBreak +
+    '  PROPÓSITO  : Ejemplo de uso con try/finally' + sLineBreak +
+    '  --------------------------------------------------------- }' + sLineBreak +
+    L('procedure TForm1.FormCreate(Sender: TObject);', '') + sLineBreak +
+    L('var', 'variables locales de la rutina') + sLineBreak +
     L('  B: TBienvenida;', 'instancia de prueba') + sLineBreak +
-    L('begin', 'comienza el cuerpo del programa') + sLineBreak +
+    L('begin', 'comienza el cuerpo de TForm1.FormCreate') + sLineBreak +
     L('  B := TBienvenida.Create(''Desart'', 3);', 'crea la instancia') + sLineBreak +
     L('  try', 'zona protegida: si algo falla salta a except/finally') + sLineBreak +
     L('    B.Saludar;', 'ejecuta el saludo') + sLineBreak +
     L('  finally', 'se ejecuta siempre') + sLineBreak +
     L('    B.Free;', 'libera la instancia') + sLineBreak +
-    L('  end;', 'cierra el bloque abierto') + sLineBreak +
-    L('end.', 'fin del programa!');
+    L('  end;', 'fin de try') + sLineBreak +
+    L('end;', 'fin de TForm1.FormCreate') + sLineBreak +
+    L('', '') + sLineBreak +
+    L('end.', 'fin de la unidad!');
 end;
 
 function TextoNuevo: string;
 begin
   Result :=
     'program Nuevo;' + sLineBreak +
-    '{$mode delphi}' + sLineBreak +
+    '{$mode objfpc}{$H+}' + sLineBreak +
     sLineBreak +
     'begin' + sLineBreak +
     'end.';
