@@ -339,80 +339,77 @@ end;
   nunca menos de 8 espacios. }
 function TextoDemo: string;
 
-  function ComIni(const Etiqueta: string): string;
-  var
-    base: string;
-    n: Integer;
-  begin
-    base := '{ Inicio de ' + Etiqueta + ' ';
-    n := AnchoComentarioIDE - Length(base) - 1;
-    if n < 1 then n := 1;
-    Result := base + StringOfChar('-', n) + '}';
-  end;
-
-  function ComFin(const Etiqueta: string): string;
-  begin
-    Result := '{ Fin de ' + Etiqueta + ' }';
-  end;
-
   function L(const Codigo, Comentario: string): string;
   var
-    destino: Integer;
+    destino, col: Integer;
   begin
     Result := Codigo;
     if Comentario = '' then Exit;
-    { guia en la 60, pero nunca menos de 8 espacios tras el codigo }
+    col := ColumnaComentarioIDE;
     destino := Length(Codigo) + 8;
-    if destino < 59 then destino := 59;
+    if destino < col then destino := col;
     while Length(Result) < destino do Result := Result + ' ';
-    Result := Result + '//' + Comentario;
+    Result := Result + '// ' + Comentario;
   end;
 
 begin
   Result :=
     L('program DemoDesart;', '') + sLineBreak +
+    '{ ' + StringOfChar('=', 58) + sLineBreak +
+    '  PROGRAMA   : DemoDesart' + sLineBreak +
+    '  PROPÓSITO  : Mostrar el estilo de comentarios de Desart' + sLineBreak +
+    '  AUTOR      : Desart            VERSIÓN: 1.0.0' + sLineBreak +
+    '  ' + StringOfChar('=', 58) + ' }' + sLineBreak +
     L('{$mode delphi}', '') + sLineBreak +
     L('', '') + sLineBreak +
-    L('uses', '') + sLineBreak +
+    L('uses', 'unidades necesarias') + sLineBreak +
     L('  SysUtils;', '') + sLineBreak +
     L('', '') + sLineBreak +
-    L('type', '') + sLineBreak +
+    L('type', 'tipos propios del programa') + sLineBreak +
     L('  TBienvenida = class', '') + sLineBreak +
-    L('  private', '') + sLineBreak +
+    L('  private', 'solo visible dentro de la clase') + sLineBreak +
     L('    FNombre: string;', 'Nombre que muestra el saludo') + sLineBreak +
-    L('    FVeces: Integer;', 'Cuantas veces saluda') + sLineBreak +
-    L('  public', '') + sLineBreak +
+    L('    FVeces: Integer;', 'Cuántas veces saluda') + sLineBreak +
+    L('  public', 'visible desde fuera de la clase') + sLineBreak +
     L('    constructor Create(const ANombre: string; AVeces: Integer);', '') + sLineBreak +
     L('    procedure Saludar;', 'Escribe el saludo en consola') + sLineBreak +
-    L('  end;', '') + sLineBreak +
+    L('  end;', 'cierra la clase') + sLineBreak +
     L('', '') + sLineBreak +
+    '{ ---------------------------------------------------------' + sLineBreak +
+    '  CONSTRUCTOR: TBienvenida.Create' + sLineBreak +
+    '  PARÁMETROS : ANombre: string; AVeces: Integer' + sLineBreak +
+    '  PROPÓSITO  : Inicializa el nombre y el número de saludos' + sLineBreak +
+    '  --------------------------------------------------------- }' + sLineBreak +
     L('constructor TBienvenida.Create(const ANombre: string; AVeces: Integer);', '') + sLineBreak +
-    L(ComIni('TBienvenida.Create'), '') + sLineBreak +
-    L('begin', '') + sLineBreak +
-    L('  FNombre := ANombre;', '') + sLineBreak +
-    L('  FVeces := AVeces;', '') + sLineBreak +
-    L('end; ' + ComFin('TBienvenida.Create'), '') + sLineBreak +
+    L('begin', 'comienza el cuerpo de TBienvenida.Create') + sLineBreak +
+    L('  FNombre := ANombre;', 'guarda el nombre') + sLineBreak +
+    L('  FVeces := AVeces;', 'guarda el número de saludos') + sLineBreak +
+    L('end;', 'fin de TBienvenida.Create') + sLineBreak +
     L('', '') + sLineBreak +
+    '{ ---------------------------------------------------------' + sLineBreak +
+    '  PROCEDIMIENTO: TBienvenida.Saludar' + sLineBreak +
+    '  PROPÓSITO    : Escribe el saludo en consola' + sLineBreak +
+    '  --------------------------------------------------------- }' + sLineBreak +
     L('procedure TBienvenida.Saludar;', '') + sLineBreak +
-    L('var', '') + sLineBreak +
-    L('  I: Integer;', 'Contador del bucle') + sLineBreak +
-    L(ComIni('TBienvenida.Saludar'), '') + sLineBreak +
-    L('begin', '') + sLineBreak +
+    L('var', 'variables locales de la rutina') + sLineBreak +
+    L('  I: Integer;', 'contador del bucle') + sLineBreak +
+    L('begin', 'comienza el cuerpo de TBienvenida.Saludar') + sLineBreak +
     L('  for I := 1 to FVeces do', '') + sLineBreak +
-    L('    WriteLn(''Hola, '' + FNombre);', 'Una linea por saludo') + sLineBreak +
-    L('end; ' + ComFin('TBienvenida.Saludar'), '') + sLineBreak +
+    L('  begin', 'abre un bloque de instrucciones') + sLineBreak +
+    L('    WriteLn(''Hola, '' + FNombre);', 'una línea por saludo') + sLineBreak +
+    L('  end;', 'cierra el bloque abierto') + sLineBreak +
+    L('end;', 'fin de TBienvenida.Saludar') + sLineBreak +
     L('', '') + sLineBreak +
-    L('var', '') + sLineBreak +
-    L('  B: TBienvenida;', '') + sLineBreak +
-    L(ComIni('programa'), '') + sLineBreak +
-    L('begin', '') + sLineBreak +
-    L('  B := TBienvenida.Create(''Desart'', 3);', '') + sLineBreak +
-    L('  try', '') + sLineBreak +
-    L('    B.Saludar;', '') + sLineBreak +
-    L('  finally', '') + sLineBreak +
-    L('    B.Free;', '') + sLineBreak +
-    L('  end; ' + ComFin('try'), '') + sLineBreak +
-    L('end. ' + ComFin('programa'), '');
+    L('var', 'variables del programa') + sLineBreak +
+    L('  B: TBienvenida;', 'instancia de prueba') + sLineBreak +
+    L('begin', 'comienza el cuerpo del programa') + sLineBreak +
+    L('  B := TBienvenida.Create(''Desart'', 3);', 'crea la instancia') + sLineBreak +
+    L('  try', 'zona protegida: si algo falla salta a except/finally') + sLineBreak +
+    L('    B.Saludar;', 'ejecuta el saludo') + sLineBreak +
+    L('  finally', 'se ejecuta siempre') + sLineBreak +
+    L('    B.Free;', 'libera la instancia') + sLineBreak +
+    L('  end;', 'cierra el bloque abierto') + sLineBreak +
+    L('end.', 'fin de la unidad!');
 end;
 
 function TextoNuevo: string;

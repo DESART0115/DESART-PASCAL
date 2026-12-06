@@ -25,6 +25,7 @@ procedure MostrarOpcionesIDE;
 function OpcionIDE(const Seccion, Nombre, Def: string): string;
 function OpcionBoolIDE(const Seccion, Nombre: string; Def: Boolean): Boolean;
 function AnchoComentarioIDE: Integer;
+function ColumnaComentarioIDE: Integer;
 procedure GuardarOpcionIDE(const Seccion, Nombre, Valor: string);
 
 implementation
@@ -47,7 +48,7 @@ const
     'Entorno|Nombres|Extensión Pascal por defecto;Acción con archivo ambiguo;Guardar como: renombrar a minúsculas;Al renombrar unidad actualizar referencias',
     'Entorno|Filtros de archivo|Tabla de filtros',
     'Editor|General|Deshacer / Rehacer;Desplazamiento (Scrolling);Sangría y tabuladores;Selección;Varios (Misc);Mostrar espacios en blanco;Recortar espacios;Copiar/pegar sin selección / plegado',
-    'Editor|Comentarios|Autocomentarios;Ancho de comentarios;Autor;Licencia del proyecto',
+    'Editor|Comentarios|Autocomentarios;Ancho de comentarios;Autor;Licencia del proyecto;Proyecto;CE;Clase;Version',
     'Editor|Búsqueda|Opciones de búsqueda',
     'Editor|Pantalla|Margen / Gutter;Fuente;Interlineado;Margen derecho',
     'Editor|Colores|Esquema de lenguaje;Elementos específicos del lenguaje;Resaltado general;Marcado y coincidencias;Paréntesis coincidentes;Palabras clave Pascal extendidas;Marcado definido por el usuario',
@@ -139,7 +140,8 @@ begin
     (Pos('Texto libre', N) > 0) or (Pos('Campos de texto', N) > 0) or
     (Pos('Guardar sesión en', N) > 0) or (Pos('Icono', N) > 0) or
     (Pos('Excluidos', N) > 0) or (Pos('Autor', N) > 0) or
-    (Pos('Licencia', N) > 0);
+    (Pos('Licencia', N) > 0) or (N = 'Proyecto') or (N = 'CE') or
+    (N = 'Clase') or (N = 'Version');
 end;
 
 constructor TDlgOpciones.CreateNew(AOwner: TComponent; Num: Integer);
@@ -351,7 +353,8 @@ begin
           def := '';
           if n = 'Ancho de comentarios' then def := '80'
           else if n = 'Autor' then def := 'Desart'
-          else if n = 'Licencia del proyecto' then def := 'GPL v3';
+          else if n = 'Licencia del proyecto' then def := 'GPL v3'
+          else if n = 'Version' then def := '1.0.0';
           ed.Text := ValorDe(key, def);
           ed.Hint := key;
           ed.OnChange := ValorCambio;
@@ -479,6 +482,12 @@ begin
     'Ancho de comentarios', '80')), 80);
   if Result < 20 then Result := 20;
   if Result > 200 then Result := 200;
+end;
+
+function ColumnaComentarioIDE: Integer;
+begin
+  Result := AnchoComentarioIDE - 20;
+  if Result < 40 then Result := 40;
 end;
 
 procedure GuardarOpcionIDE(const Seccion, Nombre, Valor: string);
