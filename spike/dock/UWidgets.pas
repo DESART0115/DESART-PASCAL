@@ -181,6 +181,11 @@ type
     FComps: array of TDesComp;
     FCompCount: Integer;
     FSelComp: Integer; { -1 = form, -2 = ninguno }
+    FSelMarks: array of Boolean;
+    FSelCount: Integer;
+    FRubber: Boolean;
+    FRubberAdd: Boolean;
+    FRubberStart, FRubberEnd: TPoint;
     FCompNuevo: string;
     FCompDrag: Boolean;
     FCompResize: Integer;
@@ -208,6 +213,14 @@ type
     function EsNoVisual(ci: Integer): Boolean;
     function GetComp(Index: Integer): TDesComp;
     procedure SetComp(Index: Integer; const V: TDesComp);
+    procedure SetFormRect(const Value: TRect);
+    procedure AjustarAnclajes(oldW, oldH, newW, newH: Integer);
+    procedure AsegurarMarcas;
+    procedure LimpiarMarcas;
+    procedure Marcar(Index: Integer; Activo: Boolean);
+    function EstaMarcado(Index: Integer): Boolean;
+    procedure SetSelComp(Value: Integer);
+    procedure SeleccionarRect(const R: TRect; Agregar: Boolean);
   protected
     procedure Paint; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
@@ -224,12 +237,16 @@ type
     function DuplicarSeleccionado: Integer;
     procedure SincronizarControl(Index: Integer);
     procedure SincronizarTodos;
+    procedure SeleccionarTodos;
+    function SelCount: Integer;
+    function SelIndex(N: Integer): Integer;
+    function EstaSeleccionado(Index: Integer): Boolean;
     property Titulo: string read FTitulo write FTitulo;
     property Pista: string read FPista write FPista;
-    property FormRect: TRect read FFormRect write FFormRect;
+    property FormRect: TRect read FFormRect write SetFormRect;
     property Centrado: Boolean read FCentrado write FCentrado;
     property OnRectChange: TNotifyEvent read FOnRectChange write FOnRectChange;
-    property SelComp: Integer read FSelComp write FSelComp;
+    property SelComp: Integer read FSelComp write SetSelComp;
     property CompNuevo: string read FCompNuevo write FCompNuevo;
     property CompCount: Integer read FCompCount;
     property Comps[Index: Integer]: TDesComp read GetComp write SetComp;
@@ -795,6 +812,11 @@ begin
   FCentrado := True;
   FCompCount := 0;
   FSelComp := -1;
+  FSelCount := 0;
+  FRubber := False;
+  FRubberAdd := False;
+  FRubberStart := Point(0, 0);
+  FRubberEnd := Point(0, 0);
   FCompNuevo := '';
   FCompDrag := False;
   FCompResize := 0;
@@ -859,6 +881,178 @@ end;
 procedure THojaDiseno.SetComp(Index: Integer; const V: TDesComp);
 begin
   if (Index >= 0) and (Index < FCompCount) then FComps[Index] := V;
+end;
+
+procedure THojaDiseno.SetFormRect(const Value: TRect);
+var
+  oldW, oldH, newW, newH: Integer;
+begin
+  oldW := FFormRect.Right - FFormRect.Left;
+  oldH := FFormRect.Bottom - FFormRect.Top;
+  newW := Value.Right - Value.Left;
+  newH := Value.Bottom - Value.Top;
+  FFormRect := Value;
+  if (oldW <> newW) or (oldH <> newH) then
+    AjustarAnclajes(oldW, oldH, newW, newH);
+  Invalidate;
+end;
+
+procedure THojaDiseno.AjustarAnclajes(oldW, oldH, newW, newH: Integer);
+const
+  MARGEN = 24;
+  TITULO = 22;
+var
+  i, dW, dH, oldCH, newCH: Integer;
+  c: TDesComp;
+  spanH, spanV: Boolean;
+begin
+  dW := newW - oldW;
+  dH := newH - oldH;
+  if (dW = 0) and (dH = 0) then Exit;
+  oldCH := oldH - TITULO;
+  newCH := newH - TITULO;
+  if oldCH < 30 then oldCH := 30;
+  if newCH < 30 then newCH := 30;
+  for i := 0 to FCompCount - 1 do
+  begin
+    c := FComps[i];
+    spanH := (c.R.Left <= MARGEN) and (c.R.Right >= oldW - MARGEN);
+    spanV := (c.R.Top <= MARGEN) and (c.R.Bottom >= oldCH - MARGEN);
+    if spanH then
+    begin
+      if c.R.Left <= MARGEN then
+        Inc(c.R.Right, dW);
+    end
+    else if c.R.Right >= oldW - MARGEN then
+    begin
+      Inc(c.R.Left, dW);
+      Inc(c.R.Right, dW);
+    end;
+    if c.R.Bottom >= oldCH - MARGEN then
+    begin
+      if spanV then
+        Inc(c.R.Bottom, dH)
+      else
+      begin
+        Inc(c.R.Top, dH);
+        Inc(c.R.Bottom, dH);
+      end;
+    end;
+    if c.R.Right > newW then c.R.Right := newW;
+    if c.R.Bottom > newCH then c.R.Bottom := newCH;
+    if c.R.Left < 0 then c.R.Left := 0;
+    if c.R.Top < 0 then c.R.Top := 0;
+    if c.R.Right - c.R.Left < 8 then c.R.Right := c.R.Left + 8;
+    if c.R.Bottom - c.R.Top < 8 then c.R.Bottom := c.R.Top + 8;
+    FComps[i] := c;
+    if c.Control <> nil then
+      c.Control.SetBounds(c.R.Left, c.R.Top, c.R.Right - c.R.Left,
+        c.R.Bottom - c.R.Top);
+  end;
+end;
+
+procedure THojaDiseno.AsegurarMarcas;
+begin
+  if Length(FSelMarks) <> FCompCount then
+    SetLength(FSelMarks, FCompCount);
+end;
+
+procedure THojaDiseno.LimpiarMarcas;
+var
+  i: Integer;
+begin
+  AsegurarMarcas;
+  for i := 0 to High(FSelMarks) do FSelMarks[i] := False;
+  FSelCount := 0;
+end;
+
+function THojaDiseno.EstaMarcado(Index: Integer): Boolean;
+begin
+  Result := (Index >= 0) and (Index < Length(FSelMarks)) and FSelMarks[Index];
+end;
+
+procedure THojaDiseno.Marcar(Index: Integer; Activo: Boolean);
+begin
+  if (Index < 0) or (Index >= FCompCount) then Exit;
+  AsegurarMarcas;
+  if FSelMarks[Index] <> Activo then
+  begin
+    FSelMarks[Index] := Activo;
+    if Activo then Inc(FSelCount) else Dec(FSelCount);
+    if FSelCount < 0 then FSelCount := 0;
+  end;
+end;
+
+procedure THojaDiseno.SetSelComp(Value: Integer);
+begin
+  FSelComp := Value;
+  LimpiarMarcas;
+  if (Value >= 0) and (Value < FCompCount) then
+    Marcar(Value, True);
+end;
+
+procedure THojaDiseno.SeleccionarRect(const R: TRect; Agregar: Boolean);
+var
+  i: Integer;
+  fr, cr: TRect;
+  scale: Double;
+begin
+  if not Agregar then LimpiarMarcas;
+  if FormRectPantalla(fr, scale) then
+  begin
+    for i := 0 to FCompCount - 1 do
+    begin
+      cr := RectComp(i, fr, scale);
+      if (cr.Right > R.Left) and (cr.Left < R.Right) and
+         (cr.Bottom > R.Top) and (cr.Top < R.Bottom) then
+        Marcar(i, True);
+    end;
+  end;
+  FSelComp := -1;
+  for i := FCompCount - 1 downto 0 do
+    if EstaMarcado(i) then
+    begin
+      FSelComp := i;
+      Break;
+    end;
+  if Assigned(FOnSelChange) then FOnSelChange(Self);
+  Invalidate;
+end;
+
+procedure THojaDiseno.SeleccionarTodos;
+var
+  i: Integer;
+begin
+  AsegurarMarcas;
+  LimpiarMarcas;
+  for i := 0 to FCompCount - 1 do Marcar(i, True);
+  if FCompCount > 0 then FSelComp := FCompCount - 1;
+  if Assigned(FOnSelChange) then FOnSelChange(Self);
+  Invalidate;
+end;
+
+function THojaDiseno.SelCount: Integer;
+begin
+  Result := FSelCount;
+end;
+
+function THojaDiseno.SelIndex(N: Integer): Integer;
+var
+  i, k: Integer;
+begin
+  Result := -1;
+  k := 0;
+  for i := 0 to FCompCount - 1 do
+    if EstaMarcado(i) then
+    begin
+      if k = N then Exit(i);
+      Inc(k);
+    end;
+end;
+
+function THojaDiseno.EstaSeleccionado(Index: Integer): Boolean;
+begin
+  Result := EstaMarcado(Index);
 end;
 
 function THojaDiseno.AgregarComponente(const Tipo, Nombre, Caption: string; const R: TRect): Integer;
@@ -1106,11 +1300,15 @@ begin
   end;
   Result := FCompCount;
   Inc(FCompCount);
+  AsegurarMarcas;
+  LimpiarMarcas;
+  Marcar(Result, True);
+  FSelComp := Result;
 end;
 
 procedure THojaDiseno.EliminarComponente(Index: Integer);
 var
-  i: Integer;
+  i, viejo: Integer;
 begin
   if (Index < 0) or (Index >= FCompCount) then Exit;
   if FComps[Index].Control <> nil then
@@ -1118,12 +1316,28 @@ begin
     FComps[Index].Control.Free;
     FComps[Index].Control := nil;
   end;
+  viejo := FCompCount;
+  { desplazar tambien las marcas de seleccion }
+  AsegurarMarcas;
+  for i := Index to viejo - 2 do
+    FSelMarks[i] := FSelMarks[i + 1];
   for i := Index to FCompCount - 2 do
     FComps[i] := FComps[i + 1];
   Dec(FCompCount);
   SetLength(FComps, FCompCount);
+  SetLength(FSelMarks, FCompCount);
+  FSelCount := 0;
+  for i := 0 to High(FSelMarks) do
+    if FSelMarks[i] then Inc(FSelCount);
   if FSelComp = Index then FSelComp := -1
   else if FSelComp > Index then Dec(FSelComp);
+  if (FSelComp < 0) and (FSelCount > 0) then
+    for i := FCompCount - 1 downto 0 do
+      if FSelMarks[i] then
+      begin
+        FSelComp := i;
+        Break;
+      end;
   Invalidate;
   if Assigned(FOnSelChange) then FOnSelChange(Self);
 end;
@@ -1529,6 +1743,23 @@ var
       end;
       Handle(hx, hy);
     end;
+  end;
+  procedure DrawLock(const rr: TRect);
+  var
+    lx, ly: Integer;
+  begin
+    lx := rr.Right - 15;
+    ly := rr.Top + 2;
+    Canvas.Brush.Style := bsSolid;
+    Canvas.Brush.Color := TColor($000080FF);
+    Canvas.Pen.Color := clBlack;
+    Canvas.Rectangle(lx, ly + 6, lx + 12, ly + 15);
+    Canvas.Brush.Style := bsClear;
+    Canvas.MoveTo(lx + 2, ly + 6);
+    Canvas.LineTo(lx + 2, ly + 2);
+    Canvas.LineTo(lx + 10, ly + 2);
+    Canvas.LineTo(lx + 10, ly + 6);
+    Canvas.Brush.Style := bsSolid;
   end;
 begin
   r := ClientRect;
@@ -2076,15 +2307,31 @@ begin
       Canvas.TextOut(cr.Left + 4, cr.Top + ((cr.Bottom-cr.Top - Canvas.TextHeight('Ag')) div 2), FComps[ci].Caption);
     end;
     Canvas.Brush.Style := bsSolid;
-    if ci = FSelComp then
+    if FComps[ci].Locked then DrawLock(cr);
+    if EstaMarcado(ci) then
     begin
       Canvas.Brush.Style := bsClear;
       Canvas.Pen.Color := TemaActual.Acento;
       Canvas.Rectangle(cr);
       Canvas.Brush.Style := bsSolid;
-      if not EsNoVisualComp(FComps[ci].Tipo) then
+      if (ci = FSelComp) and (not EsNoVisualComp(FComps[ci].Tipo)) then
         DrawCompHandles(cr);
     end;
+  end;
+
+  { rectangulo de seleccion por arrastre }
+  if FRubber then
+  begin
+    r.Left := FRubberStart.X; r.Right := FRubberEnd.X;
+    if r.Left > r.Right then begin i := r.Left; r.Left := r.Right; r.Right := i; end;
+    r.Top := FRubberStart.Y; r.Bottom := FRubberEnd.Y;
+    if r.Top > r.Bottom then begin i := r.Top; r.Top := r.Bottom; r.Bottom := i; end;
+    Canvas.Brush.Style := bsClear;
+    Canvas.Pen.Style := psDot;
+    Canvas.Pen.Color := TemaActual.Acento;
+    Canvas.Rectangle(r);
+    Canvas.Pen.Style := psSolid;
+    Canvas.Brush.Style := bsSolid;
   end;
 
   Canvas.Brush.Style := bsClear;
@@ -2138,6 +2385,7 @@ end;
 procedure THojaDiseno.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
   r, fr, cr: TRect; availW, availH, i, hx, hy, ox, oy, fw, fh, ci, px, py, cw, ch: Integer; scale: Double;
+  conMod: Boolean;
   function HitHandle(const rr: TRect; out hi: Integer): Boolean;
   var k: Integer;
   begin
@@ -2209,6 +2457,28 @@ begin
     Exit;
   end;
 
+  { Shift/Ctrl: seleccion multiple sin arrastrar }
+  conMod := (ssShift in Shift) or (ssCtrl in Shift);
+  if conMod then
+  begin
+    ci := CompAt(Point(X, Y), fr, scale);
+    if ci >= 0 then
+    begin
+      Marcar(ci, not EstaMarcado(ci));
+      if EstaMarcado(ci) then FSelComp := ci
+      else if FSelCount = 0 then FSelComp := -1;
+      if Assigned(FOnSelChange) then FOnSelChange(Self);
+      Invalidate;
+      Exit;
+    end;
+    { rectangulo de seleccion que se suma a la actual }
+    FRubber := True;
+    FRubberAdd := True;
+    FRubberStart := Point(X, Y);
+    FRubberEnd := Point(X, Y);
+    Exit;
+  end;
+
   { Handles de componente seleccionado }
   if (FSelComp >= 0) and (FSelComp < FCompCount) then
   begin
@@ -2221,14 +2491,27 @@ begin
   ci := CompAt(Point(X,Y), fr, scale);
   if ci >= 0 then
   begin
-    FSelComp := ci; FCompDrag := (not FComps[ci].Locked) and (not EsNoVisual(ci)); FCompDragOff := Point(X,Y);
+    if not EstaMarcado(ci) then
+    begin
+      LimpiarMarcas;
+      Marcar(ci, True);
+    end;
+    FSelComp := ci;
+    FCompDrag := (not FComps[ci].Locked) and (not EsNoVisual(ci));
+    FCompDragOff := Point(X,Y);
     if Assigned(FOnSelChange) then FOnSelChange(Self);
     Invalidate;
     Exit;
   end;
 
-  { Form }
-  if (FSelComp <> -1) then begin FSelComp := -1; if Assigned(FOnSelChange) then FOnSelChange(Self); Invalidate; end;
+  { Form / fondo: limpiar y preparar rectangulo de seleccion }
+  if (FSelComp <> -1) or (FSelCount > 0) then
+  begin
+    FSelComp := -1;
+    LimpiarMarcas;
+    if Assigned(FOnSelChange) then FOnSelChange(Self);
+    Invalidate;
+  end;
   for i := 0 to 7 do
   begin
     case i of
@@ -2257,13 +2540,28 @@ begin
       Exit;
     end;
   end;
-  if PtInRect(fr, Point(X,Y)) then begin FDrag := True; FDragOff := Point(X,Y); end;
+  if PtInRect(fr, Point(X,Y)) then
+  begin
+    if Y <= fr.Top + 22 then
+    begin
+      FDrag := True;
+      FDragOff := Point(X,Y);
+    end
+    else
+    begin
+      FRubber := True;
+      FRubberAdd := False;
+      FRubberStart := Point(X,Y);
+      FRubberEnd := Point(X,Y);
+    end;
+  end;
 end;
 
 procedure THojaDiseno.MouseMove(Shift: TShiftState; X, Y: Integer);
 var
   r, fr, nr, cr: TRect; availW, availH, dx, dy, ox, oy, fw, fh, i, hx, hy, ci: Integer; scale: Double;
   over: Boolean; cur: TCursor;
+  oldW, oldH: Integer;
   function CursorHandle(const rr: TRect; out isOver: Boolean): TCursor;
   var j: Integer;
   begin
@@ -2295,6 +2593,12 @@ begin
     if FHScroll <> nil then FHScroll.Position := FPanScroll.X - (X - FPanStart.X);
     if FVScroll <> nil then FVScroll.Position := FPanScroll.Y - (Y - FPanStart.Y);
     DoScroll(nil);
+    Exit;
+  end;
+  if FRubber then
+  begin
+    FRubberEnd := Point(X, Y);
+    Invalidate;
     Exit;
   end;
   if not FormRectPantalla(fr, scale) then begin Cursor := crDefault; Exit; end;
@@ -2412,18 +2716,52 @@ begin
     if nr.Right-nr.Left < 40 then if FResize in [1,7,8] then nr.Left:=nr.Right-40 else nr.Right:=nr.Left+40;
     if nr.Bottom-nr.Top < 30 then if FResize in [1,2,3] then nr.Top:=nr.Bottom-30 else nr.Bottom:=nr.Top+30;
   end;
+  oldW := FFormRect.Right - FFormRect.Left;
+  oldH := FFormRect.Bottom - FFormRect.Top;
+  if (not FDrag) and (FResize <> 0) then
+    AjustarAnclajes(oldW, oldH, nr.Right - nr.Left, nr.Bottom - nr.Top);
   FFormRect := nr;
   Invalidate;
   if Assigned(FOnRectChange) then FOnRectChange(Self);
 end;
 
 procedure THojaDiseno.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  r: TRect;
+  i: Integer;
 begin
   inherited;
   if Button = mbMiddle then
   begin
     FPanning := False;
     Cursor := crDefault;
+    Exit;
+  end;
+  if FRubber then
+  begin
+    FRubber := False;
+    r.Left := FRubberStart.X;
+    r.Right := FRubberEnd.X;
+    if r.Left > r.Right then
+    begin
+      i := r.Left; r.Left := r.Right; r.Right := i;
+    end;
+    r.Top := FRubberStart.Y;
+    r.Bottom := FRubberEnd.Y;
+    if r.Top > r.Bottom then
+    begin
+      i := r.Top; r.Top := r.Bottom; r.Bottom := i;
+    end;
+    if (r.Right - r.Left >= 3) or (r.Bottom - r.Top >= 3) then
+      SeleccionarRect(r, FRubberAdd)
+    else if not FRubberAdd then
+    begin
+      LimpiarMarcas;
+      FSelComp := -1;
+      if Assigned(FOnSelChange) then FOnSelChange(Self);
+      Invalidate;
+    end;
+    Repaint;
     Exit;
   end;
   FDrag := False; FResize := 0; FCompDrag := False; FCompResize := 0;

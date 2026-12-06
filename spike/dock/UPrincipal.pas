@@ -3340,9 +3340,156 @@ end;
 procedure TFormPrincipal.HerramientaFormulario(Idx: Integer);
 var
   c: TDesComp;
-  sel, fw, fh, w, h: Integer;
+  sel, fw, fh, w, h, i, j, n, k, x, y, gap, totalW, totalH, refW, refH,
+    minL, maxR, minT, maxB, tmp: Integer;
+  idxs: array of Integer;
+  horizontal: Boolean;
+  anyUnlocked: Boolean;
+
+  function AnchoDe(ix: Integer): Integer;
+  begin
+    Result := FHoja.Comps[ix].R.Right - FHoja.Comps[ix].R.Left;
+  end;
+
+  function AltoDe(ix: Integer): Integer;
+  begin
+    Result := FHoja.Comps[ix].R.Bottom - FHoja.Comps[ix].R.Top;
+  end;
+
+  procedure Poner(ix, l, t, an, al: Integer);
+  var
+    cc: TDesComp;
+  begin
+    cc := FHoja.Comps[ix];
+    cc.R := Rect(l, t, l + an, t + al);
+    FHoja.Comps[ix] := cc;
+    FHoja.SincronizarControl(ix);
+  end;
+
 begin
-  if (FHoja = nil) or (FHoja.SelComp < 0) then
+  if FHoja = nil then Exit;
+
+  { operaciones con seleccion multiple }
+  if (Idx >= 6) and (Idx <= 14) then
+  begin
+    n := FHoja.SelCount;
+    if n < 2 then
+    begin
+      Accion('Selecciona al menos dos componentes (Ctrl o Shift)');
+      Exit;
+    end;
+    SetLength(idxs, n);
+    for i := 0 to n - 1 do idxs[i] := FHoja.SelIndex(i);
+
+    horizontal := True;
+    if Idx = 10 then horizontal := False;
+    if (Idx = 11) or (Idx = 12) or (Idx = 13) or (Idx = 14) then
+    begin
+      minL := FHoja.Comps[idxs[0]].R.Left;
+      maxR := FHoja.Comps[idxs[0]].R.Right;
+      minT := FHoja.Comps[idxs[0]].R.Top;
+      maxB := FHoja.Comps[idxs[0]].R.Bottom;
+      for i := 1 to n - 1 do
+      begin
+        if FHoja.Comps[idxs[i]].R.Left < minL then minL := FHoja.Comps[idxs[i]].R.Left;
+        if FHoja.Comps[idxs[i]].R.Right > maxR then maxR := FHoja.Comps[idxs[i]].R.Right;
+        if FHoja.Comps[idxs[i]].R.Top < minT then minT := FHoja.Comps[idxs[i]].R.Top;
+        if FHoja.Comps[idxs[i]].R.Bottom > maxB then maxB := FHoja.Comps[idxs[i]].R.Bottom;
+      end;
+      horizontal := (maxR - minL) >= (maxB - minT);
+    end;
+
+    for i := 0 to n - 2 do
+      for j := 0 to n - 2 - i do
+        if horizontal then
+        begin
+          if FHoja.Comps[idxs[j]].R.Left > FHoja.Comps[idxs[j + 1]].R.Left then
+          begin tmp := idxs[j]; idxs[j] := idxs[j + 1]; idxs[j + 1] := tmp; end;
+        end
+        else
+        begin
+          if FHoja.Comps[idxs[j]].R.Top > FHoja.Comps[idxs[j + 1]].R.Top then
+          begin tmp := idxs[j]; idxs[j] := idxs[j + 1]; idxs[j + 1] := tmp; end;
+        end;
+
+    case Idx of
+      6: begin
+        refW := AnchoDe(idxs[n - 1]);
+        for i := 0 to n - 1 do
+          Poner(idxs[i], FHoja.Comps[idxs[i]].R.Left,
+            FHoja.Comps[idxs[i]].R.Top, refW, AltoDe(idxs[i]));
+      end;
+      7: begin
+        refH := AltoDe(idxs[n - 1]);
+        for i := 0 to n - 1 do
+          Poner(idxs[i], FHoja.Comps[idxs[i]].R.Left,
+            FHoja.Comps[idxs[i]].R.Top, AnchoDe(idxs[i]), refH);
+      end;
+      8: begin
+        refW := AnchoDe(idxs[n - 1]);
+        refH := AltoDe(idxs[n - 1]);
+        for i := 0 to n - 1 do
+          Poner(idxs[i], FHoja.Comps[idxs[i]].R.Left,
+            FHoja.Comps[idxs[i]].R.Top, refW, refH);
+      end;
+      9, 10, 11, 14: begin
+        if horizontal then
+        begin
+          minL := FHoja.Comps[idxs[0]].R.Left;
+          totalW := 0;
+          for i := 0 to n - 1 do Inc(totalW, AnchoDe(idxs[i]));
+          if Idx = 14 then gap := 0
+          else gap := (FHoja.Comps[idxs[n - 1]].R.Right - minL - totalW) div (n - 1);
+          x := minL;
+          for i := 0 to n - 1 do
+          begin
+            Poner(idxs[i], x, FHoja.Comps[idxs[i]].R.Top,
+              AnchoDe(idxs[i]), AltoDe(idxs[i]));
+            x := x + AnchoDe(idxs[i]) + gap;
+          end;
+        end
+        else
+        begin
+          minT := FHoja.Comps[idxs[0]].R.Top;
+          totalH := 0;
+          for i := 0 to n - 1 do Inc(totalH, AltoDe(idxs[i]));
+          if Idx = 14 then gap := 0
+          else gap := (FHoja.Comps[idxs[n - 1]].R.Bottom - minT - totalH) div (n - 1);
+          y := minT;
+          for i := 0 to n - 1 do
+          begin
+            Poner(idxs[i], FHoja.Comps[idxs[i]].R.Left, y,
+              AnchoDe(idxs[i]), AltoDe(idxs[i]));
+            y := y + AltoDe(idxs[i]) + gap;
+          end;
+        end;
+      end;
+      12, 13: begin
+        k := 4;
+        if Idx = 13 then k := -4;
+        for i := 1 to n - 1 do
+          if horizontal then
+          begin
+            x := FHoja.Comps[idxs[i]].R.Left + k * i;
+            if x < 0 then x := 0;
+            Poner(idxs[i], x, FHoja.Comps[idxs[i]].R.Top,
+              AnchoDe(idxs[i]), AltoDe(idxs[i]));
+          end
+          else
+          begin
+            y := FHoja.Comps[idxs[i]].R.Top + k * i;
+            if y < 0 then y := 0;
+            Poner(idxs[i], FHoja.Comps[idxs[i]].R.Left, y,
+              AnchoDe(idxs[i]), AltoDe(idxs[i]));
+          end;
+      end;
+    end;
+    FHoja.Invalidate;
+    DoHojaSelChange(nil);
+    Exit;
+  end;
+
+  if FHoja.SelComp < 0 then
   begin
     Accion('Selecciona un componente en el formulario');
     Exit;
@@ -3365,10 +3512,29 @@ begin
     17: begin FHoja.Comps[sel] := c; FHoja.TraerAlFrente; DoHojaSelChange(nil); Exit; end;
     18: begin FHoja.Comps[sel] := c; FHoja.EnviarAlFondo; DoHojaSelChange(nil); Exit; end;
     19: begin
-      c.Locked := not c.Locked;
-      FHoja.Comps[sel] := c;
+      if FHoja.SelCount > 1 then
+      begin
+        n := FHoja.SelCount;
+        anyUnlocked := False;
+        for i := 0 to n - 1 do
+          if not FHoja.Comps[FHoja.SelIndex(i)].Locked then
+            anyUnlocked := True;
+        for i := 0 to n - 1 do
+        begin
+          j := FHoja.SelIndex(i);
+          c := FHoja.Comps[j];
+          c.Locked := anyUnlocked;
+          FHoja.Comps[j] := c;
+        end;
+      end
+      else
+      begin
+        c.Locked := not c.Locked;
+        FHoja.Comps[sel] := c;
+      end;
       FHoja.Invalidate;
-      if c.Locked then Accion('Componente bloqueado') else Accion('Componente desbloqueado');
+      if anyUnlocked then Accion('Componentes bloqueados')
+      else Accion('Componentes desbloqueados');
       DoHojaSelChange(nil);
       Exit;
     end;
