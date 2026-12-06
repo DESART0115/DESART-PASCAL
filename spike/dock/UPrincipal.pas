@@ -33,6 +33,7 @@ const
   { menu: archivo }
   mNuevo = 1;  mAbrir = 2;  mGuardar = 3;  mGuardarComo = 4;  mSalir = 5;
   mNuevoProyecto = 6;  mAbrirProyecto = 7;  mGuardarProyecto = 8;
+  mNuevaUnidad = 9;  mNuevoFormulario = 10;
   { menu: ver }
   mCodigo = 11;  mFormulario = 12;  mPlegar = 13;  mEnfoque = 14;
   { menu: proyecto }
@@ -276,6 +277,7 @@ type
     procedure DoExportarTrazas(Sender: TObject);
     procedure DoDiagDblClick(Sender: TObject);
     procedure DoNuevo(Sender: TObject);
+    procedure NuevoDocumentoDirecto(ConForm: Boolean);
     procedure DoAbrir(Sender: TObject);
     procedure DoNuevoProyecto(Sender: TObject);
     procedure DoAbrirProyecto(Sender: TObject);
@@ -354,6 +356,8 @@ type
     procedure FormResize(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure FormClose2(Sender: TObject; var Action: TCloseAction);
+    function  PreguntarGuardarSalir: TModalResult;
+    procedure DoCerrarResp(Sender: TObject);
     procedure AplicarArranque;
 
     function  DirDatos: string;
@@ -1205,6 +1209,8 @@ begin
 
   m := MenuRaiz('&Archivo');
   MenuItem(m, '&Nuevo archivo...', mNuevo, 'Ctrl+N');
+  MenuItem(m, 'Nueva &unidad', mNuevaUnidad);
+  MenuItem(m, 'Nuevo &formulario', mNuevoFormulario);
   MenuItem(m, '&Abrir archivo...', mAbrir, 'Ctrl+O');
   Separador(m);
   MenuItem(m, 'Nuevo &proyecto...', mNuevoProyecto);
@@ -1313,6 +1319,8 @@ begin
     mDetener: DoDetener(nil);
     mAcerca: AcercaDe;
     mNuevo: DoNuevo(nil);
+    mNuevaUnidad: NuevoDocumentoDirecto(False);
+    mNuevoFormulario: NuevoDocumentoDirecto(True);
     mAbrir: DoAbrir(nil);
     mNuevoProyecto: DoNuevoProyecto(nil);
     mAbrirProyecto: DoAbrirProyecto(nil);
@@ -4039,6 +4047,59 @@ begin
     if d.Hoja <> nil then d.Hoja.Titulo := nombre;
   end;
   if FEstado <> nil then FEstado.Poner(4, 'Detalles: archivo nuevo (' + nombreBase + ')');
+end;
+
+procedure TFormPrincipal.NuevoDocumentoDirecto(ConForm: Boolean);
+var
+  base, nombre, codigo: string;
+  n, i, idx: Integer;
+  d: TDocumento;
+begin
+  if ConForm then base := 'Formulario' else base := 'Unidad';
+  n := 1;
+  for i := 0 to FDocumentos.Count - 1 do
+  begin
+    d := TDocumento(FDocumentos[i]);
+    if (d.Archivo = '') and (Pos(base, d.Nombre) = 1) then Inc(n);
+  end;
+  if n > 1 then nombre := base + IntToStr(n) else nombre := base;
+
+  if ConForm then
+    codigo :=
+      'unit ' + nombre + ';' + LineEnding +
+      '{$mode objfpc}{$H+}' + LineEnding + LineEnding +
+      'interface' + LineEnding + LineEnding +
+      'uses' + LineEnding +
+      '  Classes, SysUtils, Forms, Controls, StdCtrls;' + LineEnding + LineEnding +
+      'type' + LineEnding +
+      '  TForm1 = class(TForm)' + LineEnding +
+      '  private' + LineEnding +
+      '  public' + LineEnding +
+      '  end;' + LineEnding + LineEnding +
+      'var' + LineEnding +
+      '  Form1: TForm1;' + LineEnding + LineEnding +
+      'implementation' + LineEnding + LineEnding +
+      '{ *.lfm}' + LineEnding + LineEnding +
+      'end.' + LineEnding
+  else
+    codigo :=
+      'unit ' + nombre + ';' + LineEnding +
+      '{$mode objfpc}{$H+}' + LineEnding + LineEnding +
+      'interface' + LineEnding + LineEnding +
+      'uses' + LineEnding +
+      '  Classes, SysUtils;' + LineEnding + LineEnding +
+      'implementation' + LineEnding + LineEnding +
+      'end.' + LineEnding;
+
+  idx := NuevoDocumento(ConForm, codigo, nombre, Rect(120, 80, 620, 430));
+  if (idx >= 0) and (idx < FDocumentos.Count) then
+  begin
+    d := TDocumento(FDocumentos[idx]);
+    if (d.Hoja <> nil) and ConForm then d.Hoja.Titulo := nombre;
+    ActivarDocumento(idx);
+  end;
+  if FEstado <> nil then
+    FEstado.Poner(4, 'Detalles: ' + nombre + ' creado');
 end;
 
 function TFormPrincipal.AbrirRuta(const Ruta: string): Integer;
@@ -6851,6 +6912,71 @@ begin
   end;
 end;
 
+procedure TFormPrincipal.DoCerrarResp(Sender: TObject);
+begin
+  if Sender is TControl then
+    TForm(TControl(Sender).Parent).ModalResult :=
+      TModalResult(TControl(Sender).Tag);
+end;
+
+function TFormPrincipal.PreguntarGuardarSalir: TModalResult;
+var
+  f: TForm;
+  lbl: TLabel;
+  bG, bN, bC: TBotonTema;
+begin
+  Result := mrCancel;
+  f := TForm.CreateNew(nil);
+  try
+    f.Caption := 'Desart';
+    f.BorderStyle := bsDialog;
+    f.Position := poScreenCenter;
+    f.ClientWidth := 470;
+    f.ClientHeight := 150;
+    f.Color := TemaActual.Panel;
+    f.Font.Name := 'Segoe UI';
+    f.Font.Size := 9;
+    f.Font.Color := TemaActual.Texto;
+
+    lbl := TLabel.Create(f);
+    lbl.Parent := f;
+    lbl.AutoSize := False;
+    lbl.WordWrap := True;
+    lbl.Transparent := True;
+    lbl.SetBounds(18, 16, 434, 60);
+    lbl.Caption := 'Hay archivos con cambios sin guardar.' + LineEnding +
+      '¿Desea guardarlos antes de salir?';
+    lbl.Font.Color := TemaActual.Texto;
+
+    bG := TBotonTema.Create(f);
+    bG.Parent := f;
+    bG.Caption := 'Guardar';
+    bG.Destacado := True;
+    bG.SetBounds(140, 96, 100, 30);
+    bG.Tag := Ord(mrYes);
+    bG.OnClick := DoCerrarResp;
+
+    bN := TBotonTema.Create(f);
+    bN.Parent := f;
+    bN.Caption := 'No guardar';
+    bN.SetBounds(246, 96, 100, 30);
+    bN.Tag := Ord(mrNo);
+    bN.OnClick := DoCerrarResp;
+
+    bC := TBotonTema.Create(f);
+    bC.Parent := f;
+    bC.Caption := 'Cancelar';
+    bC.SetBounds(352, 96, 100, 30);
+    bC.Tag := Ord(mrCancel);
+    bC.OnClick := DoCerrarResp;
+
+    f.ShowModal;
+    Result := f.ModalResult;
+  finally
+    f.Free;
+  end;
+end;
+
 procedure TFormPrincipal.FormClose2(Sender: TObject; var Action: TCloseAction);
 var
   i: Integer;
@@ -6870,8 +6996,7 @@ begin
 
   if hayModificados then
   begin
-    resp := MessageDlg('Hay archivos con cambios sin guardar.'#13#10'Desea guardarlos antes de salir?',
-      mtConfirmation, [mbYes, mbNo, mbCancel], 0);
+    resp := PreguntarGuardarSalir;
     if resp = mrCancel then
     begin
       Action := caNone;
@@ -6880,19 +7005,15 @@ begin
     if resp = mrYes then
     begin
       GuardarTodos;
-      // si aun quedan modificados no cerramos
+      { si aun quedan modificados no cerramos }
       for i := 0 to FDocumentos.Count - 1 do
         if TDocumento(FDocumentos[i]).Modificado then
         begin
           Action := caNone;
           Exit;
         end;
-    end
-    else
-    begin
-      Action := caNone;
-      Exit;
     end;
+    { mrNo: se cierra sin guardar }
   end;
 
   if FProyectoArchivo <> '' then
@@ -8933,24 +9054,60 @@ begin
 end;
 
 procedure TFormPrincipal.DoPropChange(Sender: TObject);
-var c: TDesComp;
+var
+  c, cc: TDesComp;
+  i: Integer;
+  pi: PPropInfo;
 begin
   if FHoja = nil then Exit;
   if FHoja.SelComp >= 0 then
   begin
     c := FHoja.Comps[FHoja.SelComp];
     if Sender = FPropEdt[0] then c.Nombre := FPropEdt[0].Text;
-    if Sender = FPropEdt[1] then c.Caption := FPropEdt[1].Text;
+    if Sender = FPropEdt[1] then
+    begin
+      for i := 0 to FHoja.CompCount - 1 do
+        if (i = FHoja.SelComp) or FHoja.EstaSeleccionado(i) then
+        begin
+          cc := FHoja.Comps[i];
+          cc.Caption := FPropEdt[1].Text;
+          FHoja.Comps[i] := cc;
+          if cc.Control <> nil then
+          begin
+            pi := GetPropInfo(cc.Control, 'Caption');
+            if pi <> nil then SetStrProp(cc.Control, pi, FPropEdt[1].Text);
+            cc.Control.Invalidate;
+          end;
+        end;
+    end;
     if (FPropEdtTexto <> nil) and (Sender = FPropEdtTexto) then
     begin
-      if (c.Tipo = 'ListBox') or (c.Tipo = 'ComboBox') then c.Items := FPropEdtTexto.Text
-      else c.Texto := FPropEdtTexto.Text;
+      for i := 0 to FHoja.CompCount - 1 do
+        if (i = FHoja.SelComp) or FHoja.EstaSeleccionado(i) then
+        begin
+          cc := FHoja.Comps[i];
+          if (cc.Tipo = 'ListBox') or (cc.Tipo = 'ComboBox') then
+            cc.Items := FPropEdtTexto.Text
+          else
+            cc.Texto := FPropEdtTexto.Text;
+          FHoja.Comps[i] := cc;
+        end;
     end;
-    if (FPropChkMarcado <> nil) and (Sender = FPropChkMarcado) then c.Marcado := FPropChkMarcado.Checked;
+    if (FPropChkMarcado <> nil) and (Sender = FPropChkMarcado) then
+    begin
+      for i := 0 to FHoja.CompCount - 1 do
+        if (i = FHoja.SelComp) or FHoja.EstaSeleccionado(i) then
+        begin
+          cc := FHoja.Comps[i];
+          cc.Marcado := FPropChkMarcado.Checked;
+          FHoja.Comps[i] := cc;
+        end;
+    end;
     if (Sender = FPropSpin[2]) or (Sender = FPropSpin[3]) or (Sender = FPropSpin[4]) or (Sender = FPropSpin[5]) then
       c.R := Rect(FPropSpin[2].Value, FPropSpin[3].Value,
         FPropSpin[2].Value + FPropSpin[4].Value,
         FPropSpin[3].Value + FPropSpin[5].Value);
+    c := FHoja.Comps[FHoja.SelComp];
     FHoja.Comps[FHoja.SelComp] := c;
     FHoja.Invalidate;
   end

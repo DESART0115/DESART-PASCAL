@@ -907,7 +907,7 @@ const
   MARGEN = 24;
   TITULO = 22;
 var
-  i, dW, dH, oldCH, newCH: Integer;
+  i, dW, dH, oldCH, newCH, desp: Integer;
   c: TDesComp;
   spanH, spanV: Boolean;
 begin
@@ -943,10 +943,28 @@ begin
         Inc(c.R.Bottom, dH);
       end;
     end;
-    if c.R.Right > newW then c.R.Right := newW;
-    if c.R.Bottom > newCH then c.R.Bottom := newCH;
-    if c.R.Left < 0 then c.R.Left := 0;
-    if c.R.Top < 0 then c.R.Top := 0;
+    if c.R.Right > newW then
+    begin
+      desp := c.R.Right - newW;
+      Dec(c.R.Left, desp);
+      Dec(c.R.Right, desp);
+    end;
+    if c.R.Bottom > newCH then
+    begin
+      desp := c.R.Bottom - newCH;
+      Dec(c.R.Top, desp);
+      Dec(c.R.Bottom, desp);
+    end;
+    if c.R.Left < 0 then
+    begin
+      Inc(c.R.Right, -c.R.Left);
+      c.R.Left := 0;
+    end;
+    if c.R.Top < 0 then
+    begin
+      Inc(c.R.Bottom, -c.R.Top);
+      c.R.Top := 0;
+    end;
     if c.R.Right - c.R.Left < 8 then c.R.Right := c.R.Left + 8;
     if c.R.Bottom - c.R.Top < 8 then c.R.Bottom := c.R.Top + 8;
     FComps[i] := c;
@@ -2350,8 +2368,13 @@ begin
     begin
       Canvas.Brush.Style := bsClear;
       Canvas.Pen.Color := TemaActual.Acento;
+      Canvas.Pen.Width := 2;
       Canvas.Rectangle(cr);
+      Canvas.Pen.Width := 1;
       Canvas.Brush.Style := bsSolid;
+      Canvas.Brush.Color := TemaActual.Acento;
+      Canvas.FillRect(Rect(cr.Left, cr.Top, cr.Left + 7, cr.Top + 7));
+      Canvas.Pen.Color := TemaActual.Borde;
       if (ci = FSelComp) and (not EsNoVisualComp(FComps[ci].Tipo)) then
         DrawCompHandles(cr);
     end;
