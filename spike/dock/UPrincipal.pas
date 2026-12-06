@@ -855,6 +855,7 @@ begin
   FBtnsDer[1] := NuevoSpeed(FBarraDer, 'U', 'Accion 2', 'Segoe UI Symbol', 10);
   FBtnsDer[2] := NuevoSpeed(FBarraDer, '', 'Accion 3', 'Segoe UI Symbol', 10);
   FBtnsDer[3] := NuevoSpeed(FBarraDer, 'u', 'Accion 4', 'Segoe UI Symbol', 10);
+  for i := 0 to 3 do FBtnsDer[i].Visible := False;
 
   FEditor := nil;
   FHoja := nil;
@@ -897,11 +898,11 @@ begin
   FZonaDer2Inf.Configurar('PANEL D2 INF', 'Seccion inferior', []);
 
   FZonaDer1Sup := TZonaDock.Create(Self);
-  FZonaDer1Sup.Parent := Self; FZonaDer1Sup.Lado := ldDerecha; FZonaDer1Sup.Tamano := 300;
-  FZonaDer1Sup.Configurar('PANEL D', 'Panel derecho 1', ['Propiedades', 'Eventos', 'Herramientas']);
+  FZonaDer1Sup.Parent := Self; FZonaDer1Sup.Lado := ldDerecha; FZonaDer1Sup.Tamano := 220;
+  FZonaDer1Sup.Configurar('PANEL D', 'Panel derecho 1', ['Propiedades', 'Eventos']);
 
   FZonaDer1Inf := TZonaDock.Create(Self);
-  FZonaDer1Inf.Parent := Self; FZonaDer1Inf.Lado := ldDerecha; FZonaDer1Inf.Tamano := 300;
+  FZonaDer1Inf.Parent := Self; FZonaDer1Inf.Lado := ldDerecha; FZonaDer1Inf.Tamano := 220;
   FZonaDer1Inf.Configurar('PANEL D INF', 'Seccion inferior', []);
 
   FZonaAbajoIzq := TZonaDock.Create(Self);
@@ -1869,7 +1870,7 @@ begin
   if FGSepDer1 <> nil then FGSepDer1.BringToFront;
   if FGSepDer2 <> nil then FGSepDer2.BringToFront;
   FArea.SetBounds(0, AH_TOP, FCentro.Width, FCentro.Height - AH_TOP - ctx - EST);
-  FBarraDer.SetBounds(FArea.Width - 30, 0, 30, FArea.Height);
+  FBarraDer.SetBounds(FArea.Width - 66, 0, 66, FArea.Height);
   FBtnsDer[0].SetBounds(2, 4, 26, 24);
   FBtnsDer[1].SetBounds(2, 32, 26, 24);
   FBtnsDer[2].SetBounds(2, 60, 26, 24);
@@ -1879,9 +1880,9 @@ begin
     begin
       doc := TDocumento(FDocumentos[i]);
       if doc.Editor <> nil then
-        doc.Editor.SetBounds(0, 0, FArea.Width - 30, FArea.Height);
+        doc.Editor.SetBounds(0, 0, FArea.Width - 66, FArea.Height);
       if doc.Hoja <> nil then
-        doc.Hoja.SetBounds(0, 0, FArea.Width - 30, FArea.Height);
+        doc.Hoja.SetBounds(0, 0, FArea.Width - 66, FArea.Height);
     end;
 
   FZonaIzq1Sup.Aplicar; FZonaIzq1Inf.Aplicar; FZonaIzq2Sup.Aplicar; FZonaIzq2Inf.Aplicar;
@@ -2599,7 +2600,7 @@ end;
 procedure TFormPrincipal.ConstruirHerramientas;
 begin
   FHerramientasPanel := TPanel.Create(Self);
-  FHerramientasPanel.Parent := FZonaDer1Sup.Contenido;
+  FHerramientasPanel.Parent := FBarraDer;
   FHerramientasPanel.Align := alClient;
   FHerramientasPanel.BevelOuter := bvNone;
   FHerramientasPanel.ParentBackground := False;
@@ -2613,6 +2614,7 @@ begin
   FHerrTitulo.Transparent := True;
   FHerrTitulo.Caption := 'Herramientas';
   FHerrTitulo.Font.Color := TemaActual.Texto;
+  FHerrTitulo.Visible := False;
 
   FHerramientas := TScrollBox.Create(Self);
   FHerramientas.Parent := FHerramientasPanel;
@@ -6426,8 +6428,7 @@ begin
     FColocRect.Bottom := FColocRect.Top + ini.ReadInteger('Form', 'ColocH', FColocRect.Bottom - FColocRect.Top);
     if FZonaIzq1Sup.Tamano < 120 then FZonaIzq1Sup.Tamano := 120;
     if FZonaIzq2Sup.Tamano < 120 then FZonaIzq2Sup.Tamano := 120;
-    if FZonaDer1Sup.Tamano < 280 then FZonaDer1Sup.Tamano := 280;
-    FZonaDer1Inf.Tamano := FZonaDer1Sup.Tamano;
+    if FZonaDer1Sup.Tamano < 120 then FZonaDer1Sup.Tamano := 120;
     if FZonaDer2Sup.Tamano < 120 then FZonaDer2Sup.Tamano := 120;
     if FZonaAbajoIzq.Tamano < 100 then FZonaAbajoIzq.Tamano := 100;
 
@@ -8668,7 +8669,7 @@ begin
     FZonaIzq1Inf.Configurar('PANEL I INF', 'Seccion inferior', []);
     FZonaIzq2Sup.Configurar('PANEL I2', 'Panel izquierdo 2', []);
     FZonaIzq2Inf.Configurar('PANEL I2 INF', 'Seccion inferior', []);
-    FZonaDer1Sup.Configurar('PANEL D', 'Panel derecho 1', ['Propiedades', 'Eventos', 'Herramientas']);
+    FZonaDer1Sup.Configurar('PANEL D', 'Panel derecho 1', ['Propiedades', 'Eventos']);
     FZonaDer1Inf.Configurar('PANEL D INF', 'Seccion inferior', []);
     FZonaDer2Sup.Configurar('PANEL D2', 'Panel derecho 2', []);
     FZonaDer2Inf.Configurar('PANEL D2 INF', 'Seccion inferior', []);
@@ -8678,7 +8679,7 @@ begin
 
     FZonaIzq1Sup.Tamano := 220; FZonaIzq1Inf.Tamano := 220;
     FZonaIzq2Sup.Tamano := 220; FZonaIzq2Inf.Tamano := 220;
-    FZonaDer1Sup.Tamano := 300; FZonaDer1Inf.Tamano := 300;
+    FZonaDer1Sup.Tamano := 220; FZonaDer1Inf.Tamano := 220;
     FZonaDer2Sup.Tamano := 220; FZonaDer2Inf.Tamano := 220;
     FZonaAbajoIzq.Tamano := 170; FZonaAbajoCen.Tamano := 170; FZonaAbajoDer.Tamano := 170;
     FAbW1 := 0; FAbW2 := 0; FSplitIzq1 := 0; FSplitIzq2 := 0; FSplitDer1 := 0; FSplitDer2 := 0;
