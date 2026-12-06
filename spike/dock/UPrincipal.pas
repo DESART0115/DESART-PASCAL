@@ -23,7 +23,7 @@ interface
 uses
   Classes, SysUtils, Types, Contnrs, LCLType, LCLIntf, Graphics, Controls, Forms, ExtCtrls, StdCtrls,
   Buttons, Menus, IniFiles, Spin, Dialogs, Process, SynEdit, SynGutterLineNumber, SynEditTypes, SynEditMarks, LCLProc,
-  ValEdit, Grids, CheckLst, TypInfo, UInspector,
+  ValEdit, Grids, CheckLst, TypInfo, UInspector, UOpciones,
   UTema, UWidgets, UDock, UEditor, UDocumento, UTraza, UInstrumentar, UDepurador;
 
 type
@@ -1199,7 +1199,7 @@ begin
   MenuItem(m, 'E&valuar expresion...', mEvaluar, 'Ctrl+F4');
 
   m := MenuRaiz('&Herramientas');
-  MenuItem(m, '&Configuracion...', mConfig);
+  MenuItem(m, '&Opciones del IDE...', mConfig);
   MenuItem(m, '&Editor de temas...', mEditorTemas);
   Separador(m);
   MenuItem(m, 'Generar codigo de &formulario...', mGenForm);
@@ -1262,7 +1262,7 @@ begin
     mEntrar: if FDepurador <> nil then DoEntrarDebug else Accion('Entrar con el depurador');
     mPaso: if FDepurador <> nil then DoPasoDebug else Accion('Saltar con el depurador');
     mEvaluar: DoEvaluarExpresion;
-    mConfig: MostrarConfigEntorno;
+    mConfig: MostrarOpcionesIDE;
     mEditorTemas: Accion('Editor de temas');
     mGenForm: GenerarCodigoFormulario;
     mDocs: Accion('Documentacion');
