@@ -2547,8 +2547,8 @@ begin
   if not (Sender is TSpeedButton) then Exit;
   idx := TSpeedButton(Sender).Tag;
   case idx of
-    0: DoNuevo(nil);
-    1: DoNuevoProyecto(nil);
+    0: NuevoDocumentoDirecto(False);
+    1: NuevoDocumentoDirecto(True);
     2: DoAbrir(nil);
     3: DoGuardar(nil);
     4: GuardarTodos;
@@ -4160,6 +4160,7 @@ begin
     d := TDocumento(FDocumentos[idx]);
     if (d.Hoja <> nil) and ConForm then d.Hoja.Titulo := nombre;
     ActivarDocumento(idx);
+    if ConForm then MostrarDocumento(1) else MostrarDocumento(0);
   end;
   if FEstado <> nil then
     FEstado.Poner(4, 'Detalles: ' + nombre + ' creado');
