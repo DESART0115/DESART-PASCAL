@@ -3955,7 +3955,7 @@ end;
 procedure TFormPrincipal.AbrirArchivoProyecto(const Ruta: string);
 var
   ini: TIniFile;
-  main: string;
+  main, lic: string;
   i, r: Integer;
   hayMod: Boolean;
 begin
@@ -3983,9 +3983,12 @@ begin
   ini := TIniFile.Create(Ruta);
   try
     main := Trim(ini.ReadString('Proyecto', 'ArchivoPrincipal', ''));
+    lic := Trim(ini.ReadString('Proyecto', 'Licencia', ''));
   finally
     ini.Free;
   end;
+  if lic <> '' then
+    GuardarOpcionIDE('Editor.Comentarios', 'Licencia del proyecto', lic);
   if (main <> '') and FileExists(main) then
     AbrirRuta(main)
   else if (main <> '') and FileExists(IncludeTrailingPathDelimiter(ExtractFileDir(Ruta)) + ExtractFileName(main)) then
@@ -4022,11 +4025,11 @@ end;
 procedure TFormPrincipal.DoNuevoProyecto(Sender: TObject);
 var
   f: TForm;
-  lblNombre, lblDir, lblTipo: TLabel;
+  lblNombre, lblDir, lblTipo, lblLic: TLabel;
   edtNombre, edtDir: TEdit;
-  cbTipo: TComboBox;
+  cbTipo, cbLic: TComboBox;
   bOk, bCancel: TBotonTema;
-  nombre, dirBase, dirProy, rutaProj, rutaMain, codigo: string;
+  nombre, dirBase, dirProy, rutaProj, rutaMain, codigo, lic: string;
   conForm: Boolean;
   i, r: Integer;
   hayMod: Boolean;
@@ -4036,7 +4039,7 @@ begin
   try
     f.Caption := 'Nuevo proyecto';
     f.BorderStyle := bsDialog;
-    f.SetBounds(0, 0, 520, 260);
+    f.SetBounds(0, 0, 520, 312);
     f.Position := poOwnerFormCenter;
     f.Color := TemaActual.Panel;
     f.Font.Name := 'Segoe UI';
@@ -4062,10 +4065,34 @@ begin
     cbTipo.ItemIndex := 0;
     cbTipo.Color := TemaActual.PanelAlt; cbTipo.Font.Color := TemaActual.Texto;
 
-    bOk := TBotonTema.Create(f); bOk.Parent := f; bOk.Caption := 'Crear'; bOk.SetBounds(308, 186, 90, 30); bOk.OnClick := DoModalOk; bOk.Destacado := True; bOk.Tag := 1;
-    bCancel := TBotonTema.Create(f); bCancel.Parent := f; bCancel.Caption := 'Cancelar'; bCancel.SetBounds(408, 186, 90, 30); bCancel.OnClick := DoModalOk; bCancel.Tag := 2;
+    lblLic := TLabel.Create(f); lblLic.Parent := f; lblLic.Caption := 'Licencia del proyecto:';
+    lblLic.SetBounds(18, 182, 200, 20); lblLic.Font.Color := TemaActual.TextoSuave;
+    cbLic := TComboBox.Create(f); cbLic.Parent := f; cbLic.SetBounds(18, 204, 240, 24);
+    cbLic.Style := csDropDownList;
+    cbLic.Items.Add('GPL v3');
+    cbLic.Items.Add('LGPL v3');
+    cbLic.Items.Add('MIT');
+    cbLic.Items.Add('Apache 2.0');
+    cbLic.Items.Add('BSD 3-Clause');
+    cbLic.Items.Add('Propietaria');
+    lic := OpcionIDE('Editor.Comentarios', 'Licencia del proyecto', 'GPL v3');
+    i := cbLic.Items.IndexOf(lic);
+    if i < 0 then
+    begin
+      cbLic.Items.Add(lic);
+      i := cbLic.Items.Count - 1;
+    end;
+    cbLic.ItemIndex := i;
+    cbLic.Color := TemaActual.PanelAlt; cbLic.Font.Color := TemaActual.Texto;
+
+    bOk := TBotonTema.Create(f); bOk.Parent := f; bOk.Caption := 'Crear'; bOk.SetBounds(308, 238, 90, 30); bOk.OnClick := DoModalOk; bOk.Destacado := True; bOk.Tag := 1;
+    bCancel := TBotonTema.Create(f); bCancel.Parent := f; bCancel.Caption := 'Cancelar'; bCancel.SetBounds(408, 238, 90, 30); bCancel.OnClick := DoModalOk; bCancel.Tag := 2;
 
     if f.ShowModal <> mrOk then Exit;
+
+    lic := Trim(cbLic.Text);
+    if lic <> '' then
+      GuardarOpcionIDE('Editor.Comentarios', 'Licencia del proyecto', lic);
 
     nombre := Trim(edtNombre.Text);
     if nombre = '' then nombre := 'Proyecto1';
@@ -6954,6 +6981,8 @@ begin
     ini.WriteString('Proyecto', 'Dir', FDirProyecto);
     ini.WriteString('Proyecto', 'Exe', FExeSalida);
     ini.WriteInteger('Proyecto', 'ModoBuild', FModoBuild);
+    ini.WriteString('Proyecto', 'Licencia',
+      OpcionIDE('Editor.Comentarios', 'Licencia del proyecto', 'GPL v3'));
     if (DocumentoActual <> nil) and (DocumentoActual.Archivo <> '') then
       ini.WriteString('Proyecto', 'ArchivoPrincipal', DocumentoActual.Archivo);
     if FNotas <> nil then
