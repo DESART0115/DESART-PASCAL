@@ -144,6 +144,11 @@ type
     FPropChkMarcado: TCheckBox;
     FInspector: TInspector;
     FEventosLista: TInspector;
+    FHerramientasPanel: TPanel;
+    FHerramientas: TScrollBox;
+    FHerrTitulo: TLabel;
+    FHerrModo: Integer;
+    FHerrBtns: array of TSpeedButton;
     FEventosAsignados: TStringList;
     FTabOrderList: TListBox;
     FActualizandoInspector: Boolean;
@@ -244,6 +249,13 @@ type
     procedure CargarComandos;
     procedure AjustarGlyphTema(B: TSpeedButton; const Ruta: string);
     procedure ReflowPaleta;
+    procedure ConstruirHerramientas;
+    procedure MostrarHerramientas(Modo: Integer);
+    procedure ActualizarHerramientas;
+    procedure DoHerramienta(Sender: TObject);
+    procedure HerramientaCodigo(Idx: Integer);
+    procedure HerramientaFormulario(Idx: Integer);
+    procedure LineasSeleccion(out Y1, Y2: Integer);
     procedure DoFiltroComp(Sender: TObject);
     procedure LimpiarFiltroComp(Sender: TObject);
     procedure DoEjecutar(Sender: TObject);
@@ -542,6 +554,42 @@ const
     'Standard', 'Additional', 'Common_Controls', 'Dialogs', 'Data_Access',
     'Data_Controls', 'Misc', 'System', 'Chart', 'IPro', 'OpenGL',
     'Pascal_Script', 'RTTI', 'SQLdb', 'SynEdit');
+  HERR_CODIGO: array[0..21] of string = (
+    'bmpcomment_line.bmp', 'bmpuncomment.bmp', 'bmpcomment_block.bmp',
+    'bmpdoc_comment.bmp', 'bmpunit_header.bmp', 'bmpproc_header.bmp',
+    'bmplicense_h.bmp', 'bmpbanner.bmp', 'bmpregion.bmp', 'bmptodo.bmp',
+    'bmpdatetime.bmp', 'bmpguid.bmp', 'bmpcase.bmp', 'bmpsort_lines.bmp',
+    'bmpalign_assign.bmp', 'bmpsort_uses.bmp', 'bmpsnippets.bmp',
+    'bmpifdef.bmp', 'bmpbookmark.bmp', 'bmpfmt.bmp', 'bmpsurround.bmp',
+    'bmpdupline.bmp');
+  HERR_CODIGO_HINT: array[0..21] of string = (
+    'Comentar / descomentar linea', 'Quitar comentarios', 'Comentar bloque',
+    'Comentario de documentacion', 'Cabecera de unidad',
+    'Cabecera de procedimiento', 'Cabecera de licencia',
+    'Separador / banner', 'Region plegable', 'Nota TODO / FIXME',
+    'Insertar fecha y hora', 'Insertar GUID',
+    'Cambiar mayusculas/minusculas', 'Ordenar lineas',
+    'Alinear asignaciones', 'Ordenar clausula uses', 'Plantillas de codigo',
+    'Directiva de compilacion', 'Marcadores', 'Formatear codigo',
+    'Rodear con...', 'Duplicar linea');
+  HERR_FORM: array[0..23] of string = (
+    'bmpa_left.bmp', 'bmpa_hc.bmp', 'bmpa_right.bmp', 'bmpa_top.bmp',
+    'bmpa_vc.bmp', 'bmpa_bottom.bmp', 'bmps_w.bmp', 'bmps_h.bmp',
+    'bmps_both.bmp', 'bmpd_h.bmp', 'bmpd_v.bmp', 'bmpsp_h_eq.bmp',
+    'bmpsp_h_inc.bmp', 'bmpsp_h_dec.bmp', 'bmpsp_h_rm.bmp', 'bmpc_h.bmp',
+    'bmpc_v.bmp', 'bmpfront.bmp', 'bmpback.bmp', 'bmplock.bmp',
+    'bmptabord.bmp', 'bmpcrorder.bmp', 'bmpgrid_snap.bmp',
+    'bmpalinear_dialogo.bmp');
+  HERR_FORM_HINT: array[0..23] of string = (
+    'Alinear a la izquierda', 'Centrar horizontalmente',
+    'Alinear a la derecha', 'Alinear arriba', 'Centrar verticalmente',
+    'Alinear abajo', 'Mismo ancho', 'Mismo alto', 'Mismo tamano',
+    'Distribuir horizontalmente', 'Distribuir verticalmente',
+    'Espaciado igual', 'Aumentar espaciado', 'Reducir espaciado',
+    'Quitar espaciado', 'Centrar en el formulario (horizontal)',
+    'Centrar en el formulario (vertical)', 'Traer al frente',
+    'Enviar al fondo', 'Bloquear controles', 'Orden de tabulacion',
+    'Orden de creacion', 'Opciones de rejilla', 'Alinear (dialogo completo)');
 
 procedure TFormPrincipal.Construir;
 var
@@ -854,7 +902,7 @@ begin
 
   FZonaDer1Inf := TZonaDock.Create(Self);
   FZonaDer1Inf.Parent := Self; FZonaDer1Inf.Lado := ldDerecha; FZonaDer1Inf.Tamano := 220;
-  FZonaDer1Inf.Configurar('PANEL D INF', 'Seccion inferior', []);
+  FZonaDer1Inf.Configurar('PANEL D INF', 'Seccion inferior', ['Herramientas']);
 
   FZonaAbajoIzq := TZonaDock.Create(Self);
   FZonaAbajoIzq.Parent := Self; FZonaAbajoIzq.Lado := ldAbajo; FZonaAbajoIzq.Tamano := 170;
@@ -892,6 +940,8 @@ begin
   FEventosLista.OnSetValor := DoInspectorSetValor;
   FEventosLista.OnCrearEvento := DoEventoCrear;
   FEventosLista.Visible := False;
+
+  ConstruirHerramientas;
 
   FEventosAsignados := TStringList.Create;
 
@@ -1407,6 +1457,13 @@ begin
   if FTodoEdit <> nil then begin FTodoEdit.Color := TemaActual.PanelAlt; FTodoEdit.Font.Color := TemaActual.Texto; end;
   if FInspector <> nil then begin FInspector.Color := TemaActual.Panel; FInspector.Font.Color := TemaActual.Texto; FInspector.AplicarTema; FInspector.Invalidate; end;
   if FEventosLista <> nil then begin FEventosLista.Color := TemaActual.Panel; FEventosLista.Font.Color := TemaActual.Texto; FEventosLista.AplicarTema; FEventosLista.Invalidate; end;
+  if FHerramientasPanel <> nil then
+  begin
+    FHerramientasPanel.Color := TemaActual.Panel;
+    if FHerramientas <> nil then FHerramientas.Color := TemaActual.Panel;
+    if FHerrTitulo <> nil then FHerrTitulo.Font.Color := TemaActual.Texto;
+    MostrarHerramientas(FHerrModo);
+  end;
   if FPanelColoc <> nil then begin FPanelColoc.Color := TemaActual.Fondo; FPanelColoc.Invalidate; end;
   FPestDoc.Invalidate;
   FDesTema.Invalidate;
@@ -2081,6 +2138,7 @@ begin
   if (Index < 0) or (Index > 1) then Exit;
   if (Index = 1) and (FHoja = nil) then Index := 0;
   FDoc := Index;
+  ActualizarHerramientas;
   if FEditor <> nil then FEditor.Visible := Index = 0;
   if FHoja <> nil then FHoja.Visible := Index = 1;
   FContexto.Visible := False;
@@ -2536,6 +2594,415 @@ begin
   finally
     f.Free;
   end;
+end;
+
+procedure TFormPrincipal.ConstruirHerramientas;
+begin
+  FHerramientasPanel := TPanel.Create(Self);
+  FHerramientasPanel.Parent := FZonaDer1Inf.Contenido;
+  FHerramientasPanel.Align := alClient;
+  FHerramientasPanel.BevelOuter := bvNone;
+  FHerramientasPanel.ParentBackground := False;
+  FHerramientasPanel.Color := TemaActual.Panel;
+
+  FHerrTitulo := TLabel.Create(Self);
+  FHerrTitulo.Parent := FHerramientasPanel;
+  FHerrTitulo.Align := alTop;
+  FHerrTitulo.Height := 22;
+  FHerrTitulo.AutoSize := False;
+  FHerrTitulo.Transparent := True;
+  FHerrTitulo.Caption := 'Herramientas';
+  FHerrTitulo.Font.Color := TemaActual.Texto;
+
+  FHerramientas := TScrollBox.Create(Self);
+  FHerramientas.Parent := FHerramientasPanel;
+  FHerramientas.Align := alClient;
+  FHerramientas.BorderStyle := bsNone;
+  FHerramientas.Color := TemaActual.Panel;
+  FHerramientas.HorzScrollBar.Visible := False;
+
+  MostrarHerramientas(FDoc);
+end;
+
+procedure TFormPrincipal.MostrarHerramientas(Modo: Integer);
+var
+  i, col, row: Integer;
+  b: TSpeedButton;
+  base, folder, ruta: string;
+begin
+  if (FHerramientas = nil) or (FHerrTitulo = nil) then Exit;
+  FHerrModo := Modo;
+  for i := 0 to High(FHerrBtns) do
+    if FHerrBtns[i] <> nil then FreeAndNil(FHerrBtns[i]);
+  SetLength(FHerrBtns, 0);
+  if Modo = 1 then
+  begin
+    FHerrTitulo.Caption := 'Herramientas de formulario';
+    SetLength(FHerrBtns, Length(HERR_FORM));
+    folder := 'Barra_Formulario';
+  end
+  else
+  begin
+    FHerrTitulo.Caption := 'Herramientas de codigo';
+    SetLength(FHerrBtns, Length(HERR_CODIGO));
+    folder := 'Barra_Codigo';
+  end;
+  base := IncludeTrailingPathDelimiter(CarpetaIconos) + 'BArra de herrmientas' +
+    PathDelim + folder + PathDelim;
+  for i := 0 to High(FHerrBtns) do
+  begin
+    b := TSpeedButton.Create(Self);
+    b.Parent := FHerramientas;
+    b.Flat := True;
+    b.Transparent := True;
+    b.ShowHint := True;
+    b.Tag := i;
+    col := i mod 2;
+    row := i div 2;
+    b.SetBounds(8 + col * 30, 6 + row * 32, 26, 26);
+    if Modo = 1 then
+    begin
+      b.Hint := HERR_FORM_HINT[i];
+      ruta := base + HERR_FORM[i];
+    end
+    else
+    begin
+      b.Hint := HERR_CODIGO_HINT[i];
+      ruta := base + HERR_CODIGO[i];
+    end;
+    try
+      AjustarGlyphTema(b, ruta);
+    except
+      b.Glyph.Clear;
+    end;
+    b.OnClick := DoHerramienta;
+    FHerrBtns[i] := b;
+  end;
+  FHerramientas.VertScrollBar.Position := 0;
+end;
+
+procedure TFormPrincipal.ActualizarHerramientas;
+begin
+  if FHerramientas = nil then Exit;
+  if FHerrModo <> FDoc then MostrarHerramientas(FDoc);
+end;
+
+procedure TFormPrincipal.DoHerramienta(Sender: TObject);
+begin
+  if not (Sender is TSpeedButton) then Exit;
+  if FHerrModo = 1 then
+    HerramientaFormulario(TSpeedButton(Sender).Tag)
+  else
+    HerramientaCodigo(TSpeedButton(Sender).Tag);
+end;
+
+procedure TFormPrincipal.LineasSeleccion(out Y1, Y2: Integer);
+begin
+  Y1 := 0;
+  Y2 := -1;
+  if FEditor = nil then Exit;
+  if FEditor.SelText <> '' then
+  begin
+    Y1 := FEditor.BlockBegin.Y;
+    Y2 := FEditor.BlockEnd.Y;
+    if (FEditor.BlockEnd.X = 1) and (Y2 > Y1) then Dec(Y2);
+  end
+  else
+  begin
+    Y1 := FEditor.CaretY;
+    Y2 := Y1;
+  end;
+  if Y2 < Y1 then
+  begin
+    Y2 := Y1 + Y2;
+    Y1 := Y2 - Y1;
+    Y2 := Y2 - Y1;
+  end;
+  if Y1 < 1 then Y1 := 1;
+  if Y2 > FEditor.Lines.Count then Y2 := FEditor.Lines.Count;
+end;
+
+procedure TFormPrincipal.HerramientaCodigo(Idx: Integer);
+var
+  y, y1, y2, i, p, maxp, n: Integer;
+  s, t, guid, nombre: string;
+  sl: TStringList;
+  g: TGUID;
+  d: TDocumento;
+begin
+  if FEditor = nil then Exit;
+  d := DocumentoActual;
+  case Idx of
+    0: begin
+      LineasSeleccion(y1, y2);
+      for y := y1 to y2 do
+      begin
+        s := FEditor.Lines[y - 1];
+        p := 1;
+        while (p <= Length(s)) and (s[p] in [' ', #9]) do Inc(p);
+        if Copy(s, p, 2) = '//' then
+        begin
+          if (p + 2 <= Length(s)) and (s[p + 2] = ' ') then Delete(s, p, 3)
+          else Delete(s, p, 2);
+        end
+        else
+          Insert('// ', s, p);
+        FEditor.Lines[y - 1] := s;
+      end;
+    end;
+    1: begin
+      LineasSeleccion(y1, y2);
+      for y := y1 to y2 do
+      begin
+        s := FEditor.Lines[y - 1];
+        p := 1;
+        while (p <= Length(s)) and (s[p] in [' ', #9]) do Inc(p);
+        if Copy(s, p, 2) = '//' then
+        begin
+          if (p + 2 <= Length(s)) and (s[p + 2] = ' ') then Delete(s, p, 3)
+          else Delete(s, p, 2);
+          FEditor.Lines[y - 1] := s;
+        end
+        else
+        begin
+          t := Trim(s);
+          if (Length(t) >= 2) and (t[1] = '{') and (t[Length(t)] = '}') then
+            FEditor.Lines[y - 1] := Copy(s, 1, p - 1) + Copy(t, 2, Length(t) - 2);
+        end;
+      end;
+    end;
+    2: begin
+      if FEditor.SelText <> '' then
+        FEditor.SelText := '{ ' + FEditor.SelText + ' }'
+      else
+      begin
+        y := FEditor.CaretY;
+        FEditor.Lines[y - 1] := '{ ' + FEditor.Lines[y - 1] + ' }';
+      end;
+    end;
+    3: begin
+      y := FEditor.CaretY;
+      FEditor.Lines.Insert(y - 1, '{ Documentacion: }');
+    end;
+    4: begin
+      if (d <> nil) and (d.Archivo <> '') then nombre := ExtractFileName(d.Archivo)
+      else nombre := 'Sin titulo';
+      FEditor.CaretY := 1;
+      FEditor.CaretX := 1;
+      FEditor.SelText :=
+        '{ ================================================================== }' + LineEnding +
+        '{ Unidad: ' + nombre + LineEnding +
+        '{ Autor: ' + LineEnding +
+        '{ Fecha: ' + FormatDateTime('dd/mm/yyyy', Now) + LineEnding +
+        '{ Descripcion: ' + LineEnding +
+        '{ Licencia: GPL v3' + LineEnding +
+        '{ ================================================================== }' + LineEnding;
+    end;
+    5: begin
+      y := FEditor.CaretY;
+      FEditor.Lines.Insert(y - 1, '{ Procedimiento: }');
+    end;
+    6: begin
+      FEditor.CaretY := 1;
+      FEditor.CaretX := 1;
+      FEditor.SelText :=
+        '{ Desart Pascal IDE' + LineEnding +
+        '  Copyright (C) 2026 DESART0115' + LineEnding + LineEnding +
+        '  This program is free software: you can redistribute it and/or modify' + LineEnding +
+        '  it under the terms of the GNU General Public License as published by' + LineEnding +
+        '  the Free Software Foundation, either version 3 of the License, or' + LineEnding +
+        '  (at your option) any later version. }' + LineEnding;
+    end;
+    7: begin
+      y := FEditor.CaretY;
+      FEditor.Lines.Insert(y - 1,
+        '{ ------------------------------------------------------------------ }');
+    end;
+    8: begin
+      if FEditor.SelText <> '' then
+        FEditor.SelText := '{$REGION ''Region''}' + LineEnding +
+          FEditor.SelText + LineEnding + '{$ENDREGION}'
+      else
+      begin
+        y := FEditor.CaretY;
+        FEditor.Lines.Insert(y - 1, '{$REGION ''Region''}');
+        FEditor.Lines.Insert(y, '{$ENDREGION}');
+      end;
+    end;
+    9: begin
+      y := FEditor.CaretY;
+      FEditor.Lines.Insert(y - 1,
+        '// TODO (' + FormatDateTime('dd/mm/yyyy', Now) + '): ');
+    end;
+    10: FEditor.SelText := FormatDateTime('dd/mm/yyyy hh:nn', Now);
+    11: begin
+      CreateGUID(g);
+      guid := GUIDToString(g);
+      FEditor.SelText := guid;
+    end;
+    12: begin
+      s := FEditor.SelText;
+      if s = '' then s := FEditor.LineText;
+      if s = UpperCase(s) then t := LowerCase(s) else t := UpperCase(s);
+      if FEditor.SelText <> '' then FEditor.SelText := t
+      else FEditor.Lines[FEditor.CaretY - 1] := t;
+    end;
+    13: begin
+      LineasSeleccion(y1, y2);
+      sl := TStringList.Create;
+      try
+        for y := y1 to y2 do sl.Add(FEditor.Lines[y - 1]);
+        sl.Sort;
+        for y := y1 to y2 do FEditor.Lines[y - 1] := sl[y - y1];
+      finally
+        sl.Free;
+      end;
+    end;
+    14: begin
+      LineasSeleccion(y1, y2);
+      maxp := 0;
+      for y := y1 to y2 do
+      begin
+        p := Pos(':=', FEditor.Lines[y - 1]);
+        if p > maxp then maxp := p;
+      end;
+      if maxp > 0 then
+        for y := y1 to y2 do
+        begin
+          s := FEditor.Lines[y - 1];
+          p := Pos(':=', s);
+          if p > 0 then
+          begin
+            t := TrimRight(Copy(s, 1, p - 1));
+            n := maxp - Length(t);
+            if n < 1 then n := 1;
+            FEditor.Lines[y - 1] := t + StringOfChar(' ', n) + Copy(s, p, MaxInt);
+          end;
+        end;
+    end;
+    15: begin
+      y1 := -1;
+      for y := 0 to FEditor.Lines.Count - 1 do
+        if LowerCase(Trim(FEditor.Lines[y])) = 'uses' then
+        begin
+          y1 := y;
+          Break;
+        end;
+      if y1 >= 0 then
+      begin
+        y2 := y1 + 1;
+        while (y2 < FEditor.Lines.Count) and (Pos(';', FEditor.Lines[y2]) = 0) do
+          Inc(y2);
+        if y2 >= FEditor.Lines.Count then y2 := FEditor.Lines.Count - 1;
+        sl := TStringList.Create;
+        try
+          for y := y1 + 1 to y2 - 1 do sl.Add(Trim(FEditor.Lines[y]));
+          sl.Sort;
+          for y := 0 to sl.Count - 1 do
+            FEditor.Lines[y1 + 1 + y] := '  ' + sl[y];
+        finally
+          sl.Free;
+        end;
+      end;
+    end;
+    16: begin
+      y := FEditor.CaretY;
+      FEditor.Lines.Insert(y - 1, 'try');
+      FEditor.Lines.Insert(y, '  ');
+      FEditor.Lines.Insert(y + 1, 'finally');
+      FEditor.Lines.Insert(y + 2, 'end;');
+    end;
+    17: begin
+      if FEditor.SelText <> '' then
+        FEditor.SelText := '{$IFDEF WINDOWS}' + LineEnding + FEditor.SelText +
+          LineEnding + '{$ENDIF}'
+      else
+      begin
+        y := FEditor.CaretY;
+        FEditor.Lines.Insert(y - 1, '{$IFDEF WINDOWS}');
+        FEditor.Lines.Insert(y, '{$ENDIF}');
+      end;
+    end;
+    18: Accion('Marcadores: pendiente de implementar');
+    19: begin
+      LineasSeleccion(y1, y2);
+      for y := y1 to y2 do
+        FEditor.Lines[y - 1] := TrimRight(FEditor.Lines[y - 1]);
+    end;
+    20: begin
+      if FEditor.SelText <> '' then
+        FEditor.SelText := 'begin' + LineEnding + '  ' +
+          StringReplace(FEditor.SelText, LineEnding, LineEnding + '  ',
+            [rfReplaceAll]) + LineEnding + 'end;'
+      else
+      begin
+        y := FEditor.CaretY;
+        FEditor.Lines[y - 1] := 'begin' + LineEnding + '  ' +
+          FEditor.Lines[y - 1] + LineEnding + 'end;';
+      end;
+    end;
+    21: begin
+      LineasSeleccion(y1, y2);
+      sl := TStringList.Create;
+      try
+        for y := y1 to y2 do sl.Add(FEditor.Lines[y - 1]);
+        for i := sl.Count - 1 downto 0 do FEditor.Lines.Insert(y2, sl[i]);
+      finally
+        sl.Free;
+      end;
+    end;
+  end;
+end;
+
+procedure TFormPrincipal.HerramientaFormulario(Idx: Integer);
+var
+  c: TDesComp;
+  sel, fw, fh, w, h: Integer;
+begin
+  if (FHoja = nil) or (FHoja.SelComp < 0) then
+  begin
+    Accion('Selecciona un componente en el formulario');
+    Exit;
+  end;
+  sel := FHoja.SelComp;
+  c := FHoja.Comps[sel];
+  fw := FHoja.FormRect.Right - FHoja.FormRect.Left;
+  fh := FHoja.FormRect.Bottom - FHoja.FormRect.Top;
+  w := c.R.Right - c.R.Left;
+  h := c.R.Bottom - c.R.Top;
+  case Idx of
+    0: begin c.R.Left := 0; c.R.Right := w; end;
+    1: begin c.R.Left := (fw - w) div 2; c.R.Right := c.R.Left + w; end;
+    2: begin c.R.Right := fw; c.R.Left := fw - w; end;
+    3: begin c.R.Top := 0; c.R.Bottom := h; end;
+    4: begin c.R.Top := ((fh - 22) - h) div 2; c.R.Bottom := c.R.Top + h; end;
+    5: begin c.R.Bottom := fh - 22; c.R.Top := fh - 22 - h; end;
+    15: begin c.R.Left := (fw - w) div 2; c.R.Right := c.R.Left + w; end;
+    16: begin c.R.Top := ((fh - 22) - h) div 2; c.R.Bottom := c.R.Top + h; end;
+    17: begin FHoja.Comps[sel] := c; FHoja.TraerAlFrente; DoHojaSelChange(nil); Exit; end;
+    18: begin FHoja.Comps[sel] := c; FHoja.EnviarAlFondo; DoHojaSelChange(nil); Exit; end;
+    19: begin
+      c.Locked := not c.Locked;
+      FHoja.Comps[sel] := c;
+      FHoja.Invalidate;
+      if c.Locked then Accion('Componente bloqueado') else Accion('Componente desbloqueado');
+      DoHojaSelChange(nil);
+      Exit;
+    end;
+    20: begin DoTabOrderDialog; Exit; end;
+    21: begin Accion('Orden de creacion: pendiente'); Exit; end;
+    22: begin Accion('Opciones de rejilla: pendiente'); Exit; end;
+    23: begin Accion('Alinear: pendiente'); Exit; end;
+  else
+    Accion('Esta herramienta necesita seleccion multiple (pendiente)');
+    Exit;
+  end;
+  FHoja.Comps[sel] := c;
+  if c.Control <> nil then
+    c.Control.SetBounds(c.R.Left, c.R.Top, c.R.Right - c.R.Left,
+      c.R.Bottom - c.R.Top);
+  FHoja.Invalidate;
+  DoHojaSelChange(nil);
 end;
 
 procedure TFormPrincipal.DoPaleta(Sender: TObject);
@@ -8193,7 +8660,7 @@ begin
     FZonaIzq2Sup.Configurar('PANEL I2', 'Panel izquierdo 2', []);
     FZonaIzq2Inf.Configurar('PANEL I2 INF', 'Seccion inferior', []);
     FZonaDer1Sup.Configurar('PANEL D', 'Panel derecho 1', ['Propiedades', 'Eventos']);
-    FZonaDer1Inf.Configurar('PANEL D INF', 'Seccion inferior', []);
+    FZonaDer1Inf.Configurar('PANEL D INF', 'Seccion inferior', ['Herramientas']);
     FZonaDer2Sup.Configurar('PANEL D2', 'Panel derecho 2', []);
     FZonaDer2Inf.Configurar('PANEL D2 INF', 'Seccion inferior', []);
     FZonaAbajoIzq.Configurar('INFERIOR', 'Panel inferior', ['Notas', 'Todo', 'Colocacion del Form']);

@@ -149,6 +149,7 @@ type
     Enabled: Boolean;
     Hint: string;
     TabOrder: Integer;
+    Locked: Boolean;
     Color: TColor;
     { propiedades extra (OI) }
     AutoSizeC: Boolean;
@@ -218,6 +219,8 @@ type
     function AgregarComponente(const Tipo, Nombre, Caption: string; const R: TRect): Integer;
     procedure EliminarComponente(Index: Integer);
     procedure EliminarSeleccionado;
+    procedure TraerAlFrente;
+    procedure EnviarAlFondo;
     function DuplicarSeleccionado: Integer;
     procedure SincronizarControl(Index: Integer);
     procedure SincronizarTodos;
@@ -872,6 +875,7 @@ begin
   FComps[FCompCount].Enabled := True;
   FComps[FCompCount].Hint := '';
   FComps[FCompCount].TabOrder := FCompCount;
+  FComps[FCompCount].Locked := False;
   FComps[FCompCount].Color := clDefault;
   FComps[FCompCount].AutoSizeC := (Tipo = 'Label');
   FComps[FCompCount].WordWrapC := False;
@@ -1127,6 +1131,32 @@ end;
 procedure THojaDiseno.EliminarSeleccionado;
 begin
   if FSelComp >= 0 then EliminarComponente(FSelComp);
+end;
+
+procedure THojaDiseno.TraerAlFrente;
+var
+  c: TDesComp;
+  i: Integer;
+begin
+  if (FSelComp < 0) or (FSelComp >= FCompCount - 1) then Exit;
+  c := FComps[FSelComp];
+  for i := FSelComp to FCompCount - 2 do FComps[i] := FComps[i + 1];
+  FComps[FCompCount - 1] := c;
+  FSelComp := FCompCount - 1;
+  Invalidate;
+end;
+
+procedure THojaDiseno.EnviarAlFondo;
+var
+  c: TDesComp;
+  i: Integer;
+begin
+  if (FSelComp <= 0) or (FSelComp >= FCompCount) then Exit;
+  c := FComps[FSelComp];
+  for i := FSelComp downto 1 do FComps[i] := FComps[i - 1];
+  FComps[0] := c;
+  FSelComp := 0;
+  Invalidate;
 end;
 
 function THojaDiseno.DuplicarSeleccionado: Integer;
@@ -2184,14 +2214,14 @@ begin
   begin
     cr := RectComp(FSelComp, fr, scale);
     if (not EsNoVisual(FSelComp)) and HitHandle(cr, i) then begin FCompResize := i; FCompDragOff := Point(X,Y); Exit; end;
-    if PtInRect(cr, Point(X,Y)) then begin FCompDrag := not EsNoVisual(FSelComp); FCompDragOff := Point(X,Y); Exit; end;
+    if PtInRect(cr, Point(X,Y)) then begin FCompDrag := (not FComps[FSelComp].Locked) and (not EsNoVisual(FSelComp)); FCompDragOff := Point(X,Y); Exit; end;
   end;
 
   { Hit test componentes }
   ci := CompAt(Point(X,Y), fr, scale);
   if ci >= 0 then
   begin
-    FSelComp := ci; FCompDrag := not EsNoVisual(ci); FCompDragOff := Point(X,Y);
+    FSelComp := ci; FCompDrag := (not FComps[ci].Locked) and (not EsNoVisual(ci)); FCompDragOff := Point(X,Y);
     if Assigned(FOnSelChange) then FOnSelChange(Self);
     Invalidate;
     Exit;

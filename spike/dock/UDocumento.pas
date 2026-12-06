@@ -308,6 +308,7 @@ begin
         cc.Enabled := ini.ReadBool('Comp' + IntToStr(i), 'Enabled', True);
         cc.Hint := DecodificarMultilinea(ini.ReadString('Comp' + IntToStr(i), 'Hint', ''));
         cc.TabOrder := ini.ReadInteger('Comp' + IntToStr(i), 'TabOrder', i);
+        cc.Locked := ini.ReadBool('Comp' + IntToStr(i), 'Locked', False);
         cc.Color := TColor(ini.ReadInteger('Comp' + IntToStr(i), 'Color', Integer(clDefault)));
         cc.AutoSizeC := ini.ReadBool('Comp' + IntToStr(i), 'AutoSizeC', cc.Tipo = 'Label');
         cc.WordWrapC := ini.ReadBool('Comp' + IntToStr(i), 'WordWrapC', False);
@@ -383,6 +384,7 @@ begin
         ini.WriteBool('Comp' + IntToStr(i), 'Enabled', Hoja.Comps[i].Enabled);
         ini.WriteString('Comp' + IntToStr(i), 'Hint', CodificarMultilinea(Hoja.Comps[i].Hint));
         ini.WriteInteger('Comp' + IntToStr(i), 'TabOrder', Hoja.Comps[i].TabOrder);
+        ini.WriteBool('Comp' + IntToStr(i), 'Locked', Hoja.Comps[i].Locked);
         ini.WriteInteger('Comp' + IntToStr(i), 'Color', Integer(Hoja.Comps[i].Color));
         ini.WriteBool('Comp' + IntToStr(i), 'AutoSizeC', Hoja.Comps[i].AutoSizeC);
         ini.WriteBool('Comp' + IntToStr(i), 'WordWrapC', Hoja.Comps[i].WordWrapC);
