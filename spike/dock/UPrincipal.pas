@@ -2737,10 +2737,7 @@ end;
 
 function TFormPrincipal.AnchoComentario: Integer;
 begin
-  Result := StrToIntDef(Trim(OpcionIDE('Editor.Comentarios',
-    'Ancho de comentarios', '80')), 80);
-  if Result < 20 then Result := 20;
-  if Result > 200 then Result := 200;
+  Result := AnchoComentarioIDE;
 end;
 
 function TFormPrincipal.LimpiarLinea(const S: string): string;

@@ -24,6 +24,7 @@ interface
 procedure MostrarOpcionesIDE;
 function OpcionIDE(const Seccion, Nombre, Def: string): string;
 function OpcionBoolIDE(const Seccion, Nombre: string; Def: Boolean): Boolean;
+function AnchoComentarioIDE: Integer;
 procedure GuardarOpcionIDE(const Seccion, Nombre, Valor: string);
 
 implementation
@@ -470,6 +471,14 @@ var
 begin
   s := LowerCase(Trim(OpcionIDE(Seccion, Nombre, BoolToStr(Def, True))));
   Result := (s = 'true') or (s = '1');
+end;
+
+function AnchoComentarioIDE: Integer;
+begin
+  Result := StrToIntDef(Trim(OpcionIDE('Editor.Comentarios',
+    'Ancho de comentarios', '80')), 80);
+  if Result < 20 then Result := 20;
+  if Result > 200 then Result := 200;
 end;
 
 procedure GuardarOpcionIDE(const Seccion, Nombre, Valor: string);

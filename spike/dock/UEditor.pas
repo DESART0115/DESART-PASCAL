@@ -52,6 +52,9 @@ function TextoNuevo: string;
 
 implementation
 
+uses
+  UOpciones;
+
 { TSynGutterTrazas }
 
 function TSynGutterTrazas.PreferedWidth: Integer;
@@ -336,6 +339,22 @@ end;
   nunca menos de 8 espacios. }
 function TextoDemo: string;
 
+  function ComIni(const Etiqueta: string): string;
+  var
+    base: string;
+    n: Integer;
+  begin
+    base := '{ Inicio de ' + Etiqueta + ' ';
+    n := AnchoComentarioIDE - Length(base) - 1;
+    if n < 1 then n := 1;
+    Result := base + StringOfChar('-', n) + '}';
+  end;
+
+  function ComFin(const Etiqueta: string): string;
+  begin
+    Result := '{ Fin de ' + Etiqueta + ' }';
+  end;
+
   function L(const Codigo, Comentario: string): string;
   var
     destino: Integer;
@@ -368,29 +387,32 @@ begin
     L('  end;', '') + sLineBreak +
     L('', '') + sLineBreak +
     L('constructor TBienvenida.Create(const ANombre: string; AVeces: Integer);', '') + sLineBreak +
+    L(ComIni('TBienvenida.Create'), '') + sLineBreak +
     L('begin', '') + sLineBreak +
     L('  FNombre := ANombre;', '') + sLineBreak +
     L('  FVeces := AVeces;', '') + sLineBreak +
-    L('end;', '') + sLineBreak +
+    L('end; ' + ComFin('TBienvenida.Create'), '') + sLineBreak +
     L('', '') + sLineBreak +
     L('procedure TBienvenida.Saludar;', '') + sLineBreak +
     L('var', '') + sLineBreak +
     L('  I: Integer;', 'Contador del bucle') + sLineBreak +
+    L(ComIni('TBienvenida.Saludar'), '') + sLineBreak +
     L('begin', '') + sLineBreak +
     L('  for I := 1 to FVeces do', '') + sLineBreak +
     L('    WriteLn(''Hola, '' + FNombre);', 'Una linea por saludo') + sLineBreak +
-    L('end;', '') + sLineBreak +
+    L('end; ' + ComFin('TBienvenida.Saludar'), '') + sLineBreak +
     L('', '') + sLineBreak +
     L('var', '') + sLineBreak +
     L('  B: TBienvenida;', '') + sLineBreak +
+    L(ComIni('programa'), '') + sLineBreak +
     L('begin', '') + sLineBreak +
     L('  B := TBienvenida.Create(''Desart'', 3);', '') + sLineBreak +
     L('  try', '') + sLineBreak +
     L('    B.Saludar;', '') + sLineBreak +
     L('  finally', '') + sLineBreak +
     L('    B.Free;', '') + sLineBreak +
-    L('  end;', '') + sLineBreak +
-    L('end.', '');
+    L('  end; ' + ComFin('try'), '') + sLineBreak +
+    L('end. ' + ComFin('programa'), '');
 end;
 
 function TextoNuevo: string;
