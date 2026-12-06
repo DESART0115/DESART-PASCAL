@@ -23,7 +23,7 @@ interface
 uses
   Classes, SysUtils, Types, Contnrs, LCLType, LCLIntf, Graphics, Controls, Forms, ExtCtrls, StdCtrls,
   Buttons, Menus, IniFiles, Spin, Dialogs, Process, SynEdit, SynGutterLineNumber, SynEditTypes, SynEditMarks, LCLProc,
-  ValEdit, Grids, CheckLst, TypInfo, UInspector, UOpciones,
+  ValEdit, Grids, CheckLst, TypInfo, UInspector, UOpciones, UFormTools,
   UTema, UWidgets, UDock, UEditor, UDocumento, UTraza, UInstrumentar, UDepurador;
 
 type
@@ -256,6 +256,7 @@ type
     procedure DoHerramienta(Sender: TObject);
     procedure HerramientaCodigo(Idx: Integer);
     procedure HerramientaFormulario(Idx: Integer);
+    procedure HerramientaFormularioViejo(Idx: Integer);
     procedure LineasSeleccion(out Y1, Y2: Integer);
     procedure EditorKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
     function  AnchoComentario: Integer;
@@ -3346,6 +3347,26 @@ begin
 end;
 
 procedure TFormPrincipal.HerramientaFormulario(Idx: Integer);
+var
+  msg: string;
+begin
+  if FHoja = nil then Exit;
+  if Idx = 20 then
+  begin
+    DoTabOrderDialog;
+    Exit;
+  end;
+  if EjecutarFormTool(FHoja, Idx, msg) then
+  begin
+    if msg <> '' then Accion(msg);
+    FHoja.Invalidate;
+    DoHojaSelChange(nil);
+  end
+  else if msg <> '' then
+    Accion(msg);
+end;
+
+procedure TFormPrincipal.HerramientaFormularioViejo(Idx: Integer);
 var
   c: TDesComp;
   sel, fw, fh, w, h, i, j, n, k, x, y, gap, totalW, totalH, refW, refH,
