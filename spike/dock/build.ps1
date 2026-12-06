@@ -51,6 +51,7 @@ $args = @(
   '-FuE:\lazarus\lcl\units\x86_64-win64'
   '-FuE:\lazarus\components\lazutils\lib\x86_64-win64'
   '-FuE:\lazarus\components\synedit\units\x86_64-win64\win32'
+  '-FuE:\lazarus\components\datetimectrls'
   "-Fu$src"
   "-FE$out"
   "-FU$out"

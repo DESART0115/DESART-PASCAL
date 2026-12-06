@@ -21,7 +21,7 @@ unit UWidgets;
 interface
 
 uses
-  Classes, SysUtils, Types, Forms, Graphics, Controls, LCLType, LCLIntf, StdCtrls, ExtCtrls, Menus, Math, Buttons, ComCtrls, Spin, Grids, CheckLst, ColorBox, MaskEdit, UTema;
+  Classes, SysUtils, Types, Forms, Graphics, Controls, LCLType, LCLIntf, StdCtrls, ExtCtrls, Menus, Math, Buttons, ComCtrls, Spin, Grids, CheckLst, ColorBox, MaskEdit, ValEdit, DateTimePicker, UTema;
 
 type
   TBotonTema = class(TCustomControl)
@@ -1071,6 +1071,14 @@ begin
   begin
     FComps[FCompCount].Control := nil; { no visual }
   end
+  else if (Tipo = 'ValueListEditor') then
+  begin
+    FComps[FCompCount].Control := TValueListEditor.Create(Self);
+  end
+  else if (Tipo = 'DateTimePicker') then
+  begin
+    FComps[FCompCount].Control := TDateTimePicker.Create(Self);
+  end
   else if (Tipo = 'MainMenu') then
   begin
     FComps[FCompCount].Control := nil; { no visual }
@@ -1851,7 +1859,8 @@ begin
       end;
     end
     else if (FComps[ci].Tipo = 'SpinEdit') or (FComps[ci].Tipo = 'LabeledEdit') or
-            (FComps[ci].Tipo = 'MaskEdit') or (FComps[ci].Tipo = 'ColorBox') then
+            (FComps[ci].Tipo = 'MaskEdit') or (FComps[ci].Tipo = 'ColorBox') or
+            (FComps[ci].Tipo = 'DateTimePicker') then
     begin
       Canvas.Brush.Color := clWhite;
       Canvas.Pen.Color := TemaActual.Borde;
@@ -1878,9 +1887,12 @@ begin
       else if FComps[ci].Tipo = 'MaskEdit' then
         Canvas.TextOut(cr.Left+4, cr.Top + ((cr.Bottom-cr.Top - Canvas.TextHeight('Ag')) div 2),
           '__/__/____')
+      else if FComps[ci].Tipo = 'DateTimePicker' then
+        Canvas.TextOut(cr.Left+4, cr.Top + ((cr.Bottom-cr.Top - Canvas.TextHeight('Ag')) div 2),
+          '01/01/2026')
       else
         Canvas.TextOut(cr.Left+4, cr.Top + ((cr.Bottom-cr.Top - Canvas.TextHeight('Ag')) div 2), '0');
-      if FComps[ci].Tipo = 'SpinEdit' then
+      if (FComps[ci].Tipo = 'SpinEdit') or (FComps[ci].Tipo = 'DateTimePicker') then
       begin
         Canvas.Brush.Style := bsSolid;
         Canvas.Brush.Color := $00E0E0E0;
@@ -1929,7 +1941,7 @@ begin
       Canvas.TextOut(cr.Left+6, cr.Top+24, FComps[ci].Caption);
     end
     else if (FComps[ci].Tipo = 'StringGrid') or (FComps[ci].Tipo = 'ListView') or
-            (FComps[ci].Tipo = 'HeaderControl') then
+            (FComps[ci].Tipo = 'HeaderControl') or (FComps[ci].Tipo = 'ValueListEditor') then
     begin
       Canvas.Brush.Color := clWhite;
       Canvas.Pen.Color := TemaActual.Borde;
@@ -2319,6 +2331,7 @@ begin
     if nr.Bottom > fh - 22 then nr.Bottom := fh - 22;
     if nr.Right-nr.Left < 20 then if FCompResize in [1,7,8] then nr.Left:=nr.Right-20 else nr.Right:=nr.Left+20;
     if nr.Bottom-nr.Top < 16 then if FCompResize in [1,2,3] then nr.Top:=nr.Bottom-16 else nr.Bottom:=nr.Top+16;
+    CalcularGuias(nr, FSelComp);
     FComps[FSelComp].R := nr; FCompDragOff := Point(X,Y);
     if FComps[FSelComp].Control <> nil then
       FComps[FSelComp].Control.SetBounds(nr.Left, nr.Top, nr.Right-nr.Left, nr.Bottom-nr.Top);

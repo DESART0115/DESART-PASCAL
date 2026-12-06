@@ -2691,7 +2691,7 @@ begin
     (S = 'ListView') or (S = 'StatusBar') or (S = 'ToolBar') or
     (S = 'CoolBar') or (S = 'UpDown') or (S = 'HeaderControl') or
     (S = 'ControlBar') or (S = 'TabSheet') or (S = 'ToolButton') or
-    (S = 'ImageList') or
+    (S = 'ImageList') or (S = 'DateTimePicker') or
     (S = 'Calendar') or (S = 'OpenDialog') or (S = 'SaveDialog') or
     (S = 'SelectDirectoryDialog') or (S = 'ColorDialog') or
     (S = 'FontDialog') or (S = 'FindDialog') or (S = 'ReplaceDialog') or
