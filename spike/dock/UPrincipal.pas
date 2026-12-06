@@ -2852,7 +2852,7 @@ begin
   base := TrimRight(Linea);
   if base = '' then Exit;
   com := '// ' + Texto;
-  n := ColumnaComentarioIDE - Length(base) - Length(com);
+  n := ColumnaComentarioIDE - Length(base);
   if n < 2 then n := 2;
   Result := base + StringOfChar(' ', n) + com;
 end;
@@ -2932,8 +2932,9 @@ end;
 procedure TFormPrincipal.EditorKeyUp(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 var
-  prev: Integer;
+  prev, i: Integer;
   s, low: string;
+  esUnidad: Boolean;
 begin
   if (Key <> VK_RETURN) or (FEditor = nil) or (Sender <> FEditor) then Exit;
   if not OpcionBoolIDE('Editor.Comentarios', 'Autocomentarios', True) then Exit;
@@ -2947,7 +2948,23 @@ begin
   else if (low = 'end') or (low = 'end;') then
     AutoComentarEnd(FEditor, prev)
   else if low = 'end.' then
-    AutoComentarSimple(FEditor, prev, 'fin de la unidad!')
+  begin
+    esUnidad := False;
+    for i := 0 to FEditor.Lines.Count - 1 do
+    begin
+      s := LowerCase(Trim(FEditor.Lines[i]));
+      if (Copy(s, 1, 5) = 'unit ') or (Copy(s, 1, 8) = 'library ') then
+      begin
+        esUnidad := True;
+        Break;
+      end;
+      if Copy(s, 1, 8) = 'program ' then Break;
+    end;
+    if esUnidad then
+      AutoComentarSimple(FEditor, prev, 'fin de la unidad!')
+    else
+      AutoComentarSimple(FEditor, prev, 'fin del programa!');
+  end
   else if low = 'try' then
     AutoComentarSimple(FEditor, prev,
       'zona protegida: si algo falla salta a except/finally')
@@ -8411,7 +8428,7 @@ var
   d: TDocumento;
   ed: TSynEdit;
   i, p, ini, insertLine, j, idx: Integer;
-  found: Boolean;
+  found, hayForm: Boolean;
   esForm: Boolean;
   sl: TStringList;
   tmp: TStringList;
@@ -8433,14 +8450,36 @@ begin
   if ed = nil then Exit;
 
   cls := 'TForm1';
+  hayForm := False;
   for i := 0 to ed.Lines.Count - 1 do
-    if Pos('= class', ed.Lines[i]) > 0 then
+  begin
+    s := LowerCase(ed.Lines[i]);
+    if (Pos('= class(', s) > 0) and (Pos('tform', s) > 0) then
     begin
       s := Trim(ed.Lines[i]);
       p := Pos('=', s);
       if p > 1 then cls := Trim(Copy(s, 1, p - 1));
+      hayForm := True;
       Break;
     end;
+  end;
+  if not hayForm then
+    for i := 0 to ed.Lines.Count - 1 do
+      if Pos('= class', ed.Lines[i]) > 0 then
+      begin
+        s := Trim(ed.Lines[i]);
+        p := Pos('=', s);
+        if p > 1 then cls := Trim(Copy(s, 1, p - 1));
+        Break;
+      end;
+
+  if not hayForm then
+  begin
+    MessageDlg('Este documento no es una unidad con formulario (TForm).' +
+      LineEnding + 'Para usar eventos crea un proyecto con formulario.',
+      mtWarning, [mbOK], 0);
+    Exit;
+  end;
 
   if esForm then compName := Copy(cls, 2, MaxInt);
   if Pos('On', ev) = 1 then handler := compName + Copy(ev, 3, MaxInt)
@@ -8473,11 +8512,18 @@ begin
   begin
     ini := -1;
     for i := 0 to ed.Lines.Count - 1 do
-      if Pos('= class', ed.Lines[i]) > 0 then
+      if Pos(LowerCase(cls + ' = class'), LowerCase(ed.Lines[i])) > 0 then
       begin
         ini := i;
         Break;
       end;
+    if ini < 0 then
+      for i := 0 to ed.Lines.Count - 1 do
+        if Pos('= class', ed.Lines[i]) > 0 then
+        begin
+          ini := i;
+          Break;
+        end;
     insertLine := -1;
     if ini >= 0 then
       for i := ini + 1 to ed.Lines.Count - 1 do
@@ -8503,7 +8549,7 @@ begin
 
     insertLine := -1;
     for i := ed.Lines.Count - 1 downto 0 do
-      if Trim(LowerCase(ed.Lines[i])) = 'end.' then
+      if Copy(Trim(LowerCase(ed.Lines[i])), 1, 4) = 'end.' then
       begin
         insertLine := i;
         Break;

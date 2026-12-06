@@ -409,7 +409,7 @@ begin
     L('  finally', 'se ejecuta siempre') + sLineBreak +
     L('    B.Free;', 'libera la instancia') + sLineBreak +
     L('  end;', 'cierra el bloque abierto') + sLineBreak +
-    L('end.', 'fin de la unidad!');
+    L('end.', 'fin del programa!');
 end;
 
 function TextoNuevo: string;
