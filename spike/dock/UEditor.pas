@@ -22,7 +22,7 @@ interface
 
 uses
   Classes, SysUtils, Graphics, SynEdit, SynEditMarks, SynGutterBase,
-  SynGutterLineNumber, SynHighlighterPas, UTema;
+  SynGutterLineNumber, SynHighlighterPas, SynEditHighlighterFoldBase, UTema;
 
 type
   TTipoMarca = (tmBreakpoint, tmTraza);
@@ -168,6 +168,8 @@ end;
 function CrearEditor(AOwner: TComponent): TSynEdit;
 var
   p: TSynGutterLineNumber;
+  hf: TSynCustomFoldHighlighter;
+  i: Integer;
 begin
   Result := TSynEdit.Create(AOwner);
   Result.Font.Name := 'Consolas';
@@ -185,7 +187,7 @@ begin
   if Result.Gutter.MarksPart <> nil then Result.Gutter.MarksPart.Visible := False;
   if Result.Gutter.ChangesPart <> nil then Result.Gutter.ChangesPart.Visible := False;
   if Result.Gutter.SeparatorPart <> nil then Result.Gutter.SeparatorPart.Visible := False;
-  if Result.Gutter.CodeFoldPart <> nil then Result.Gutter.CodeFoldPart.Visible := False;
+  if Result.Gutter.CodeFoldPart <> nil then Result.Gutter.CodeFoldPart.Visible := True;
   with TSynGutterTrazas.Create(Result.Gutter.Parts) do
   begin
     Visible := True;
@@ -193,6 +195,12 @@ begin
     Width := 16;
   end;
   Result.Highlighter := TSynPasSyn.Create(Result);
+  if Result.Highlighter is TSynCustomFoldHighlighter then
+  begin
+    hf := TSynCustomFoldHighlighter(Result.Highlighter);
+    for i := 0 to hf.FoldConfigCount - 1 do
+      hf.FoldConfig[i].Enabled := True;
+  end;
   AplicarTemaEditor(Result);
 end;
 

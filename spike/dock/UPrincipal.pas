@@ -7336,6 +7336,15 @@ begin
   if FPropChkMarcado <> nil then FPropChkMarcado.OnClick := oldM;
   if FPropSpin[2] <> nil then begin FPropSpin[2].OnChange := DoPropChange; FPropSpin[3].OnChange := DoPropChange; FPropSpin[4].OnChange := DoPropChange; FPropSpin[5].OnChange := DoPropChange; end;
   ActualizarNavegacion;
+  if (FEstado <> nil) and (FHoja <> nil) then
+  begin
+    if FHoja.SelCount > 1 then
+      FEstado.Poner(4, IntToStr(FHoja.SelCount) + ' componentes seleccionados')
+    else if (FHoja.SelComp >= 0) and (FHoja.SelComp < FHoja.CompCount) then
+      FEstado.Poner(4, 'Componente: ' + FHoja.Comps[FHoja.SelComp].Nombre)
+    else
+      FEstado.Poner(4, 'Formulario: ' + FHoja.Titulo);
+  end;
   FCtxLbl.Visible := (FDoc = 1) and (FHoja <> nil) and (FHoja.SelComp < 0);
   RefrescarInspectorLateral;
 end;
@@ -7638,6 +7647,10 @@ begin
         'Nombre de la clase del formulario.', 1, False);
       FInspector.AgregarPropiedad('Type', 'TForm', ieSoloLectura, nil, nil,
         'Tipo del formulario.', 1, False);
+      it := FInspector.AgregarPropiedad('Lado no visuales', FHoja.LadoNoVisualStr,
+        ieTexto, nil, nil,
+        'Posicion de los iconos no visuales: Abajo, Arriba, Izquierda o Derecha.', 1, False);
+      it.RTTINombre := 'NoVisualSide';
     end
     else
     begin
@@ -8171,6 +8184,7 @@ var
   frmVal: Integer;
   key: string;
   col: TColor;
+  k: Integer;
 
   function MRValor(const S: string): Integer;
   var k: string;
@@ -8188,6 +8202,63 @@ var
     else if k = 'mryestoall' then Result := 10
     else if k = 'mrclose' then Result := 11
     else Result := 0;
+  end;
+
+  procedure PropagarAOtros(const Nombre: string; Kind: TTypeKind; const TN, Val: string);
+  var
+    kk: Integer;
+    o: TObject;
+    pp: PPropInfo;
+    nn: Int64;
+    cc: TColor;
+    ctrl: TObject;
+    cc2: TDesComp;
+  begin
+    if (Nombre = 'Name') or (Nombre = 'Left') or (Nombre = 'Top') or
+       (Nombre = 'Width') or (Nombre = 'Height') or (Nombre = 'TabOrder') or
+       (Nombre = 'Tag') then Exit;
+    for kk := 0 to FHoja.CompCount - 1 do
+      if (kk <> FHoja.SelComp) and FHoja.EstaSeleccionado(kk) and
+         (FHoja.Comps[kk].Control <> nil) then
+      begin
+        ctrl := FHoja.Comps[kk].Control;
+        if obj is TFont then o := TControl(ctrl).Font
+        else o := ctrl;
+        pp := GetPropInfo(o, Nombre);
+        if pp = nil then Continue;
+        try
+          case Kind of
+            tkBool:
+              SetOrdProp(o, pp, Ord(LowerCase(Trim(Val)) = 'true'));
+            tkInteger, tkInt64, tkQWord:
+              begin
+                if (TN = 'TColor') or (TN = 'TGraphicsColor') then
+                begin
+                  if TextoAColor(Val, cc) then
+                    SetOrdProp(o, pp, Int64(Integer(cc)));
+                end
+                else if TN = 'TCursor' then
+                  SetOrdProp(o, pp, Integer(StringToCursor(Val)))
+                else if TN = 'TModalResult' then
+                  SetOrdProp(o, pp, MRValor(Val))
+                else if TryStrToInt64(Trim(Val), nn) then
+                  SetOrdProp(o, pp, nn);
+              end;
+            tkEnumeration: SetEnumProp(o, pp, Val);
+            tkSet: SetSetProp(o, pp, Val);
+            tkFloat: SetFloatProp(o, pp, StrToFloatDef(
+              StringReplace(Trim(Val), '.', DecimalSeparator, [rfReplaceAll]), 0));
+            tkSString, tkLString, tkAString, tkUString, tkWString:
+              SetStrProp(o, pp, Val);
+          end;
+        except
+        end;
+        cc2 := FHoja.Comps[kk];
+        SincronizarCompDesdeControl(cc2, TControl(ctrl));
+        FHoja.Comps[kk] := cc2;
+        TControl(ctrl).Invalidate;
+      end;
+    FHoja.Invalidate;
   end;
 
 begin
@@ -8234,6 +8305,12 @@ begin
       frmVal := StrToIntDef(Trim(Nuevo), FColocRect.Bottom - FColocRect.Top);
       FColocRect.Bottom := FColocRect.Top + frmVal;
       Item.Valor := IntToStr(frmVal);
+    end
+    else if Item.RTTINombre = 'NoVisualSide' then
+    begin
+      FHoja.SetLadoNoVisualStr(Nuevo);
+      Item.Valor := FHoja.LadoNoVisualStr;
+      FHoja.Invalidate;
     end;
     FHoja.FormRect := FColocRect;
     FHoja.Invalidate;
@@ -8256,6 +8333,17 @@ begin
     else est := fsUnderline;
     if LowerCase(Trim(Nuevo)) = 'true' then Include(fs, est) else Exclude(fs, est);
     TFont(obj).Style := fs;
+    if FHoja.SelCount > 1 then
+      for k := 0 to FHoja.CompCount - 1 do
+        if (k <> FHoja.SelComp) and FHoja.EstaSeleccionado(k) and
+           (FHoja.Comps[k].Control <> nil) then
+        begin
+          fs := FHoja.Comps[k].Control.Font.Style;
+          if LowerCase(Trim(Nuevo)) = 'true' then Include(fs, est)
+          else Exclude(fs, est);
+          FHoja.Comps[k].Control.Font.Style := fs;
+          FHoja.Comps[k].Control.Invalidate;
+        end;
     Item.Valor := BoolToStr(LowerCase(Trim(Nuevo)) = 'true', True);
     if c.Control <> nil then c.Control.Invalidate;
     FHoja.Invalidate;
@@ -8314,6 +8402,8 @@ begin
     Item.ColorVal := TColor(GetOrdProp(obj, P));
 
   SincronizarCompDesdeControl(c, obj);
+  if FHoja.SelCount > 1 then
+    PropagarAOtros(P^.Name, P^.PropType^.Kind, tn, Nuevo);
   FHoja.Invalidate;
   ActualizarNavegacion;
 

@@ -186,6 +186,7 @@ type
     FRubber: Boolean;
     FRubberAdd: Boolean;
     FRubberStart, FRubberEnd: TPoint;
+    FLadoNoVisual: Integer;
     FCompNuevo: string;
     FCompDrag: Boolean;
     FCompResize: Integer;
@@ -241,6 +242,9 @@ type
     function SelCount: Integer;
     function SelIndex(N: Integer): Integer;
     function EstaSeleccionado(Index: Integer): Boolean;
+    function LadoNoVisualStr: string;
+    procedure SetLadoNoVisualStr(const S: string);
+    property LadoNoVisual: Integer read FLadoNoVisual write FLadoNoVisual;
     property Titulo: string read FTitulo write FTitulo;
     property Pista: string read FPista write FPista;
     property FormRect: TRect read FFormRect write SetFormRect;
@@ -817,6 +821,7 @@ begin
   FRubberAdd := False;
   FRubberStart := Point(0, 0);
   FRubberEnd := Point(0, 0);
+  FLadoNoVisual := 0;
   FCompNuevo := '';
   FCompDrag := False;
   FCompResize := 0;
@@ -1053,6 +1058,29 @@ end;
 function THojaDiseno.EstaSeleccionado(Index: Integer): Boolean;
 begin
   Result := EstaMarcado(Index);
+end;
+
+function THojaDiseno.LadoNoVisualStr: string;
+begin
+  case FLadoNoVisual of
+    1: Result := 'Arriba';
+    2: Result := 'Izquierda';
+    3: Result := 'Derecha';
+  else
+    Result := 'Abajo';
+  end;
+end;
+
+procedure THojaDiseno.SetLadoNoVisualStr(const S: string);
+var
+  t: string;
+begin
+  t := LowerCase(Trim(S));
+  if (t = 'arriba') or (t = 'top') then FLadoNoVisual := 1
+  else if (t = 'izquierda') or (t = 'left') then FLadoNoVisual := 2
+  else if (t = 'derecha') or (t = 'right') then FLadoNoVisual := 3
+  else FLadoNoVisual := 0;
+  Invalidate;
 end;
 
 function THojaDiseno.AgregarComponente(const Tipo, Nombre, Caption: string; const R: TRect): Integer;
@@ -1527,7 +1555,17 @@ begin
     nv := 0;
     for k := 0 to ci - 1 do
       if EsNoVisualComp(FComps[k].Tipo) then Inc(nv);
-    Result := Rect(fr.Left + 4 + nv * 54, fr.Bottom + 6, fr.Left + 4 + nv * 54 + 50, fr.Bottom + 42);
+    case FLadoNoVisual of
+      1: Result := Rect(fr.Left + 4 + nv * 54, fr.Top - 46,
+                        fr.Left + 54 + nv * 54, fr.Top - 10);
+      2: Result := Rect(fr.Left - 54 - nv * 54, fr.Top + 30 + nv * 54,
+                        fr.Left - 4 - nv * 54, fr.Top + 66 + nv * 54);
+      3: Result := Rect(fr.Right + 6 + nv * 54, fr.Top + 30 + nv * 54,
+                        fr.Right + 56 + nv * 54, fr.Top + 66 + nv * 54);
+    else
+      Result := Rect(fr.Left + 4 + nv * 54, fr.Bottom + 6,
+                     fr.Left + 4 + nv * 54 + 50, fr.Bottom + 42);
+    end;
   end
   else
     Result := Rect(fr.Left + Round(FComps[ci].R.Left * scale),
