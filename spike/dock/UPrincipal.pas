@@ -897,12 +897,12 @@ begin
   FZonaDer2Inf.Configurar('PANEL D2 INF', 'Seccion inferior', []);
 
   FZonaDer1Sup := TZonaDock.Create(Self);
-  FZonaDer1Sup.Parent := Self; FZonaDer1Sup.Lado := ldDerecha; FZonaDer1Sup.Tamano := 220;
-  FZonaDer1Sup.Configurar('PANEL D', 'Panel derecho 1', ['Propiedades', 'Eventos']);
+  FZonaDer1Sup.Parent := Self; FZonaDer1Sup.Lado := ldDerecha; FZonaDer1Sup.Tamano := 300;
+  FZonaDer1Sup.Configurar('PANEL D', 'Panel derecho 1', ['Propiedades', 'Eventos', 'Herramientas']);
 
   FZonaDer1Inf := TZonaDock.Create(Self);
-  FZonaDer1Inf.Parent := Self; FZonaDer1Inf.Lado := ldDerecha; FZonaDer1Inf.Tamano := 220;
-  FZonaDer1Inf.Configurar('PANEL D INF', 'Seccion inferior', ['Herramientas']);
+  FZonaDer1Inf.Parent := Self; FZonaDer1Inf.Lado := ldDerecha; FZonaDer1Inf.Tamano := 300;
+  FZonaDer1Inf.Configurar('PANEL D INF', 'Seccion inferior', []);
 
   FZonaAbajoIzq := TZonaDock.Create(Self);
   FZonaAbajoIzq.Parent := Self; FZonaAbajoIzq.Lado := ldAbajo; FZonaAbajoIzq.Tamano := 170;
@@ -2599,7 +2599,7 @@ end;
 procedure TFormPrincipal.ConstruirHerramientas;
 begin
   FHerramientasPanel := TPanel.Create(Self);
-  FHerramientasPanel.Parent := FZonaDer1Inf.Contenido;
+  FHerramientasPanel.Parent := FZonaDer1Sup.Contenido;
   FHerramientasPanel.Align := alClient;
   FHerramientasPanel.BevelOuter := bvNone;
   FHerramientasPanel.ParentBackground := False;
@@ -6426,7 +6426,8 @@ begin
     FColocRect.Bottom := FColocRect.Top + ini.ReadInteger('Form', 'ColocH', FColocRect.Bottom - FColocRect.Top);
     if FZonaIzq1Sup.Tamano < 120 then FZonaIzq1Sup.Tamano := 120;
     if FZonaIzq2Sup.Tamano < 120 then FZonaIzq2Sup.Tamano := 120;
-    if FZonaDer1Sup.Tamano < 120 then FZonaDer1Sup.Tamano := 120;
+    if FZonaDer1Sup.Tamano < 280 then FZonaDer1Sup.Tamano := 280;
+    FZonaDer1Inf.Tamano := FZonaDer1Sup.Tamano;
     if FZonaDer2Sup.Tamano < 120 then FZonaDer2Sup.Tamano := 120;
     if FZonaAbajoIzq.Tamano < 100 then FZonaAbajoIzq.Tamano := 100;
 
@@ -6623,7 +6624,7 @@ procedure TFormPrincipal.ActualizarDer;
     for i := 0 to Z.Contenido.ControlCount - 1 do
     begin
       c := Z.Contenido.Controls[i];
-      if (c = FInspector) or (c = FEventosLista) then
+      if (c = FInspector) or (c = FEventosLista) or (c = FHerramientasPanel) then
         c.Visible := False;
     end;
     if nombre = 'Propiedades' then
@@ -6633,6 +6634,14 @@ procedure TFormPrincipal.ActualizarDer;
     else if nombre = 'Eventos' then
     begin
       if FEventosLista <> nil then begin FEventosLista.Parent := Z.Contenido; FEventosLista.Visible := True; end;
+    end
+    else if nombre = 'Herramientas' then
+    begin
+      if FHerramientasPanel <> nil then
+      begin
+        FHerramientasPanel.Parent := Z.Contenido;
+        FHerramientasPanel.Visible := True;
+      end;
     end;
   end;
 begin
@@ -8659,8 +8668,8 @@ begin
     FZonaIzq1Inf.Configurar('PANEL I INF', 'Seccion inferior', []);
     FZonaIzq2Sup.Configurar('PANEL I2', 'Panel izquierdo 2', []);
     FZonaIzq2Inf.Configurar('PANEL I2 INF', 'Seccion inferior', []);
-    FZonaDer1Sup.Configurar('PANEL D', 'Panel derecho 1', ['Propiedades', 'Eventos']);
-    FZonaDer1Inf.Configurar('PANEL D INF', 'Seccion inferior', ['Herramientas']);
+    FZonaDer1Sup.Configurar('PANEL D', 'Panel derecho 1', ['Propiedades', 'Eventos', 'Herramientas']);
+    FZonaDer1Inf.Configurar('PANEL D INF', 'Seccion inferior', []);
     FZonaDer2Sup.Configurar('PANEL D2', 'Panel derecho 2', []);
     FZonaDer2Inf.Configurar('PANEL D2 INF', 'Seccion inferior', []);
     FZonaAbajoIzq.Configurar('INFERIOR', 'Panel inferior', ['Notas', 'Todo', 'Colocacion del Form']);
@@ -8669,7 +8678,7 @@ begin
 
     FZonaIzq1Sup.Tamano := 220; FZonaIzq1Inf.Tamano := 220;
     FZonaIzq2Sup.Tamano := 220; FZonaIzq2Inf.Tamano := 220;
-    FZonaDer1Sup.Tamano := 220; FZonaDer1Inf.Tamano := 220;
+    FZonaDer1Sup.Tamano := 300; FZonaDer1Inf.Tamano := 300;
     FZonaDer2Sup.Tamano := 220; FZonaDer2Inf.Tamano := 220;
     FZonaAbajoIzq.Tamano := 170; FZonaAbajoCen.Tamano := 170; FZonaAbajoDer.Tamano := 170;
     FAbW1 := 0; FAbW2 := 0; FSplitIzq1 := 0; FSplitIzq2 := 0; FSplitDer1 := 0; FSplitDer2 := 0;
