@@ -3377,6 +3377,48 @@ var
 begin
   if FHoja = nil then Exit;
 
+  { alinear la seleccion entre si (izquierda, centro, derecha, arriba, etc.) }
+  if (FHoja.SelCount > 1) and (Idx >= 0) and (Idx <= 16) then
+  begin
+    n := FHoja.SelCount;
+    SetLength(idxs, n);
+    for i := 0 to n - 1 do idxs[i] := FHoja.SelIndex(i);
+    fw := FHoja.FormRect.Right - FHoja.FormRect.Left;
+    fh := FHoja.FormRect.Bottom - FHoja.FormRect.Top;
+    minL := FHoja.Comps[idxs[0]].R.Left;
+    maxR := FHoja.Comps[idxs[0]].R.Right;
+    minT := FHoja.Comps[idxs[0]].R.Top;
+    maxB := FHoja.Comps[idxs[0]].R.Bottom;
+    for i := 1 to n - 1 do
+    begin
+      if FHoja.Comps[idxs[i]].R.Left < minL then minL := FHoja.Comps[idxs[i]].R.Left;
+      if FHoja.Comps[idxs[i]].R.Right > maxR then maxR := FHoja.Comps[idxs[i]].R.Right;
+      if FHoja.Comps[idxs[i]].R.Top < minT then minT := FHoja.Comps[idxs[i]].R.Top;
+      if FHoja.Comps[idxs[i]].R.Bottom > maxB then maxB := FHoja.Comps[idxs[i]].R.Bottom;
+    end;
+    for i := 0 to n - 1 do
+    begin
+      w := AnchoDe(idxs[i]);
+      h := AltoDe(idxs[i]);
+      case Idx of
+        0: Poner(idxs[i], minL, FHoja.Comps[idxs[i]].R.Top, w, h);
+        1: Poner(idxs[i], ((minL + maxR) div 2) - (w div 2),
+                 FHoja.Comps[idxs[i]].R.Top, w, h);
+        2: Poner(idxs[i], maxR - w, FHoja.Comps[idxs[i]].R.Top, w, h);
+        3: Poner(idxs[i], FHoja.Comps[idxs[i]].R.Left, minT, w, h);
+        4: Poner(idxs[i], FHoja.Comps[idxs[i]].R.Left,
+                 ((minT + maxB) div 2) - (h div 2), w, h);
+        5: Poner(idxs[i], FHoja.Comps[idxs[i]].R.Left, maxB - h, w, h);
+        15: Poner(idxs[i], (fw - w) div 2, FHoja.Comps[idxs[i]].R.Top, w, h);
+        16: Poner(idxs[i], FHoja.Comps[idxs[i]].R.Left,
+                  ((fh - 22) - h) div 2, w, h);
+      end;
+    end;
+    FHoja.Invalidate;
+    DoHojaSelChange(nil);
+    Exit;
+  end;
+
   { operaciones con seleccion multiple }
   if (Idx >= 6) and (Idx <= 14) then
   begin
